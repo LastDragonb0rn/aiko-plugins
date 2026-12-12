@@ -1,4 +1,5 @@
 {
-  "$comment": "GitHub owners whose listings show as official in the store.",
-  "official": ["LastDragonb0rn"]
+  "$comment": "official: GitHub owners whose listings show as official in the store. maintainers: Aiko's developers on GitHub; their vote always counts (also on their own plugins), and their thumbs up on a plugin shows it as approved by Aiko's developer.",
+  "official": ["LastDragonb0rn"],
+  "maintainers": ["LastDragonb0rn", "haizerdev"]
 }

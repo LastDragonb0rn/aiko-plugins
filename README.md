@@ -123,6 +123,9 @@ and comment). The store's "Rate" button opens it in the browser.
   GitHub account, changeable at any time. **A review** is a comment.
 - Not counted: the owner of the plugin's source repository on their own
   plugin, bots, accounts younger than 30 days, and an account that gave both.
+- Aiko's developers (`maintainers` in `policy/publishers.json`) always count,
+  on their own plugins too. A 👍 from one of them marks the plugin
+  `"endorsed": true`, shown in the store as "Approved by Aiko's developer".
 - Every 6 hours `publish.yml` runs `aiko-registry ratings`, which opens any
   missing discussion and writes the counts beside the index:
 
@@ -133,7 +136,7 @@ https://lastdragonb0rn.github.io/aiko-plugins/v1/ratings.json
 ```json
 {"signatures": [...], "signed": {"schema": "aiko.registry.ratings/1",
  "generated_at": "2026-12-12T20:17:00Z",
- "plugins": {"chess": {"up": 12, "down": 1, "comments": 3, "downloads": 240,
+ "plugins": {"chess": {"up": 12, "down": 1, "endorsed": true, "comments": 3, "downloads": 240,
                        "url": "https://github.com/LastDragonb0rn/aiko-plugins/discussions/7"}}}}
 ```
 

@@ -32,7 +32,7 @@ def thread(up=(), down=(), **over) -> Thread:
 
 def test_one_account_one_vote_and_old_accounts_count():
     t = thread(up=[Voter("ann", OLD), Voter("bob", OLD)], down=[Voter("cid", OLD)])
-    assert tally(t, owner="someone", now=NOW) == {"up": 2, "down": 1}
+    assert tally(t, owner="someone", now=NOW) == {"up": 2, "down": 1, "endorsed": False}
 
 
 def test_owner_young_accounts_and_bots_are_not_counted():
@@ -40,12 +40,43 @@ def test_owner_young_accounts_and_bots_are_not_counted():
         up=[Voter("Someone", OLD), Voter("fresh", NEW), Voter("robot", OLD, bot=True),
             Voter("ann", OLD)],
     )
-    assert tally(t, owner="someone", now=NOW) == {"up": 1, "down": 0}
+    assert tally(t, owner="someone", now=NOW) == {"up": 1, "down": 0, "endorsed": False}
 
 
 def test_an_account_with_both_reactions_counts_for_neither():
     t = thread(up=[Voter("ann", OLD)], down=[Voter("ann", OLD), Voter("bob", OLD)])
-    assert tally(t, owner="someone", now=NOW) == {"up": 0, "down": 1}
+    assert tally(t, owner="someone", now=NOW) == {"up": 0, "down": 1, "endorsed": False}
+
+
+STAFF = frozenset({"LastDragonb0rn", "haizerdev"})
+
+
+def test_a_maintainer_always_counts_and_their_thumbs_up_endorses():
+    # On their own plugin (they own the source repo) and with a new account.
+    t = thread(up=[Voter("lastdragonb0rn", NEW), Voter("ann", OLD)])
+    assert tally(t, owner="LastDragonb0rn", now=NOW, maintainers=STAFF) == {
+        "up": 2, "down": 0, "endorsed": True,
+    }
+    # Someone else's plugin: a maintainer's thumbs up approves it.
+    t = thread(up=[Voter("HaizerDev", OLD)])
+    assert tally(t, owner="someone", now=NOW, maintainers=STAFF)["endorsed"] is True
+
+
+def test_a_maintainer_thumbs_down_cancels_the_endorsement():
+    t = thread(up=[Voter("haizerdev", OLD)], down=[Voter("lastdragonb0rn", OLD)])
+    got = tally(t, owner="someone", now=NOW, maintainers=STAFF)
+    assert got == {"up": 1, "down": 1, "endorsed": False}
+    # A thumbs up from someone who is not a maintainer endorses nothing.
+    assert tally(thread(up=[Voter("ann", OLD)]), owner="x", now=NOW, maintainers=STAFF)[
+        "endorsed"
+    ] is False
+
+
+def test_the_real_policy_names_the_maintainers():
+    from aiko_registry.listing import Policy
+    from conftest import ROOT
+
+    assert {"LastDragonb0rn", "haizerdev"} <= Policy.load(ROOT).maintainers
 
 
 def test_marker_names_the_plugin():
@@ -75,7 +106,7 @@ def test_build_sums_downloads_and_skips_plugins_without_a_discussion():
     assert signed == {
         "schema": "aiko.registry.ratings/1",
         "generated_at": "2026-12-12T20:00:00Z",
-        "plugins": {"dice": {"up": 1, "down": 0, "comments": 2, "downloads": 15,
+        "plugins": {"dice": {"up": 1, "down": 0, "endorsed": False, "comments": 2, "downloads": 15,
                              "url": "https://github.com/r/d/discussions/1"}},
     }
 

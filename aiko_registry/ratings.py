@@ -8,12 +8,17 @@ post; a review is a comment. The publish workflow counts them and writes
 
     {"signatures": [...], "signed": {"schema": "aiko.registry.ratings/1",
      "generated_at": "...", "plugins": {"chess": {"up": 12, "down": 1,
-     "comments": 3, "downloads": 240, "url": "https://github.com/.../discussions/7"}}}}
+     "endorsed": true, "comments": 3, "downloads": 240, "url": "https://github.com/.../discussions/7"}}}}
 
 What is not counted: the owner of the plugin's source repository voting on
 their own plugin, bots, accounts younger than `MIN_ACCOUNT_AGE_DAYS`, and an
 account that gave both 👍 and 👎. One account is one vote; GitHub already
 allows only one reaction of a kind per account.
+
+Aiko's maintainers (`policy/publishers.json` "maintainers") are the
+exception: their vote always counts, on their own plugins too, and a 👍 from
+one of them (with no 👎 from another) marks the plugin `"endorsed": true`,
+which the store shows as "Approved by Aiko's developer".
 
 `downloads` is the sum of the listed packages' release download counters. It
 also counts updates and reinstalls and anyone can inflate it, so the store
@@ -34,7 +39,7 @@ from urllib.parse import urlparse
 
 from . import RATINGS_SCHEMA, REGISTRY_REPO
 from .github import GitHubError, graphql, release
-from .listing import Listing, load
+from .listing import Listing, Policy, load
 
 MIN_ACCOUNT_AGE_DAYS = 30
 CATEGORY_SLUG = "announcements"
@@ -71,24 +76,31 @@ def _parse_time(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
-def tally(thread: Thread, *, owner: str, now: datetime) -> dict[str, int]:
-    """The 👍 and 👎 that count, by the rules in this module's docstring."""
+def tally(
+    thread: Thread, *, owner: str, now: datetime, maintainers: frozenset[str] = frozenset()
+) -> dict[str, Any]:
+    """The 👍 and 👎 that count, and whether a maintainer endorsed it,
+    by the rules in this module's docstring."""
     oldest = now - timedelta(days=MIN_ACCOUNT_AGE_DAYS)
+    staff = {m.lower() for m in maintainers}
 
     def counted(voters: list[Voter]) -> set[str]:
         out = set()
         for v in voters:
             login = v.login.lower()
-            if v.bot or login == owner.lower() or not login:
+            if v.bot or not login:
                 continue
-            if _parse_time(v.created_at) > oldest:
+            if login not in staff and (
+                login == owner.lower() or _parse_time(v.created_at) > oldest
+            ):
                 continue
             out.add(login)
         return out
 
     up, down = counted(thread.up), counted(thread.down)
     both = up & down
-    return {"up": len(up - both), "down": len(down - both)}
+    up, down = up - both, down - both
+    return {"up": len(up), "down": len(down), "endorsed": bool(up & staff) and not down & staff}
 
 
 def downloads(listing: Listing, fetch_release: Callable[[str, str], dict[str, Any]] = release) -> int:
@@ -111,6 +123,7 @@ def build(
     *,
     now: datetime,
     fetch_release: Callable[[str, str], dict[str, Any]] = release,
+    maintainers: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
     """The `signed` part of the ratings file."""
     plugins: dict[str, Any] = {}
@@ -120,7 +133,7 @@ def build(
             continue
         owner = listing.plugin["source"]["repo"].split("/")[0]
         plugins[listing.id] = {
-            **tally(thread, owner=owner, now=now),
+            **tally(thread, owner=owner, now=now, maintainers=maintainers),
             "comments": thread.comments,
             "downloads": downloads(listing, fetch_release),
             "url": thread.url,
@@ -287,4 +300,9 @@ def ratings(root: Path, *, create: bool = False, now: datetime | None = None) ->
     """Count every listed plugin's votes from GitHub."""
     listings = load(root)
     threads = fetch_threads(listings, create=create)
-    return build(listings, threads, now=now or datetime.now(UTC))
+    return build(
+        listings,
+        threads,
+        now=now or datetime.now(UTC),
+        maintainers=Policy.load(root).maintainers,
+    )
