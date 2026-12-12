@@ -10,7 +10,7 @@ by one workflow, [`plugin-release.yml`](.github/workflows/plugin-release.yml),
 and GitHub's build attestation proves which commit it was built from.
 
 ```
-plugins/<id>/plugin.json             what the plugin is (names in en/uk/ru, licence, source repo)
+plugins/<id>/plugin.json             what the plugin is (names in en/uk/ru, licence, source repo, store shelf)
 plugins/<id>/versions/<version>.json one release: tag, commit, url, sha256, size, permissions
 revocations.json                     versions Core must stop offering and turn off
 official/<id>/                       sources of Aiko's own plugins
@@ -39,7 +39,7 @@ kept on the `signed` branch (`v1/index.json`), so it can also be read from git:
     "plugins": [
       {"id": "dice", "name": {"en": "…", "uk": "…", "ru": "…"}, "description": {…},
        "author": "Aiko", "license": "MIT", "source": "LastDragonb0rn/aiko-plugins",
-       "homepage": "…", "tier": "official",
+       "homepage": "…", "tier": "official", "category": "fun",
        "releases": [{"version": "1.1.0", "aiko_api": ">=1.0,<2.0", "kind": "code",
                      "experimental": false, "device": false, "permissions": {},
                      "review": "reviewed", "published_at": "…", "commit": "…",
@@ -100,7 +100,9 @@ kept on the `signed` branch (`v1/index.json`), so it can also be read from git:
    in a clone of this repository (it needs `gh`, signed in). It checks the
    attestation and writes `plugins/<id>/versions/<version>.json`, and for a new
    plugin a `plugin.json` to finish: names and descriptions in English,
-   Ukrainian and Russian, and the licence. `aiko-registry validate` says what is
+   Ukrainian and Russian, the licence, and the store shelf it sits on
+   (`category`: `games`, `fun`, `useful`, `pc` or `other`, the default).
+   `aiko-registry validate` says what is
    still missing. A new version of a listed plugin is the same command and a
    one-file pull request.
 

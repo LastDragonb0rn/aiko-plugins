@@ -113,6 +113,7 @@ def ingest(root: Path, repo: str, tag: str, *, plugin_id: str | None = None) -> 
             "description": {lang: "" for lang in LANGUAGES},
             "author": manifest.author,
             "license": "",
+            "category": "other",
             "source": {"repo": repo},
         }
         _write(plugin_path, plugin)

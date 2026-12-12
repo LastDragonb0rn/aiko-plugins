@@ -59,6 +59,7 @@ def build(root: Path, *, serial: int) -> dict[str, Any]:
                 "source": repo,
                 "homepage": p.get("homepage") or f"https://github.com/{repo}",
                 "tier": "official" if is_official(repo, policy) else "community",
+                "category": p.get("category") or "other",
                 "releases": releases,
             }
         )

@@ -29,3 +29,12 @@ def test_official_tier_and_unreleased_plugins(registry):
     v["release"]["repo"] = "LastDragonb0rn/aiko-plugins"
     write(registry / "plugins/chess/versions/1.1.0.json", v)
     assert build(registry, serial=1)["plugins"][0]["tier"] == "official"
+
+
+def test_category_reaches_the_index_and_defaults_to_other(registry):
+    write(registry / "plugins/dice-pro/plugin.json", plugin_file("dice-pro", category="fun"))
+    write(registry / "plugins/dice-pro/versions/1.0.0.json", version_file("dice-pro", "1.0.0"))
+    write(registry / "plugins/coin/plugin.json", plugin_file("coin"))
+    write(registry / "plugins/coin/versions/1.0.0.json", version_file("coin", "1.0.0"))
+    shelves = {p["id"]: p["category"] for p in build(registry, serial=1)["plugins"]}
+    assert shelves == {"dice-pro": "fun", "coin": "other"}

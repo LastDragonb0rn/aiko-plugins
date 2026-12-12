@@ -15,4 +15,8 @@ RELEASE_WORKFLOW = "LastDragonb0rn/aiko-plugins/.github/workflows/plugin-release
 REGISTRY_REPO = "LastDragonb0rn/aiko-plugins"
 
 LANGUAGES = ("en", "uk", "ru")
+
+# The store's shelves, by what a plugin is for (`plugin.json` "category").
+# A listing without one sits under "other".
+CATEGORIES = ("games", "fun", "useful", "pc", "other")
 PACKAGE_SUFFIX = ".aiko"

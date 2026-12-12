@@ -63,3 +63,9 @@ def test_revocation_needs_a_reason_and_a_listed_version(registry):
     )
     found = " ".join(problems(registry))
     assert "needs a reason" in found and "not a listed version" in found
+
+
+def test_category_is_one_of_the_shelves(registry):
+    write(registry / "plugins/dice-pro/plugin.json", plugin_file("dice-pro", category="weapons"))
+    write(registry / "plugins/dice-pro/versions/1.0.0.json", version_file("dice-pro", "1.0.0"))
+    assert any("category must be one of" in p for p in problems(registry))
