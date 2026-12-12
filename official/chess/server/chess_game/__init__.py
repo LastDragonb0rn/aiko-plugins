@@ -14,6 +14,7 @@ so she can talk about it.
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import random
 from pathlib import Path
@@ -171,8 +172,13 @@ async def _tell_her(text: str, *, speak: bool = True, delay_s: float = 0.0) -> N
         return
     if delay_s:
         await asyncio.sleep(delay_s)
+    # The board picks its own moments (always on a check, now and then on a
+    # quiet move), so the Director's debounce must not drop them (SDK 1.9).
+    takes = inspect.signature(_ctx.publish).parameters
+    newer = "paced" in takes or any(p.kind is p.VAR_KEYWORD for p in takes.values())
+    paced = {"paced": True} if newer else {}
     try:
-        await _ctx.publish(text, kind="board", ttl_s=60, requires_reply=speak)
+        await _ctx.publish(text, kind="board", ttl_s=60, requires_reply=speak, **paced)
     except RuntimeError:
         pass
 

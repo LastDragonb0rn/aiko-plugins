@@ -41,6 +41,6 @@ jobs:
         run: |
           set -euo pipefail
           for d in $(dirname official/*/plugin.toml); do
-            if [ -f "$d/page/package.json" ]; then (cd "$d/page" && npm ci --no-audit --no-fund && npm run build); fi
+            if [ -f "$d/page/package.json" ]; then (cd "$d/page" && npm ci --no-audit --no-fund && npm run build && npm test --if-present); fi
             uv run aiko-registry pack "$d" -o "/tmp/$(basename "$d").aiko"
           done

@@ -195,3 +195,34 @@ def test_a_capture_is_marked_on_the_move():
     chess._state["her_white"] = False
     chess.move("exd5")
     assert chess._state["moves"][0] == {"uci": "e4d5", "san": "exd5", "by": "you", "took": "P"}
+
+
+def test_her_board_lines_skip_the_directors_debounce(monkeypatch):
+    """NZ, 2026-12-12: she said nothing about the board. The Director's
+    30-second debounce dropped most chess lines; the board picks its own
+    moments, so it publishes them paced (SDK 1.9)."""
+    import asyncio
+
+    sent = []
+
+    class Ctx:
+        async def publish(self, text, **kwargs):
+            sent.append(kwargs)
+
+    monkeypatch.setattr(chess, "_ctx", Ctx())
+    asyncio.run(chess._tell_her("Check.", speak=True))
+    assert sent[0]["paced"] is True and sent[0]["requires_reply"] is True
+
+
+def test_an_older_core_without_paced_still_hears_the_board(monkeypatch):
+    import asyncio
+
+    sent = []
+
+    class Ctx:
+        async def publish(self, text, *, kind, ttl_s, requires_reply):
+            sent.append(text)
+
+    monkeypatch.setattr(chess, "_ctx", Ctx())
+    asyncio.run(chess._tell_her("Check.", speak=True))
+    assert sent == ["Check."]
