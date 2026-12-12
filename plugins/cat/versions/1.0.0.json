@@ -18,5 +18,6 @@
   "kind": "code",
   "experimental": false,
   "device": false,
-  "permissions": {}
+  "permissions": {},
+  "findings": []
 }

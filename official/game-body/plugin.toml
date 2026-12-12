@@ -3,7 +3,7 @@
 [plugin]
 id = "game-body"
 name = "Game body"
-version = "1.0.0"
+version = "1.0.1"
 author = "aiko"
 description = "She plays a game herself on the gaming PC, with keyboard and mouse (Lumine 2), and talks about what she does."
 aiko_api = ">=1.7,<2.0"
@@ -18,4 +18,4 @@ device = "game_body_device:register"
 [permissions]
 gpu = ["runpod"]
 device = ["keyboard", "mouse", "programs", "downloads"]
-network = ["github.com", "codeload.github.com", "huggingface.co", "runpod.io"]
+network = ["github.com", "codeload.github.com", "huggingface.co", "runpod.io", "astral.sh"]

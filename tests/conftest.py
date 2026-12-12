@@ -26,6 +26,7 @@ def version_file(plugin_id: str, version: str, **over) -> dict:
         "experimental": False,
         "device": False,
         "permissions": {},
+        "findings": [],
     }
     data.update(over)
     return data

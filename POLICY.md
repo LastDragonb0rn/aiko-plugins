@@ -25,6 +25,8 @@ more: a listing is not an endorsement.
 | Id is valid, not reserved (`policy/reserved-ids.json`), not confusable with a listed one. | `validate`; confusable: maintainer |
 | Name and description in English, Ukrainian and Russian. | `validate` |
 | No `[dependencies] python` (Core does not install them yet). | `verify` |
+| The code scan's findings are recorded in the listing; no obfuscated code (long encoded blobs decoded at run time). | `verify` (`aiko_registry/scan.py`) |
+| Every internet address in the code is declared in `[permissions] network`. | scan finding `undeclared-network`, maintainer |
 | It does what its description says, and asks only for permissions it uses. | maintainer |
 | It sends nothing anywhere it does not say, and keeps the person's data on their machine. | maintainer |
 
@@ -39,13 +41,25 @@ anything in `device/` (runs on the person's PC), and downloads at run time
 
 Official plugins (`official/`) are reviewed by whoever merges into `official/`.
 
-## 3. Versions are immutable
+## 3. What the store shows
+
+- **Verified** (green): an official plugin, or a version a maintainer reviewed.
+- **Not reviewed** (yellow): nobody from Aiko has read this version yet; it asks
+  before it installs.
+- **Risky** (red): not reviewed, and it runs a part on the person's PC or the
+  scan found something (`runs-programs`, `dynamic-code`, `native-code`,
+  `undeclared-network`). It warns before it installs.
+- Chips for what it can do: controls this PC (`device`), sees the screen,
+  spends money (`gpu`), uses the internet, and each scan finding.
+- An update that asks for more than the installed version had asks again.
+
+## 4. Versions are immutable
 
 A listed version is never re-released with other bytes; a fix is a new version.
 `ingest` refuses a changed asset for a listed version, and the release workflow
 refuses to replace an asset.
 
-## 4. Taking something back
+## 5. Taking something back
 
 - **Revoke** a version: add `{"id", "version", "reason"}` to `revocations.json`.
   The next index leaves it out, and Cores turn it off where it is installed and

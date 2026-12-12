@@ -1,5 +1,6 @@
-from aiko_registry.listing import problems
 from conftest import ROOT, plugin_file, version_file, write
+
+from aiko_registry.listing import problems
 
 
 def test_the_registry_itself_is_valid():

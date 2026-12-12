@@ -1,13 +1,13 @@
 import json
 
 import pytest
+from conftest import plugin_file, write
 
 from aiko_registry import ingest as ingest_module
 from aiko_registry.github import attested_commit
 from aiko_registry.ingest import IngestError, check_package, ingest, verify
 from aiko_registry.listing import problems
 from aiko_registry.pack import pack
-from conftest import plugin_file, write
 
 COMMIT = "c" * 40
 
@@ -103,7 +103,7 @@ def test_listing_must_match_the_manifest(tmp_path):
         check_package(
             data,
             {"id": "dice-pro", "version": "1.0.0", "aiko_api": ">=1.0,<2.0", "kind": "code",
-             "experimental": False, "device": False, "permissions": {}},
+             "experimental": False, "device": False, "permissions": {}, "findings": []},
         )
 
 

@@ -105,8 +105,11 @@ kept on the `signed` branch (`v1/index.json`), so it can also be read from git:
    one-file pull request.
 
 CI checks the listing, downloads the package, compares its digest and size,
-re-verifies the attestation and compares the package's `plugin.toml` with the
-listing. Then a maintainer reads the code at the listed commit (see
+re-verifies the attestation, compares the package's `plugin.toml` with the
+listing, and scans its code (`aiko_registry/scan.py`): starting programs,
+running generated code, native code, internet addresses the manifest does not
+declare. The findings go into the listing and the store shows them; an
+obfuscated package is refused. Then a maintainer reads the code at the listed commit (see
 [POLICY.md](POLICY.md)) and merges; the index is re-signed and published on
 merge.
 

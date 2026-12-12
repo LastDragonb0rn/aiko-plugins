@@ -21,6 +21,7 @@ def _release(version: dict[str, Any]) -> dict[str, Any]:
         "experimental": version["experimental"],
         "device": version["device"],
         "permissions": version["permissions"],
+        "findings": version["findings"],
         "review": version["review"],
         "published_at": version["published_at"],
         "url": artifact["url"],

@@ -2,10 +2,10 @@ import io
 import zipfile
 
 import pytest
+from conftest import ROOT
 
 from aiko_registry.manifest import ManifestError, manifest_of_package
 from aiko_registry.pack import pack
-from conftest import ROOT
 
 
 def _write_plugin(root, extra=""):

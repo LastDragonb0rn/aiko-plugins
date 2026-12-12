@@ -34,5 +34,10 @@
       "huggingface.co",
       "runpod.io"
     ]
-  }
+  },
+  "findings": [
+    "native-code",
+    "runs-programs",
+    "undeclared-network"
+  ]
 }

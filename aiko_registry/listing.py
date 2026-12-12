@@ -17,6 +17,7 @@ from packaging.version import InvalidVersion, Version
 from . import LANGUAGES, PLUGIN_SCHEMA, VERSION_SCHEMA
 from .manifest import ID_PATTERN
 from .pack import package_name
+from .scan import FINDINGS
 
 REPO_PATTERN = re.compile(r"^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$")
 SHA_PATTERN = re.compile(r"^[0-9a-f]{64}$")
@@ -148,6 +149,11 @@ def version_problems(listing: Listing, version: dict[str, Any], policy: Policy) 
             out.append(f"{where}: {flag} must be true or false")
     if not isinstance(version.get("permissions"), dict):
         out.append(f"{where}: permissions must be an object")
+    findings = version.get("findings")
+    if not isinstance(findings, list) or any(f not in FINDINGS for f in findings):
+        out.append(f"{where}: findings must list codes from aiko_registry/scan.py")
+    elif findings != sorted(set(findings)):
+        out.append(f"{where}: findings must be sorted and unique")
     release = version.get("release") or {}
     repo = str((listing.plugin.get("source") or {}).get("repo", ""))
     if release.get("repo") != repo:

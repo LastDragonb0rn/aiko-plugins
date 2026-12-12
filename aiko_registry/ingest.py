@@ -8,7 +8,7 @@ same checks for listings that already exist; CI runs it on every pull request.
 """
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -17,16 +17,20 @@ from .github import GitHubError, download, release, sha256, verify_attestation
 from .listing import Listing, load
 from .manifest import Manifest, ManifestError, manifest_of_package
 from .pack import package_name
+from .scan import BLOCKING, scan_package
 
 
 class IngestError(ValueError):
     """A release or a listing that cannot be accepted."""
 
 
-def check_package(data: bytes, version: dict[str, Any] | None = None) -> Manifest:
-    """The package's manifest, refused where the registry cannot list it.
+def check_package(
+    data: bytes, version: dict[str, Any] | None = None
+) -> tuple[Manifest, list[str]]:
+    """The package's manifest and scan findings, refused where the registry
+    cannot list it.
 
-    With `version`, the listing must say what the manifest says.
+    With `version`, the listing must say what the manifest and the scan say.
     """
     try:
         manifest = manifest_of_package(data)
@@ -37,6 +41,10 @@ def check_package(data: bytes, version: dict[str, Any] | None = None) -> Manifes
             f"{manifest.id}: [dependencies] python is not supported yet; Core does not "
             "install them. Use what Core ships with, or download into the plugin's data_dir."
         )
+    findings = scan_package(data, manifest)
+    blocked = sorted(BLOCKING.intersection(findings))
+    if blocked:
+        raise IngestError(f"{manifest.id} {manifest.version}: refused, the code is {blocked[0]}")
     if version is not None:
         wanted = {
             "id": manifest.id,
@@ -46,20 +54,21 @@ def check_package(data: bytes, version: dict[str, Any] | None = None) -> Manifes
             "experimental": manifest.experimental,
             "device": manifest.device,
             "permissions": manifest.permissions,
+            "findings": findings,
         }
         wrong = [k for k, v in wanted.items() if version.get(k) != v]
         if wrong:
             raise IngestError(
                 f"{manifest.id} {manifest.version}: the listing differs from the package's "
-                f"plugin.toml in {', '.join(wrong)}"
+                f"plugin.toml or the code scan in {', '.join(wrong)}"
             )
-    return manifest
+    return manifest, findings
 
 
 def _utc(text: str) -> str:
     return (
         datetime.fromisoformat(text.replace("Z", "+00:00"))
-        .astimezone(timezone.utc)
+        .astimezone(UTC)
         .strftime("%Y-%m-%dT%H:%M:%SZ")
     )
 
@@ -80,7 +89,7 @@ def ingest(root: Path, repo: str, tag: str, *, plugin_id: str | None = None) -> 
         )
     asset = assets[0]
     data = download(asset["browser_download_url"])
-    manifest = check_package(data)
+    manifest, findings = check_package(data)
     if asset["name"] != package_name(manifest.id, manifest.version):
         raise IngestError(
             f"{asset['name']}: must be named {package_name(manifest.id, manifest.version)}"
@@ -126,6 +135,7 @@ def ingest(root: Path, repo: str, tag: str, *, plugin_id: str | None = None) -> 
         "experimental": manifest.experimental,
         "device": manifest.device,
         "permissions": manifest.permissions,
+        "findings": findings,
     }
     version_path = folder / "versions" / f"{manifest.version}.json"
     if version_path.exists():

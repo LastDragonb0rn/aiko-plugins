@@ -22,5 +22,6 @@
     "network": [
       "*.wikipedia.org"
     ]
-  }
+  },
+  "findings": []
 }

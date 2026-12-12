@@ -1,5 +1,6 @@
-from aiko_registry.index import build
 from conftest import plugin_file, version_file, write
+
+from aiko_registry.index import build
 
 
 def test_index_is_deterministic_newest_first_and_drops_revoked(registry):
