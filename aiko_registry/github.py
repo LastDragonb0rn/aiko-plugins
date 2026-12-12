@@ -95,3 +95,28 @@ def attested_commit(results: Any) -> str:
             if commit:
                 return str(commit)
     raise GitHubError("the attestation names no source commit")
+
+
+def graphql(query: str, variables: dict[str, Any] | None = None) -> dict[str, Any]:
+    """One GraphQL call with the workflow's token; the `data` part of the answer."""
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if not token:
+        raise GitHubError("GraphQL needs GITHUB_TOKEN")
+    body = json.dumps({"query": query, "variables": variables or {}}).encode("utf-8")
+    request = urllib.request.Request(
+        f"{API}/graphql",
+        data=body,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+            "User-Agent": "aiko-registry",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=60) as r:
+            answer = json.loads(r.read())
+    except OSError as e:
+        raise GitHubError(f"GraphQL: {e}") from e
+    if answer.get("errors"):
+        raise GitHubError(f"GraphQL: {answer['errors']}")
+    return answer["data"]

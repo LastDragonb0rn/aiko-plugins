@@ -113,6 +113,37 @@ obfuscated package is refused. Then a maintainer reads the code at the listed co
 [POLICY.md](POLICY.md)) and merges; the index is re-signed and published on
 merge.
 
+## Ratings
+
+Every listed plugin has one discussion in this repository's **Announcements**
+category (only maintainers and the publish workflow open them; anyone can react
+and comment). The store's "Rate" button opens it in the browser.
+
+- **A vote** is a 👍 or 👎 reaction on the discussion's first post. One per
+  GitHub account, changeable at any time. **A review** is a comment.
+- Not counted: the owner of the plugin's source repository on their own
+  plugin, bots, accounts younger than 30 days, and an account that gave both.
+- Every 6 hours `publish.yml` runs `aiko-registry ratings`, which opens any
+  missing discussion and writes the counts beside the index:
+
+```
+https://lastdragonb0rn.github.io/aiko-plugins/v1/ratings.json
+```
+
+```json
+{"signatures": [...], "signed": {"schema": "aiko.registry.ratings/1",
+ "generated_at": "2026-12-12T20:17:00Z",
+ "plugins": {"chess": {"up": 12, "down": 1, "comments": 3, "downloads": 240,
+                       "url": "https://github.com/LastDragonb0rn/aiko-plugins/discussions/7"}}}}
+```
+
+It is signed by the index keys under its own context
+(`"aiko.registry.ratings/1\0"` instead of the index's), and never touches the
+index or its serial. `downloads` is the release download counter summed over
+the listed packages: it also counts updates and anyone can inflate it, so the
+store shows it only as an approximate number. Core sends nothing anywhere to
+rate; it only reads this file, and shows no rating when it is missing.
+
 ## Official plugins
 
 Aiko's own plugins live in `official/<id>/` and are released by
@@ -135,4 +166,5 @@ uv run aiko-registry validate        # every listing, revocation and policy rule
 uv run aiko-registry pack official/dice -o dice.aiko
 uv run aiko-registry verify          # download and check every listed version
 uv run aiko-registry index --serial 0   # the unsigned index, to look at
+GITHUB_TOKEN=... uv run aiko-registry ratings   # the unsigned vote counts, to look at
 ```

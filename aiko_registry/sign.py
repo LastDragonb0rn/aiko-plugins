@@ -26,7 +26,7 @@ from cryptography.hazmat.primitives.serialization import (
     PublicFormat,
 )
 
-from .canonical import signing_payload
+from .canonical import SIGNING_CONTEXT, signing_payload
 
 
 class SignatureError(ValueError):
@@ -50,10 +50,12 @@ def public_of(private_b64: str) -> str:
     return _b64(key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw))
 
 
-def sign(signed: dict[str, Any], *, keyid: str, private_b64: str) -> dict[str, Any]:
+def sign(
+    signed: dict[str, Any], *, keyid: str, private_b64: str, context: bytes = SIGNING_CONTEXT
+) -> dict[str, Any]:
     """The envelope for `signed`, signed by one key."""
     key = Ed25519PrivateKey.from_private_bytes(base64.b64decode(private_b64.strip()))
-    sig = key.sign(signing_payload(signed))
+    sig = key.sign(signing_payload(signed, context))
     return {"signatures": [{"keyid": keyid, "sig": _b64(sig)}], "signed": signed}
 
 
@@ -63,11 +65,13 @@ def load_keys(path: Path) -> dict[str, str]:
     return {k["keyid"]: k["public_key"] for k in data["keys"]}
 
 
-def verify(envelope: Any, keys: dict[str, str]) -> dict[str, Any]:
+def verify(
+    envelope: Any, keys: dict[str, str], context: bytes = SIGNING_CONTEXT
+) -> dict[str, Any]:
     """The `signed` part, when at least one signature by a known key holds."""
     if not isinstance(envelope, dict) or not isinstance(envelope.get("signed"), dict):
         raise SignatureError("not a signed index")
-    payload = signing_payload(envelope["signed"])
+    payload = signing_payload(envelope["signed"], context)
     for entry in envelope.get("signatures") or []:
         public = keys.get(str(entry.get("keyid")))
         if not public:
