@@ -14,7 +14,7 @@ from typing import Any
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.version import InvalidVersion, Version
 
-from . import LANGUAGES, PLUGIN_SCHEMA, VERSION_SCHEMA
+from . import CATEGORIES, LANGUAGES, PLUGIN_SCHEMA, VERSION_SCHEMA
 from .manifest import ID_PATTERN
 from .pack import package_name
 from .scan import FINDINGS
@@ -118,6 +118,8 @@ def plugin_problems(root: Path, listing: Listing, policy: Policy) -> list[str]:
         out.append(f"{where}: license '{p.get('license')}' is not in policy/licenses.json")
     if not str(p.get("author", "")).strip():
         out.append(f"{where}: author is required")
+    if p.get("category", "other") not in CATEGORIES:
+        out.append(f"{where}: category must be one of {', '.join(CATEGORIES)}")
     out += _texts_problems(p.get("name"), f"{where}: name")
     out += _texts_problems(p.get("description"), f"{where}: description")
     return out
