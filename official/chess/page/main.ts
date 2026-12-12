@@ -13,6 +13,7 @@ import { makePiece } from './pieces';
 import type { Kind } from './pieces';
 import { route } from './path';
 import { Replay } from './replay';
+import { Sounds } from './sounds';
 import { Player } from './player';
 import { text } from './words';
 
@@ -35,6 +36,7 @@ interface Move {
 }
 
 interface GameState {
+  sound?: boolean;
   squares: string[];
   her_white: boolean;
   white_to_move: boolean;
@@ -58,6 +60,10 @@ const THINK_MS = [600, 1800];
 
 /** Whether the players walk and carry the pieces (the plugin keeps the choice). */
 let walkOn = true;
+/** Knocks, cracks and chimes; their own switch, kept by the plugin. */
+const sounds = new Sounds();
+/** Distance each player has walked since their last footstep. */
+const stride = new Map<unknown, number>();
 
 const css = (name: string, fallback: string) =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
@@ -324,6 +330,7 @@ async function animateMove(actor: Actor, move: Move): Promise<void> {
     await wait(200);
     // The piece rises into the hands as the arms go up.
     actor.player.carrySpot.attach(piece);
+    sounds.play('lift');
     actor.bend = 0;
     actor.lift = 1;
     await carryTo(piece, new THREE.Vector3(0, 0, 0), HANDLE_MS, 0.1);
@@ -341,11 +348,14 @@ async function animateMove(actor: Actor, move: Move): Promise<void> {
       shatter(victim);
     } else {
       await carryTo(piece, new THREE.Vector3(tx, 0, tz), HANDLE_MS, 0.15);
+      sounds.play('place');
     }
   } else {
     if (victim) pieces.delete(to);
+    sounds.play('lift', 0.6);
     await glide(piece, to);
     if (victim) shatter(victim);
+    else sounds.play('place');
   }
   const { x, z } = spot(to);
   piece.position.set(x, 0, z);
@@ -394,6 +404,7 @@ const shardShape = new THREE.TetrahedronGeometry(0.11);
  * behind the taker's side (white's side keeps the black pieces it took).
  */
 function shatter(piece: THREE.Group): void {
+  sounds.play('shatter');
   const at = piece.position.clone();
   let material: THREE.Material | null = null;
   piece.traverse((node) => {
@@ -506,6 +517,9 @@ function frameLoop(): void {
     goal.travelled = Math.min(goal.length, goal.travelled + Math.max(goal.speed, 0.3) * dt);
     const at = goal.path.getPointAt(goal.travelled / goal.length);
     const ahead = goal.path.getPointAt(Math.min(1, (goal.travelled + 0.3) / goal.length));
+    const walked = (stride.get(actor) ?? 0) + at.distanceTo(actor.player.root.position);
+    if (walked > 0.55) sounds.play('step');
+    stride.set(actor, walked > 0.55 ? 0 : walked);
     actor.player.root.position.set(at.x, 0, at.z);
     actor.speed = goal.speed / WALK_SPEED;
     if (ahead.distanceToSquared(at) > 1e-6) actor.player.face(ahead.x, ahead.z, dt);
@@ -566,6 +580,9 @@ function showStatus(): void {
   history.textContent = state.moves.slice(-8).map((m) => m.san).join('  ');
 }
 
+/** The move count at which the last check chimed, so a poll does not repeat it. */
+let checkShown = -1;
+
 /** The moves shown one by one, in order, whenever the plugin's answers arrive. */
 const replay = new Replay<Move>({
   animate: async (move) => {
@@ -586,6 +603,10 @@ async function apply(next: GameState, ticket = replay.ticket()): Promise<void> {
     walkOn = next.walk;
     showWalk();
   }
+  if (typeof next.sound === 'boolean' && next.sound !== sounds.on) {
+    sounds.on = next.sound;
+    showSound();
+  }
   if (fresh) placeHomes(next.her_white);
   const shown = replay.apply({ moves: next.moves, squares: next.squares, fresh }, ticket);
   busy = replay.busy;
@@ -593,6 +614,8 @@ async function apply(next: GameState, ticket = replay.ticket()): Promise<void> {
   await shown;
   busy = replay.busy;
   if (ended && !fresh && state === next) celebrate(next.result);
+  else if (next.check && !fresh && state === next && next.moves.length !== checkShown) sounds.play('check');
+  if (next.check) checkShown = next.moves.length;
   showStatus();
 }
 
@@ -604,6 +627,7 @@ function celebrate(result: string): void {
     return;
   }
   const herWin = result.startsWith('she won');
+  sounds.play(herWin ? 'lose' : 'win');
   (herWin ? actors.her : actors.you).player.react('cheer');
   (herWin ? actors.you : actors.her).player.react('sad');
 }
@@ -663,6 +687,22 @@ walkButton.addEventListener('click', () => {
   void window.aiko.call({ op: 'settings', walk: walkOn });
 });
 showWalk();
+
+const soundButton = document.querySelector<HTMLButtonElement>('[data-sound]')!;
+function showSound(): void {
+  soundButton.textContent = text(sounds.on ? 'Sound: on' : 'Sound: off');
+  soundButton.setAttribute('aria-pressed', String(sounds.on));
+}
+soundButton.addEventListener('click', () => {
+  sounds.on = !sounds.on;
+  showSound();
+  sounds.unlock();
+  if (sounds.on) sounds.play('place');
+  void window.aiko.call({ op: 'settings', sound: sounds.on });
+});
+showSound();
+// Audio may start only after a tap.
+window.addEventListener('pointerdown', () => sounds.unlock());
 
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-new]')) {
   button.textContent = text(button.dataset.new === 'white' ? 'New game: I play white' : 'New game: I play black');

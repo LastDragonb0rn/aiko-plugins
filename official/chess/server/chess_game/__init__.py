@@ -123,6 +123,7 @@ def board_state() -> dict:
         "result": _state["result"],
         "check": board.in_check() and not _state["result"],
         "walk": _settings["walk"],
+        "sound": _settings["sound"],
     }
 
 
@@ -135,7 +136,7 @@ BIG = {"Q", "R"}
 # about a move once it has been seen.
 SHOW_S = {True: 5.0, False: 1.5}
 
-_settings: dict = {"walk": True}
+_settings: dict = {"walk": True, "sound": True}
 _telling: set = set()  # news on its way to her, kept alive until sent
 
 
@@ -223,9 +224,10 @@ async def app_call(request: dict) -> dict:
     """The 3D board's requests: {"op": "state" | "move" | "new" | "settings", ...}."""
     op = request.get("op")
     if op == "settings":
-        if isinstance(request.get("walk"), bool):
-            _settings["walk"] = request["walk"]
-            _save_settings()
+        for key in ("walk", "sound"):
+            if isinstance(request.get(key), bool):
+                _settings[key] = request[key]
+                _save_settings()
         return board_state()
     if op == "new":
         new_game(str(request.get("person_plays") or "white"), _state["level"])
