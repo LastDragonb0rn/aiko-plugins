@@ -14,6 +14,7 @@ so she can talk about it.
 from __future__ import annotations
 
 import asyncio
+import json
 import random
 from pathlib import Path
 
@@ -42,6 +43,14 @@ def _summary(board: Board) -> dict:
     }
 
 
+def _entry(uci: str, san: str, by: str, took: str) -> dict:
+    """One move as the board shows it; `took` is the piece it captured, if any."""
+    entry = {"uci": uci, "san": san, "by": by}
+    if took:
+        entry["took"] = took.upper()
+    return entry
+
+
 def _finish(board: Board) -> None:
     outcome = board.outcome()
     if outcome == "checkmate":
@@ -56,8 +65,9 @@ def _her_turn(board: Board) -> str:
     if _state["result"] or board.white_to_move != _state["her_white"]:
         return ""
     chosen = best_move(board, _state["level"], _rng)
+    took = board.squares[chosen.end]
     played = board.play(chosen)
-    _state["moves"].append({"uci": chosen.uci, "san": played, "by": "her"})
+    _state["moves"].append(_entry(chosen.uci, played, "her", took))
     _finish(board)
     return played
 
@@ -88,8 +98,9 @@ def move(text: str) -> dict:
             "legal_moves": " ".join(legal),
             **_summary(board),
         }
+    took = board.squares[chosen.end]
     yours = board.play(chosen)
-    _state["moves"].append({"uci": chosen.uci, "san": yours, "by": "you"})
+    _state["moves"].append(_entry(chosen.uci, yours, "you", took))
     _finish(board)
     her = _her_turn(board)
     return {"your_move": yours, "her_move": her, **_summary(board)}
@@ -109,37 +120,125 @@ def board_state() -> dict:
         "moves": list(_state["moves"]),
         "legal": sorted(m.uci for m in board.legal_moves()) if person_moves else [],
         "result": _state["result"],
+        "check": board.in_check() and not _state["result"],
+        "walk": _settings["walk"],
     }
 
 
-async def _tell_her(text: str) -> None:
-    """Let her see a move made on the board; quiet when no conversation runs."""
-    if _ctx is None:
+# How often she says something about an ordinary move: a person playing
+# chess talks now and then, not after every move.
+CHAT_CHANCE = 0.3
+# Pieces whose loss is worth a word.
+BIG = {"Q", "R"}
+# Seconds the board takes to show the moves with walking on, so she speaks
+# about a move once it has been seen.
+SHOW_S = {True: 5.0, False: 1.5}
+
+_settings: dict = {"walk": True}
+_telling: set = set()  # news on its way to her, kept alive until sent
+
+
+def _settings_file():
+    return _ctx.data_dir / "settings.json" if _ctx is not None else None
+
+
+def _load_settings() -> None:
+    path = _settings_file()
+    try:
+        if path is not None and path.exists():
+            _settings.update(json.loads(path.read_text("utf-8")))
+    except (OSError, ValueError):
+        pass
+
+
+def _save_settings() -> None:
+    path = _settings_file()
+    if path is None:
         return
     try:
-        await _ctx.publish(text, kind="board", ttl_s=60)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(_settings), "utf-8")
+    except OSError:
+        pass
+
+
+async def _tell_her(text: str, *, speak: bool = True, delay_s: float = 0.0) -> None:
+    """Let her see what happened on the board; quiet when no conversation runs.
+
+    `speak` False adds it to what she knows without asking for a reply.
+    """
+    if _ctx is None:
+        return
+    if delay_s:
+        await asyncio.sleep(delay_s)
+    try:
+        await _ctx.publish(text, kind="board", ttl_s=60, requires_reply=speak)
     except RuntimeError:
         pass
 
 
+def board_news(moves: list[dict], result: str, rng: random.Random = _rng) -> tuple[str, bool]:
+    """What she is told about the latest moves, and whether to answer out loud.
+
+    She always reacts to a check, a mate, the end of the game or a queen or
+    rook taken; about an ordinary move she says something only now and then,
+    like a person at the board.
+    """
+    lines = []
+    worth = bool(result)
+    for m in moves:
+        who = "The person" if m["by"] == "you" else "You"
+        line = f"{who} played {m['san']}"
+        if m.get("took"):
+            line += f", taking a {PIECE_NAMES[m['took']]}"
+            worth = worth or m["took"] in BIG
+        if m["san"].endswith("#"):
+            line += " - checkmate"
+            worth = True
+        elif m["san"].endswith("+"):
+            line += " - check"
+            worth = True
+        lines.append(line + ".")
+    if result:
+        lines.append(f"The game is over: {result}.")
+    speak = worth or rng.random() < CHAT_CHANCE
+    ask = (
+        " React the way you would at a real board, in your own character, in one short line."
+        if speak
+        else " Just keep it in mind; no need to answer."
+    )
+    return "On the 3D chess board: " + " ".join(lines) + ask, speak
+
+
+PIECE_NAMES = {"P": "pawn", "N": "knight", "B": "bishop", "R": "rook", "Q": "queen", "K": "king"}
+
+
 async def app_call(request: dict) -> dict:
-    """The 3D board's requests: {"op": "state" | "move" | "new", ...}."""
+    """The 3D board's requests: {"op": "state" | "move" | "new" | "settings", ...}."""
     op = request.get("op")
+    if op == "settings":
+        if isinstance(request.get("walk"), bool):
+            _settings["walk"] = request["walk"]
+            _save_settings()
+        return board_state()
     if op == "new":
         new_game(str(request.get("person_plays") or "white"), _state["level"])
-        await _tell_her("The person started a new chess game with you on the 3D board.")
+        await _tell_her(
+            "The person started a new chess game with you on the 3D board. Say something short to start."
+        )
         return board_state()
     if op == "move":
         uci = str(request.get("uci") or "")
+        before = len(_state["moves"])
         done = await asyncio.to_thread(move, uci)
         if "error" in done:
             return {**board_state(), "error": done["error"]}
-        her = f" You answered {done['her_move']}." if done["her_move"] else ""
-        result = f" Result: {done['result']}." if done["result"] else ""
-        await _tell_her(
-            f"On the chess board the person played {done['your_move']}.{her}{result}"
-            f" Moves so far: {done['moves']}. Say something short about it."
+        text, speak = board_news(_state["moves"][before:], done["result"])
+        task = asyncio.get_running_loop().create_task(
+            _tell_her(text, speak=speak, delay_s=SHOW_S[bool(_settings["walk"])])
         )
+        _telling.add(task)
+        task.add_done_callback(_telling.discard)
         return board_state()
     return board_state()
 
@@ -206,6 +305,7 @@ def register(ctx: PluginContext) -> None:
     """Entry point named in plugin.toml."""
     global _ctx
     _ctx = ctx
+    _load_settings()
     ctx.add_tool(chess_new_game)
     ctx.add_tool(chess_move)
     ctx.add_tool(chess_board)

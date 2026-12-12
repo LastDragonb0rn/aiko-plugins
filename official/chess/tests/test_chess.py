@@ -135,3 +135,63 @@ def test_her_turn_offers_no_moves_to_the_person():
 def test_the_built_board_page_ships_with_the_plugin():
     page = (ROOT / "chess_game" / "board.html").read_text("utf-8")
     assert "/*BUNDLE*/" not in page and "aiko.call" in page.replace(" ", "")
+
+
+def test_she_always_reacts_to_a_check_or_a_big_capture():
+    import random
+
+    quiet = random.Random(0)
+    quiet.random = lambda: 0.99  # never chats about an ordinary move
+    text, speak = chess.board_news(
+        [{"uci": "d1h5", "san": "Qxf7+", "by": "you", "took": "P"}], "", quiet
+    )
+    assert speak and "check" in text and "taking a pawn" in text
+    text, speak = chess.board_news(
+        [{"uci": "a1a8", "san": "Rxa8", "by": "her", "took": "R"}], "", quiet
+    )
+    assert speak and text.startswith("On the 3D chess board: You played Rxa8, taking a rook.")
+    _, speak = chess.board_news([], "the person won", quiet)
+    assert speak
+
+
+def test_she_only_sometimes_talks_about_an_ordinary_move():
+    import random
+
+    ordinary = [
+        {"uci": "e2e4", "san": "e4", "by": "you"},
+        {"uci": "e7e5", "san": "e5", "by": "her"},
+    ]
+    always = random.Random(0)
+    always.random = lambda: 0.0
+    never = random.Random(0)
+    never.random = lambda: 0.99
+    assert chess.board_news(ordinary, "", always)[1] is True
+    text, speak = chess.board_news(ordinary, "", never)
+    assert speak is False and "no need to answer" in text
+
+
+def test_the_board_remembers_walking_on_or_off(tmp_path, monkeypatch):
+    import asyncio
+
+    class Ctx:
+        data_dir = tmp_path
+
+    monkeypatch.setattr(chess, "_ctx", Ctx())
+    state = asyncio.run(chess.app_call({"op": "settings", "walk": False}))
+    assert state["walk"] is False
+    assert (tmp_path / "settings.json").read_text() == '{"walk": false}'
+    chess._settings["walk"] = True
+    chess._load_settings()
+    assert chess._settings["walk"] is False
+    asyncio.run(chess.app_call({"op": "settings", "walk": True}))
+
+
+def test_a_capture_is_marked_on_the_move():
+    chess.new_game("white")
+    board = chess._state["board"]
+    chess._state["her_white"] = True
+    board.play(board.parse("e4"))
+    board.play(board.parse("d5"))
+    chess._state["her_white"] = False
+    chess.move("exd5")
+    assert chess._state["moves"][0] == {"uci": "e4d5", "san": "exd5", "by": "you", "took": "P"}
