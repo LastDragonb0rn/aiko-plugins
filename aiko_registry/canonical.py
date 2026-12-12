@@ -9,6 +9,9 @@ import json
 from typing import Any
 
 SIGNING_CONTEXT = b"aiko.registry.index/1\x00"
+# The ratings file is signed by the same keys under its own context, so an
+# index signature can never be passed off as a ratings one or the other way.
+RATINGS_CONTEXT = b"aiko.registry.ratings/1\x00"
 
 
 def canonical(value: Any) -> bytes:
@@ -18,6 +21,6 @@ def canonical(value: Any) -> bytes:
     ).encode("utf-8")
 
 
-def signing_payload(signed: Any) -> bytes:
+def signing_payload(signed: Any, context: bytes = SIGNING_CONTEXT) -> bytes:
     """What the Ed25519 signature is made over: a context string and a digest."""
-    return SIGNING_CONTEXT + hashlib.sha256(canonical(signed)).digest()
+    return context + hashlib.sha256(canonical(signed)).digest()

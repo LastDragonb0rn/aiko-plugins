@@ -31,6 +31,7 @@ class Policy:
     licenses: frozenset[str]
     max_package_bytes: int
     official_owners: frozenset[str]
+    maintainers: frozenset[str] = frozenset()
 
     @classmethod
     def load(cls, root: Path) -> "Policy":
@@ -42,6 +43,7 @@ class Policy:
             licenses=frozenset(read("licenses.json")["allowed"]),
             max_package_bytes=int(read("limits.json")["max_package_bytes"]),
             official_owners=frozenset(read("publishers.json")["official"]),
+            maintainers=frozenset(read("publishers.json").get("maintainers", [])),
         )
 
 

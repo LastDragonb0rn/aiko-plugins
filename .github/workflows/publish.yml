@@ -1,11 +1,15 @@
 # Generates the index from the listings, signs it, and serves it on GitHub
 # Pages at https://lastdragonb0rn.github.io/aiko-plugins/v1/index.json.
+# Every 6 hours it also counts the plugins' votes (one discussion per plugin,
+# see aiko_registry/ratings.py) into v1/ratings.json beside it.
 name: publish
 
 on:
   push:
     branches: [main]
     paths: ["plugins/**", "revocations.json", "keys/**", "policy/**"]
+  schedule:
+    - cron: "17 */6 * * *"
   workflow_dispatch:
   workflow_call:
 
@@ -13,6 +17,7 @@ permissions:
   contents: write
   pages: write
   id-token: write
+  discussions: write
 
 concurrency:
   group: publish
@@ -40,6 +45,18 @@ jobs:
           uv run aiko-registry check-index _site/v1/index.json
           cp keys/index-keys.json _site/v1/keys.json
           touch _site/.nojekyll
+      - name: Count the ratings
+        # Votes are reactions on each plugin's discussion. A failure here must
+        # never hold back the index: Core then simply shows no ratings.
+        continue-on-error: true
+        env:
+          AIKO_REGISTRY_SIGNING_KEY: ${{ secrets.AIKO_REGISTRY_SIGNING_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          uv run aiko-registry ratings --create-discussions --sign -o /tmp/ratings.json
+          uv run aiko-registry check-index /tmp/ratings.json
+          cp /tmp/ratings.json _site/v1/ratings.json
       - name: Keep the signed index on the signed branch
         # The same file as on Pages, readable from git and raw.githubusercontent.com:
         # `aiko-registry check-index` verifies it anywhere, and Core can copy it.
