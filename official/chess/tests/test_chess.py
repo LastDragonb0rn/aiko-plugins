@@ -245,3 +245,19 @@ def test_the_board_remembers_sound_on_or_off(tmp_path, monkeypatch):
     chess._load_settings()
     assert chess._settings["sound"] is False
     asyncio.run(chess.app_call({"op": "settings", "sound": True}))
+
+
+def test_she_speaks_up_on_any_capture_and_on_half_the_quiet_moves():
+    """NZ, 2026-12-12: "she still says nothing in chess". The log showed three
+    quiet moves in a row passed to her as "no need to answer" (1 in 3 odds).
+    She now always reacts to a capture of any piece, and to one quiet move in
+    two."""
+    import random
+
+    quiet = random.Random(0)
+    quiet.random = lambda: 0.99
+    _, speak = chess.board_news([{"uci": "e4d5", "san": "exd5", "by": "you", "took": "P"}], "", quiet)
+    assert speak
+    coin = random.Random(0)
+    coin.random = lambda: 0.45
+    assert chess.board_news([{"uci": "e2e4", "san": "e4", "by": "you"}], "", coin)[1] is True

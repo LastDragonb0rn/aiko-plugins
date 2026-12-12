@@ -129,9 +129,8 @@ def board_state() -> dict:
 
 # How often she says something about an ordinary move: a person playing
 # chess talks now and then, not after every move.
-CHAT_CHANCE = 0.3
+CHAT_CHANCE = 0.5
 # Pieces whose loss is worth a word.
-BIG = {"Q", "R"}
 # Seconds the board takes to show the moves with walking on, so she speaks
 # about a move once it has been seen.
 SHOW_S = {True: 5.0, False: 1.5}
@@ -187,8 +186,8 @@ async def _tell_her(text: str, *, speak: bool = True, delay_s: float = 0.0) -> N
 def board_news(moves: list[dict], result: str, rng: random.Random = _rng) -> tuple[str, bool]:
     """What she is told about the latest moves, and whether to answer out loud.
 
-    She always reacts to a check, a mate, the end of the game or a queen or
-    rook taken; about an ordinary move she says something only now and then,
+    She always reacts to a check, a mate, the end of the game or any piece
+    taken; about a quiet move she says something one time in two,
     like a person at the board.
     """
     lines = []
@@ -198,7 +197,7 @@ def board_news(moves: list[dict], result: str, rng: random.Random = _rng) -> tup
         line = f"{who} played {m['san']}"
         if m.get("took"):
             line += f", taking a {PIECE_NAMES[m['took']]}"
-            worth = worth or m["took"] in BIG
+            worth = True
         if m["san"].endswith("#"):
             line += " - checkmate"
             worth = True
