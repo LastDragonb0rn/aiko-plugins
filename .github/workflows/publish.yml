@@ -10,7 +10,7 @@ on:
   workflow_call:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -40,6 +40,22 @@ jobs:
           uv run aiko-registry check-index _site/v1/index.json
           cp keys/index-keys.json _site/v1/keys.json
           touch _site/.nojekyll
+      - name: Keep the signed index on the signed branch
+        # The same file as on Pages, readable from git and raw.githubusercontent.com:
+        # `aiko-registry check-index` verifies it anywhere, and Core can copy it.
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          cp -r _site/v1 "$tmp/v1"
+          git config user.name "aiko-registry"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan signed-new
+          git rm -rfq .
+          cp -r "$tmp/v1" v1
+          git add v1
+          git commit -qm "Signed index, serial $(jq .signed.serial v1/index.json)"
+          git push -f origin HEAD:signed
+          git checkout -q main
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
