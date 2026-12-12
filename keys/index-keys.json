@@ -2,6 +2,6 @@
   "$comment": "Public keys that sign registry/v1/index.json. Core has the same list compiled in (companion/pluginhost/registry.py); a new key ships in a Core release before it signs anything.",
   "active": "aiko-index-2026a",
   "keys": [
-    {"keyid": "aiko-index-2026a", "public_key": "hj+JsXrJaW/XwB57zuMCpMdrZWMlnpX2/wh3pBXdYbg=", "since": "2026-12-12"}
+    {"keyid": "aiko-index-2026a", "public_key": "MHNjGu4w38qK/TCyx8LcQelXaBRZ+Fr9sNXUGoMQMeo=", "since": "2026-12-12"}
   ]
 }
