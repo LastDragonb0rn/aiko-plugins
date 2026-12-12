@@ -5,6 +5,8 @@ const WORDS: Record<string, { uk: string; ru: string }> = {
   'Check! Your move': { uk: 'Шах! Ваш хід', ru: 'Шах! Ваш ход' },
   'Animations: on': { uk: 'Анімації: увімк.', ru: 'Анимации: вкл.' },
   'Animations: off': { uk: 'Анімації: вимк.', ru: 'Анимации: выкл.' },
+  'Sound: on': { uk: 'Звук: увімк.', ru: 'Звук: вкл.' },
+  'Sound: off': { uk: 'Звук: вимк.', ru: 'Звук: выкл.' },
   'Thinking…': { uk: 'Думає…', ru: 'Думает…' },
   'she won': { uk: 'Ви програли', ru: 'Вы проиграли' },
   'the person won': { uk: 'Ви виграли!', ru: 'Вы выиграли!' },

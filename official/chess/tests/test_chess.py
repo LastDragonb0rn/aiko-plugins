@@ -1,6 +1,7 @@
 """The chess plugin: a legal game by voice, her replies, the end of a game."""
 
 import importlib.util
+import json
 import random
 import sys
 from pathlib import Path
@@ -179,7 +180,7 @@ def test_the_board_remembers_walking_on_or_off(tmp_path, monkeypatch):
     monkeypatch.setattr(chess, "_ctx", Ctx())
     state = asyncio.run(chess.app_call({"op": "settings", "walk": False}))
     assert state["walk"] is False
-    assert (tmp_path / "settings.json").read_text() == '{"walk": false}'
+    assert json.loads((tmp_path / "settings.json").read_text())["walk"] is False
     chess._settings["walk"] = True
     chess._load_settings()
     assert chess._settings["walk"] is False
@@ -226,3 +227,21 @@ def test_an_older_core_without_paced_still_hears_the_board(monkeypatch):
     monkeypatch.setattr(chess, "_ctx", Ctx())
     asyncio.run(chess._tell_her("Check.", speak=True))
     assert sent == ["Check."]
+
+
+def test_the_board_remembers_sound_on_or_off(tmp_path, monkeypatch):
+    """NZ, 2026-12-12: pieces knock on the board and break apart with a sound;
+    the sound has its own switch, kept like the animations switch."""
+    import asyncio
+
+    class Ctx:
+        data_dir = tmp_path
+
+    monkeypatch.setattr(chess, "_ctx", Ctx())
+    assert asyncio.run(chess.app_call({"op": "state"}))["sound"] is True
+    state = asyncio.run(chess.app_call({"op": "settings", "sound": False}))
+    assert state["sound"] is False and state["walk"] is True
+    chess._settings["sound"] = True
+    chess._load_settings()
+    assert chess._settings["sound"] is False
+    asyncio.run(chess.app_call({"op": "settings", "sound": True}))
