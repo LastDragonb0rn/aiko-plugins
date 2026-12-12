@@ -55,3 +55,11 @@ def test_every_official_plugin_packs(folder):
     m = manifest_of_package(pack(ROOT / "official" / folder))
     assert m.id == folder
     assert not m.python_dependencies
+
+
+def test_packing_gives_the_same_bytes_on_windows(tmp_path, monkeypatch):
+    """A package packed on Windows must hash the same as one packed on Linux."""
+    _write_plugin(tmp_path)
+    here = pack(tmp_path)
+    monkeypatch.setattr("sys.platform", "win32")
+    assert pack(tmp_path) == here
