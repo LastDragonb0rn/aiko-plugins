@@ -11,6 +11,8 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 import { makePiece } from './pieces';
 import type { Kind } from './pieces';
+import { route } from './path';
+import { Replay } from './replay';
 import { Player } from './player';
 import { text } from './words';
 
@@ -46,6 +48,10 @@ interface GameState {
 
 const POLL_MS = 1500;
 const WALK_SPEED = 3.2;
+/** How fast a player speeds up and slows down, units/s². */
+const WALK_ACCEL = 9;
+/** How long a piece takes to rise into the hands or come down onto its square, ms. */
+const HANDLE_MS = 320;
 const GLIDE_MS = 500;
 /** How long she thinks before her move, in ms. */
 const THINK_MS = [600, 1800];
@@ -83,7 +89,7 @@ const sun = new THREE.DirectionalLight('#fff6e8', 2.2);
 sun.position.set(-5, 12, 6);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7 });
+Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9 });
 sun.shadow.bias = -0.0005;
 scene.add(sun);
 const rim = new THREE.DirectionalLight('#9fb4ff', 0.6);
@@ -200,6 +206,25 @@ const pieces = new Map<number, THREE.Group>();
 function setBoard(squares: string[]): void {
   for (const piece of pieces.values()) scene.remove(piece);
   pieces.clear();
+  // Taken pieces stand behind the board: every piece the game no longer has.
+  const want = takenCodes(squares);
+  for (const piece of [...taken]) {
+    const code = piece.userData.code as string;
+    if (want[code]) want[code] -= 1;
+    else {
+      scene.remove(piece);
+      taken.splice(taken.indexOf(piece), 1);
+    }
+  }
+  for (const [code, count] of Object.entries(want)) {
+    for (let i = 0; i < count; i += 1) {
+      const white = code === code.toUpperCase();
+      const piece = makePiece(code.toUpperCase() as Kind, white, white ? ivory : ebony, white ? ivoryCut : ebonyCut);
+      piece.userData.white = white;
+      piece.userData.code = code;
+      toTrophies(piece, false);
+    }
+  }
   squares.forEach((code, square) => {
     if (!code) return;
     const white = code === code.toUpperCase();
@@ -208,6 +233,7 @@ function setBoard(squares: string[]): void {
     piece.position.set(x, 0, z);
     piece.userData.square = square;
     piece.userData.white = white;
+    piece.userData.code = code;
     pieces.set(square, piece);
     scene.add(piece);
   });
@@ -217,14 +243,61 @@ function setBoard(squares: string[]): void {
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-/** Walk to a point, step by step in the render loop. */
+interface Walk {
+  path: THREE.CurvePath<THREE.Vector3>;
+  length: number;
+  travelled: number;
+  speed: number;
+  done: () => void;
+}
+
+/**
+ * Walk to a point along the lines between the squares (never through a
+ * piece), rounding the corners, speeding up and slowing down like a person.
+ */
 function walk(actor: Actor, x: number, z: number): Promise<void> {
+  const p = actor.player.root.position;
+  const corners = route({ x: p.x, z: p.z }, { x, z }, TILE, HALF).map((c) => new THREE.Vector3(c.x, 0, c.z));
+  const path = new THREE.CurvePath<THREE.Vector3>();
+  if (corners.length < 2) corners.push(new THREE.Vector3(x, 0, z));
+  for (let i = 1; i < corners.length; i += 1) {
+    const a = corners[i - 1];
+    const b = corners[i];
+    // Round each turn over a third of a square, still clear of the pieces.
+    const r = Math.min(TILE * 0.3, a.distanceTo(b) / 2);
+    const inA = i > 1 ? a.clone().add(b.clone().sub(a).setLength(r)) : a;
+    const outB = i < corners.length - 1 ? b.clone().add(a.clone().sub(b).setLength(r)) : b;
+    if (i > 1) {
+      const before = corners[i - 2];
+      const leave = a.clone().add(before.clone().sub(a).setLength(Math.min(r, a.distanceTo(before) / 2)));
+      path.add(new THREE.QuadraticBezierCurve3(leave, a.clone(), inA));
+    }
+    path.add(new THREE.LineCurve3(inA, outB));
+  }
   return new Promise((done) => {
-    actor.speed = 1;
-    walking.set(actor, { x, z, done });
+    walking.get(actor)?.done();
+    walking.set(actor, { path, length: Math.max(path.getLength(), 1e-6), travelled: 0, speed: actor.speed * WALK_SPEED, done });
   });
 }
-const walking = new Map<Actor, { x: number; z: number; done: () => void }>();
+const walking = new Map<Actor, Walk>();
+const homeWalks = new Map<Actor, number>();
+
+/** Move a piece smoothly between two points, in an arc. */
+function carryTo(piece: THREE.Object3D, end: THREE.Vector3, ms: number, arc: number): Promise<void> {
+  const start = piece.position.clone();
+  const began = performance.now();
+  return new Promise((done) => {
+    const step = () => {
+      const t = Math.min(1, (performance.now() - began) / ms);
+      const ease = t * t * (3 - 2 * t);
+      piece.position.lerpVectors(start, end, ease);
+      piece.position.y += Math.sin(t * Math.PI) * arc;
+      if (t < 1) requestAnimationFrame(step);
+      else done();
+    };
+    requestAnimationFrame(step);
+  });
+}
 
 /** Where to stand to reach a square: just in front of it, on the walker's side. */
 function standBy(actor: Actor, square: number): { x: number; z: number } {
@@ -248,29 +321,31 @@ async function animateMove(actor: Actor, move: Move): Promise<void> {
     let target = standBy(actor, from);
     await walk(actor, target.x, target.z);
     actor.bend = 1;
-    await wait(220);
+    await wait(200);
+    // The piece rises into the hands as the arms go up.
     actor.player.carrySpot.attach(piece);
-    piece.position.set(0, 0, 0);
-    piece.rotation.set(0, piece.rotation.y, 0);
     actor.bend = 0;
     actor.lift = 1;
-    await wait(350);
+    await carryTo(piece, new THREE.Vector3(0, 0, 0), HANDLE_MS, 0.1);
+    piece.rotation.set(0, piece.rotation.y, 0);
     target = standBy(actor, to);
     await walk(actor, target.x, target.z);
-    if (victim) {
-      // The taken piece tips over and slides off the board.
-      pieces.delete(to);
-      knockOff(victim);
-    }
     actor.lift = 0;
-    await wait(300);
     scene.attach(piece);
-  } else {
+    const { x: tx, z: tz } = spot(to);
     if (victim) {
+      // The piece comes down hard on the one it takes, which breaks apart.
       pieces.delete(to);
-      knockOff(victim);
+      await carryTo(piece, new THREE.Vector3(tx, 1.1, tz), HANDLE_MS, 0.1);
+      await carryTo(piece, new THREE.Vector3(tx, 0, tz), 140, 0);
+      shatter(victim);
+    } else {
+      await carryTo(piece, new THREE.Vector3(tx, 0, tz), HANDLE_MS, 0.15);
     }
+  } else {
+    if (victim) pieces.delete(to);
     await glide(piece, to);
+    if (victim) shatter(victim);
   }
   const { x, z } = spot(to);
   piece.position.set(x, 0, z);
@@ -280,7 +355,12 @@ async function animateMove(actor: Actor, move: Move): Promise<void> {
   actor.player.react(victim ? 'cheer' : 'hop');
   if (walkOn) {
     // Home again without holding up the game.
-    void wait(victim ? 1200 : 500).then(() => walk(actor, actor.home.x, actor.home.z));
+    const moveNo = (homeWalks.get(actor) ?? 0) + 1;
+    homeWalks.set(actor, moveNo);
+    void wait(victim ? 1200 : 500).then(() => {
+      // Unless a newer move has sent this player off again.
+      if (homeWalks.get(actor) === moveNo) void walk(actor, actor.home.x, actor.home.z);
+    });
   }
 }
 
@@ -303,9 +383,107 @@ function glide(piece: THREE.Group, to: number): Promise<void> {
   });
 }
 
-const falling: { piece: THREE.Group; t: number; dir: number }[] = [];
-function knockOff(piece: THREE.Group): void {
-  falling.push({ piece, t: 0, dir: piece.position.x >= 0 ? 1 : -1 });
+/** Taken pieces, standing in rows behind the side that took them. */
+const taken: THREE.Group[] = [];
+const shards: { mesh: THREE.Mesh; v: THREE.Vector3; spin: THREE.Vector3; life: number }[] = [];
+const shardShape = new THREE.TetrahedronGeometry(0.11);
+
+/**
+ * A piece is struck: it bursts into a handful of chips that scatter, bounce
+ * on the board and fade, then reappears whole, smaller, among the trophies
+ * behind the taker's side (white's side keeps the black pieces it took).
+ */
+function shatter(piece: THREE.Group): void {
+  const at = piece.position.clone();
+  let material: THREE.Material | null = null;
+  piece.traverse((node) => {
+    if (!material && (node as THREE.Mesh).isMesh) material = (node as THREE.Mesh).material as THREE.Material;
+  });
+  for (let i = 0; i < 16; i += 1) {
+    const chip = new THREE.Mesh(shardShape, (material as THREE.Material | null)?.clone() ?? undefined);
+    (chip.material as THREE.Material).transparent = true;
+    const a = Math.random() * Math.PI * 2;
+    chip.position.set(at.x + Math.cos(a) * 0.15, 0.2 + Math.random() * 0.9, at.z + Math.sin(a) * 0.15);
+    chip.scale.setScalar(0.6 + Math.random() * 0.9);
+    chip.castShadow = true;
+    scene.add(chip);
+    const out = 0.8 + Math.random() * 1.4;
+    shards.push({
+      mesh: chip,
+      v: new THREE.Vector3(Math.cos(a) * out, 1.5 + Math.random() * 2, Math.sin(a) * out),
+      spin: new THREE.Vector3(Math.random() * 9, Math.random() * 9, Math.random() * 9),
+      life: 1.3,
+    });
+  }
+  scene.remove(piece);
+  toTrophies(piece, true);
+}
+
+/** Pieces each side has lost: a full set less what is on the board (promotions aside). */
+function takenCodes(squares: string[]): Record<string, number> {
+  const left: Record<string, number> = { K: 1, Q: 1, R: 2, B: 2, N: 2, P: 8, k: 1, q: 1, r: 2, b: 2, n: 2, p: 8 };
+  for (const code of squares) if (code && left[code] !== undefined) left[code] = Math.max(0, left[code] - 1);
+  return left;
+}
+
+/** Put a taken piece among the trophies behind the side that took it. */
+function toTrophies(piece: THREE.Group, pop: boolean): void {
+  const white = !!piece.userData.white;
+  // The taker's side: white is +z.
+  const side = white ? -1 : 1;
+  const count = taken.filter((p) => !!p.userData.white === white).length;
+  taken.push(piece);
+  // Just behind the board's edge, left and right of where the players stand,
+  // so both rows stay in view; a second row behind the first.
+  const row = Math.floor(count / 8);
+  const slot = count % 8;
+  const x = (slot < 4 ? -1 : 1) * (HALF - 0.3 - (slot % 4) * 0.7);
+  piece.position.set(x, 0, side * (HALF + 0.75 + row * 0.7));
+  piece.rotation.set(0, 0, 0);
+  if (!pop) {
+    piece.scale.setScalar(0.72);
+    scene.add(piece);
+    return;
+  }
+  piece.scale.setScalar(0.001);
+  void wait(700).then(() => {
+    if (!taken.includes(piece)) return;
+    scene.add(piece);
+    const began = performance.now();
+    const grow = () => {
+      const t = Math.min(1, (performance.now() - began) / 420);
+      // A small overshoot, so it pops into place.
+      const k = 1 + 1.7 * Math.pow(t - 1, 3) + 0.7 * Math.pow(t - 1, 2);
+      piece.scale.setScalar(Math.max(0.001, 0.72 * k));
+      if (t < 1) requestAnimationFrame(grow);
+    };
+    requestAnimationFrame(grow);
+  });
+}
+
+function moveShards(dt: number): void {
+  for (const shard of [...shards]) {
+    shard.life -= dt;
+    shard.v.y -= 9.8 * dt;
+    shard.mesh.position.addScaledVector(shard.v, dt);
+    if (shard.mesh.position.y < 0.05) {
+      // Bounce on the board, losing most of the speed.
+      shard.mesh.position.y = 0.05;
+      shard.v.y = Math.abs(shard.v.y) * 0.3;
+      shard.v.x *= 0.6;
+      shard.v.z *= 0.6;
+      shard.spin.multiplyScalar(0.5);
+    }
+    shard.mesh.rotation.x += shard.spin.x * dt;
+    shard.mesh.rotation.y += shard.spin.y * dt;
+    shard.mesh.rotation.z += shard.spin.z * dt;
+    (shard.mesh.material as THREE.Material).opacity = Math.min(1, shard.life / 0.5);
+    if (shard.life <= 0) {
+      scene.remove(shard.mesh);
+      (shard.mesh.material as THREE.Material).dispose();
+      shards.splice(shards.indexOf(shard), 1);
+    }
+  }
 }
 
 // ---- the loop -----------------------------------------------------------------------
@@ -315,20 +493,22 @@ function frameLoop(): void {
   // Slow devices still finish a move in time: a long frame moves further.
   const dt = Math.min(clock.getDelta(), 0.25);
   for (const [actor, goal] of walking) {
-    const p = actor.player.root.position;
-    const dx = goal.x - p.x;
-    const dz = goal.z - p.z;
-    const left = Math.hypot(dx, dz);
-    if (left < 0.04) {
+    const left = goal.length - goal.travelled;
+    if (left < 0.02) {
       walking.delete(actor);
       actor.speed = 0;
       goal.done();
       continue;
     }
-    const step = Math.min(left, WALK_SPEED * dt);
-    p.x += (dx / left) * step;
-    p.z += (dz / left) * step;
-    actor.player.face(goal.x, goal.z, dt);
+    // Speed up from a standstill and slow down to stop on the spot.
+    const stopping = Math.sqrt(2 * WALK_ACCEL * left);
+    goal.speed = Math.min(WALK_SPEED, stopping, goal.speed + WALK_ACCEL * dt);
+    goal.travelled = Math.min(goal.length, goal.travelled + Math.max(goal.speed, 0.3) * dt);
+    const at = goal.path.getPointAt(goal.travelled / goal.length);
+    const ahead = goal.path.getPointAt(Math.min(1, (goal.travelled + 0.3) / goal.length));
+    actor.player.root.position.set(at.x, 0, at.z);
+    actor.speed = goal.speed / WALK_SPEED;
+    if (ahead.distanceToSquared(at) > 1e-6) actor.player.face(ahead.x, ahead.z, dt);
   }
   for (const actor of Object.values(actors)) {
     if (!walking.has(actor) && actor.speed === 0 && actor.lift === 0) {
@@ -336,16 +516,7 @@ function frameLoop(): void {
     }
     actor.player.update(dt, actor.speed, actor.lift, actor.bend);
   }
-  for (const fall of [...falling]) {
-    fall.t += dt;
-    fall.piece.rotation.z = -fall.dir * Math.min(Math.PI / 2, fall.t * 4);
-    fall.piece.position.x += fall.dir * dt * 3;
-    if (Math.abs(fall.piece.position.x) > HALF + 0.5) fall.piece.position.y -= dt * 4;
-    if (fall.t > 1.6) {
-      scene.remove(fall.piece);
-      falling.splice(falling.indexOf(fall), 1);
-    }
-  }
+  moveShards(dt);
   controls.update();
   renderer.render(scene, camera);
   requestAnimationFrame(frameLoop);
@@ -364,7 +535,6 @@ window.addEventListener('resize', resize);
 const status = document.querySelector<HTMLElement>('#status')!;
 const history = document.querySelector<HTMLElement>('#moves')!;
 let state: GameState | null = null;
-let shownMoves = 0;
 let busy = false;
 let selected: number | null = null;
 const marks: THREE.Mesh[] = [];
@@ -396,36 +566,33 @@ function showStatus(): void {
   history.textContent = state.moves.slice(-8).map((m) => m.san).join('  ');
 }
 
-async function apply(next: GameState): Promise<void> {
+/** The moves shown one by one, in order, whenever the plugin's answers arrive. */
+const replay = new Replay<Move>({
+  animate: async (move) => {
+    // She takes a moment over her move, as a person would.
+    if (move.by === 'her') await wait(THINK_MS[0] + Math.random() * (THINK_MS[1] - THINK_MS[0]));
+    await animateMove(move.by === 'her' ? actors.her : actors.you, move);
+  },
+  setBoard,
+});
+
+/** Take the game as the plugin has it now; `ticket` orders the answers. */
+async function apply(next: GameState, ticket = replay.ticket()): Promise<void> {
   if (next.error && !next.squares) return;
-  const fresh = !state || next.moves.length < shownMoves || next.her_white !== state.her_white;
+  const fresh = !state || next.her_white !== state.her_white;
   const ended = !!next.result && state?.result !== next.result;
   state = next;
   if (typeof next.walk === 'boolean' && next.walk !== walkOn) {
     walkOn = next.walk;
     showWalk();
   }
-  if (fresh) {
-    placeHomes(next.her_white);
-    setBoard(next.squares);
-    shownMoves = next.moves.length;
-    showStatus();
-    return;
-  }
-  if (next.moves.length > shownMoves && !busy) {
-    busy = true;
-    showStatus();
-    for (const move of next.moves.slice(shownMoves)) {
-      // She takes a moment over her move, as a person would.
-      if (move.by === 'her') await wait(THINK_MS[0] + Math.random() * (THINK_MS[1] - THINK_MS[0]));
-      await animateMove(move.by === 'her' ? actors.her : actors.you, move);
-      shownMoves += 1;
-    }
-    // Castling, en passant and promotion: the board as the game has it.
-    setBoard(state.squares);
-    busy = false;
-  }
-  if (ended && !fresh) celebrate(next.result);
+  if (fresh) placeHomes(next.her_white);
+  const shown = replay.apply({ moves: next.moves, squares: next.squares, fresh }, ticket);
+  busy = replay.busy;
+  showStatus();
+  await shown;
+  busy = replay.busy;
+  if (ended && !fresh && state === next) celebrate(next.result);
   showStatus();
 }
 
@@ -443,7 +610,8 @@ function celebrate(result: string): void {
 
 async function refresh(): Promise<void> {
   try {
-    await apply((await window.aiko.call({ op: 'state' })) as unknown as GameState);
+    const ticket = replay.ticket();
+    await apply((await window.aiko.call({ op: 'state' })) as unknown as GameState, ticket);
   } catch {
     // Core away: try again on the next tick.
   }
@@ -471,7 +639,8 @@ canvas.addEventListener('pointerup', (event) => {
     const from = selected;
     selected = null;
     if (uci) {
-      void window.aiko.call({ op: 'move', uci }).then((next) => apply(next as unknown as GameState));
+      const ticket = replay.ticket();
+      void window.aiko.call({ op: 'move', uci }).then((next) => apply(next as unknown as GameState, ticket));
       return;
     }
     if (from === square) return;
@@ -501,11 +670,12 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-new]'))
     if (busy) return;
     clearMarks();
     selected = null;
+    const ticket = replay.ticket();
     void window.aiko
       .call({ op: 'new', person_plays: button.dataset.new })
       .then((next) => {
         state = null;
-        return apply(next as unknown as GameState);
+        return apply(next as unknown as GameState, ticket);
       });
   });
 }
