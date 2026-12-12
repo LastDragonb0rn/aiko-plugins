@@ -17,9 +17,8 @@ import asyncio
 import random
 from pathlib import Path
 
-from pipecat.services.llm_service import FunctionCallParams
-
 from aiko.sdk import PluginContext, Sensor
+from pipecat.services.llm_service import FunctionCallParams
 
 from .engine import Board, best_move
 

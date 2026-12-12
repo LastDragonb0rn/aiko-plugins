@@ -9,9 +9,8 @@ owner can start a game: it takes over that PC's keyboard and mouse.
 
 from __future__ import annotations
 
-from pydantic import Field
-
 from aiko.sdk import PluginConfig, PluginContext, Sensor, is_owner, live
+from pydantic import Field
 
 from .controller import GameBody, Report
 from .pod import GamePod

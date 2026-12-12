@@ -10,9 +10,8 @@ import asyncio
 import re
 import secrets
 
-from pipecat.services.llm_service import FunctionCallParams
-
 from aiko.sdk import PluginContext
+from pipecat.services.llm_service import FunctionCallParams
 
 MAX_DICE = 20
 MAX_SIDES = 1000

@@ -1,7 +1,6 @@
 """The cat plugin: time makes it hungry and bored, care fixes it, it is kept."""
 
 import importlib.util
-
 from pathlib import Path
 
 _spec = importlib.util.spec_from_file_location(

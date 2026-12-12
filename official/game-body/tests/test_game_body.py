@@ -22,7 +22,6 @@ import textwrap
 from pathlib import Path
 
 import pytest
-
 from aiko.device import DeviceContext
 from aiko.sdk import PluginContext, Priority
 

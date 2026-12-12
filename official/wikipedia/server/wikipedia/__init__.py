@@ -1,10 +1,9 @@
 """Wikipedia lookups: the article's opening, from the language asked for."""
 
 import httpx
+from aiko.sdk import PluginConfig, PluginContext, live
 from pipecat.services.llm_service import FunctionCallParams
 from pydantic import Field
-
-from aiko.sdk import PluginConfig, PluginContext, live
 
 LANGUAGES = ("ru", "uk", "en")
 MAX_CHARS = 1500

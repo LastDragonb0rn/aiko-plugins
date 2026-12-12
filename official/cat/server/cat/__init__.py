@@ -14,9 +14,8 @@ import os
 import time
 from pathlib import Path
 
-from pipecat.services.llm_service import FunctionCallParams
-
 from aiko.sdk import PluginContext
+from pipecat.services.llm_service import FunctionCallParams
 
 # Points per hour: a cat left alone is hungry in about 8 hours, bored in 4.
 HUNGER_PER_H = 12.5
