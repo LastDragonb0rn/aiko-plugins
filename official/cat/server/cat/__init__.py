@@ -1,0 +1,172 @@
+"""A cat that lives with her.
+
+Hunger and boredom grow with real time, also while nobody talks to her, and
+the cat is kept in `$AIKO_HOME/plugin-data/cat.json` so it outlives a
+restart. Feeding, petting and playing are tools she calls when the person
+asks; she can also tell how the cat is doing. A "Cat" tile shows its mood,
+and a step lets a command feed it (say, every morning).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+from pathlib import Path
+
+from pipecat.services.llm_service import FunctionCallParams
+
+from aiko.sdk import PluginContext
+
+# Points per hour: a cat left alone is hungry in about 8 hours, bored in 4.
+HUNGER_PER_H = 12.5
+BOREDOM_PER_H = 25.0
+FOODS = {"food": 45, "fish": 60, "treat": 20, "milk": 25}
+
+
+def _path() -> Path:
+    home = Path(os.environ.get("AIKO_HOME") or Path.home() / ".aiko")
+    return home / "plugin-data" / "cat.json"
+
+
+def _fresh(now: float) -> dict:
+    return {"name": "", "hunger": 20.0, "boredom": 20.0, "affection": 50.0, "at": now, "born": now}
+
+
+def load(now: float | None = None) -> dict:
+    """The cat as it is now, with the time since it was last seen counted in."""
+    now = time.time() if now is None else now
+    try:
+        cat = json.loads(_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        cat = _fresh(now)
+    hours = max(0.0, (now - float(cat.get("at", now))) / 3600)
+    cat["hunger"] = min(100.0, float(cat.get("hunger", 0)) + HUNGER_PER_H * hours)
+    cat["boredom"] = min(100.0, float(cat.get("boredom", 0)) + BOREDOM_PER_H * hours)
+    cat["at"] = now
+    return cat
+
+
+def save(cat: dict) -> None:
+    path = _path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(cat, ensure_ascii=False), encoding="utf-8")
+
+
+def mood(cat: dict) -> str:
+    """One word for how it is: hungry, bored, sleepy, happy or content."""
+    if cat["hunger"] >= 70:
+        return "hungry"
+    if cat["boredom"] >= 70:
+        return "bored"
+    hour = time.localtime(cat["at"]).tm_hour
+    if hour < 7 or hour >= 23:
+        return "sleepy"
+    if cat["affection"] >= 70 and cat["hunger"] < 40 and cat["boredom"] < 40:
+        return "happy"
+    return "content"
+
+
+def view(cat: dict) -> dict:
+    return {
+        "name": cat["name"] or "(no name yet)",
+        "mood": mood(cat),
+        "hunger": round(cat["hunger"]),
+        "boredom": round(cat["boredom"]),
+        "affection": round(cat["affection"]),
+        "note": "0-100; hunger and boredom grow with time, affection with care",
+    }
+
+
+def feed(food: str = "food", now: float | None = None) -> dict:
+    cat = load(now)
+    kind = food if food in FOODS else "food"
+    full = cat["hunger"] < 10
+    cat["hunger"] = max(0.0, cat["hunger"] - FOODS[kind])
+    cat["affection"] = min(100.0, cat["affection"] + (1 if full else 5))
+    save(cat)
+    return {"fed": kind, "was_full": full, **view(cat)}
+
+
+def pet(now: float | None = None) -> dict:
+    cat = load(now)
+    cat["affection"] = min(100.0, cat["affection"] + 8)
+    cat["boredom"] = max(0.0, cat["boredom"] - 5)
+    save(cat)
+    return {"petted": True, **view(cat)}
+
+
+def play(now: float | None = None) -> dict:
+    cat = load(now)
+    cat["boredom"] = max(0.0, cat["boredom"] - 50)
+    cat["hunger"] = min(100.0, cat["hunger"] + 5)
+    cat["affection"] = min(100.0, cat["affection"] + 4)
+    save(cat)
+    return {"played": True, **view(cat)}
+
+
+async def cat_status(params: FunctionCallParams):
+    """How the cat that lives with her is doing: mood, hunger, boredom, affection."""
+    cat = load()
+    save(cat)
+    await params.result_callback(view(cat))
+
+
+async def feed_cat(params: FunctionCallParams, food: str = "food"):
+    """Feed the cat.
+
+    Args:
+        food: "food", "fish", "treat" or "milk".
+    """
+    await params.result_callback(feed(food))
+
+
+async def pet_cat(params: FunctionCallParams):
+    """Pet the cat."""
+    await params.result_callback(pet())
+
+
+async def play_with_cat(params: FunctionCallParams):
+    """Play with the cat (a string, a laser dot): it gets less bored."""
+    await params.result_callback(play())
+
+
+async def name_cat(params: FunctionCallParams, name: str):
+    """Give the cat a name, as the person said it.
+
+    Args:
+        name: The cat's new name.
+    """
+    cat = load()
+    cat["name"] = name.strip()[:40]
+    save(cat)
+    await params.result_callback(view(cat))
+
+
+async def cat_tile() -> dict:
+    """The "Cat" tile: its mood big, the numbers under it."""
+    cat = load()
+    shown = view(cat)
+    return {
+        "value": shown["mood"],
+        "caption": f"{shown['name']} · hunger {shown['hunger']} · boredom {shown['boredom']}",
+    }
+
+
+def feed_step(value: str) -> str:
+    """The "Feed the cat" command step: the value is the food, "food" by default."""
+    done = feed((value or "food").strip().lower())
+    return f"fed {done['fed']}, hunger now {done['hunger']}"
+
+
+def register(ctx: PluginContext) -> None:
+    """Entry point named in plugin.toml."""
+    for tool in (cat_status, feed_cat, pet_cat, play_with_cat, name_cat):
+        ctx.add_tool(tool)
+    ctx.add_widget("mood", {"en": "Cat", "uk": "Кіт", "ru": "Кот"}, cat_tile)
+    ctx.add_command_step(
+        "feed",
+        {"en": "Feed the cat", "uk": "Нагодувати кота", "ru": "Покормить кота"},
+        feed_step,
+        hint="fish",
+    )

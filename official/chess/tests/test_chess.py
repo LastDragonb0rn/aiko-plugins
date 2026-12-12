@@ -1,0 +1,138 @@
+"""The chess plugin: a legal game by voice, her replies, the end of a game."""
+
+import importlib.util
+import random
+import sys
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1] / "server"
+
+
+def _load():
+    sys.path.insert(0, str(ROOT))
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "chess_game",
+            ROOT / "chess_game" / "__init__.py",
+            submodule_search_locations=[str(ROOT / "chess_game")],
+        )
+        module = importlib.util.module_from_spec(spec)
+        sys.modules["chess_game"] = module
+        spec.loader.exec_module(module)
+        return module
+    finally:
+        sys.path.remove(str(ROOT))
+
+
+chess = _load()
+engine = sys.modules["chess_game.engine"]
+
+
+def _perft(board, depth):
+    if depth == 0:
+        return 1
+    total = 0
+    for move in board.legal_moves():
+        after = board.copy()
+        after._apply(move)
+        total += _perft(after, depth - 1)
+    return total
+
+
+def test_move_generation_matches_the_known_counts():
+    assert [_perft(engine.Board.start(), d) for d in (1, 2, 3)] == [20, 400, 8902]
+
+
+def test_the_notation_people_say_is_understood():
+    board = engine.Board.start()
+    for said, san in (
+        ("e4", "e4"),
+        ("e7e5", "e5"),
+        ("Nf3", "Nf3"),
+        ("Nc6", "Nc6"),
+        ("Bb5", "Bb5"),
+        ("a6", "a6"),
+        ("0-0", "O-O"),
+    ):
+        move = board.parse(said)
+        assert move is not None, said
+        assert board.play(move) == san
+    assert board.parse("Ke3") is None
+
+
+def test_scholars_mate_ends_the_game_with_the_person_winning():
+    chess.new_game("white")
+    board = chess._state["board"]
+    chess._state["her_white"] = True  # take her out of the way: replay both sides by hand
+    for said in ("e4", "e5", "Bc4", "Nc6", "Qh5", "Nf6"):
+        board.play(board.parse(said))
+    chess._state["her_white"] = False
+    result = chess.move("Qxf7")
+    assert result["your_move"] == "Qxf7#"
+    assert result["her_move"] == "" and result["result"] == "the person won"
+    assert chess.move("a3")["error"] == "the game is over"
+
+
+def test_she_answers_every_move_and_refuses_an_illegal_one():
+    chess._rng.seed(1)
+    started = chess.new_game("black", "easy")
+    assert started["her_move"] and started["you_play"] == "black"
+    wrong = chess.move("e2e4")
+    assert wrong["error"].startswith("not a legal move") and "e5" in wrong["legal_moves"].split()
+    rng = random.Random(2)
+    for _ in range(10):
+        board = chess._state["board"]
+        if chess._state["result"]:
+            break
+        mine = rng.choice(board.legal_moves())
+        reply = chess.move(mine.uci)
+        assert "error" not in reply
+        assert reply["her_move"] or reply["result"]
+
+
+def test_her_engine_takes_a_free_queen():
+    board = engine.Board.start()
+    for said in ("e4", "d5", "Qh5", "Qd6", "Qxd5"):
+        board.play(board.parse(said))
+    # Black to move; the white queen on d5 is hanging to the black queen.
+    assert board.san(engine.best_move(board, "normal", random.Random(0))) == "Qxd5"
+
+
+def test_the_board_app_shows_the_game_and_who_moved():
+    import asyncio
+
+    chess._rng.seed(2)
+    state = asyncio.run(chess.app_call({"op": "new", "person_plays": "white"}))
+    assert state["squares"][4] == "K" and state["squares"][60] == "k"
+    assert state["moves"] == [] and "e2e4" in state["legal"]
+    state = asyncio.run(chess.app_call({"op": "move", "uci": "e2e4"}))
+    assert state["moves"][0] == {"uci": "e2e4", "san": "e4", "by": "you"}
+    assert state["moves"][1]["by"] == "her" and state["white_to_move"]
+    bad = asyncio.run(chess.app_call({"op": "move", "uci": "e4e6"}))
+    assert bad["error"].startswith("not a legal move") and len(bad["moves"]) == 2
+
+
+def test_a_voice_move_shows_on_the_board_too():
+    import asyncio
+
+    chess.new_game("white")
+    chess.move("d4")
+    state = asyncio.run(chess.app_call({"op": "state"}))
+    assert [m["by"] for m in state["moves"]] == ["you", "her"]
+    assert state["squares"][27] == "P"
+
+
+def test_her_turn_offers_no_moves_to_the_person():
+    import asyncio
+
+    chess.new_game("black")
+    state = asyncio.run(chess.app_call({"op": "state"}))
+    assert len(state["moves"]) == 1 and state["legal"]
+    chess._state["result"] = "draw"
+    assert asyncio.run(chess.app_call({"op": "state"}))["legal"] == []
+
+
+def test_the_built_board_page_ships_with_the_plugin():
+    page = (ROOT / "chess_game" / "board.html").read_text("utf-8")
+    assert "/*BUNDLE*/" not in page and "aiko.call" in page.replace(" ", "")

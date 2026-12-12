@@ -1,0 +1,104 @@
+# The one workflow that builds a listed Aiko plugin package.
+#
+# A plugin repository calls it from its own release workflow, pinned by commit:
+#
+#   on:
+#     push:
+#       tags: ["v*"]
+#   permissions:
+#     contents: write
+#     id-token: write
+#     attestations: write
+#   jobs:
+#     release:
+#       uses: LastDragonb0rn/aiko-plugins/.github/workflows/plugin-release.yml@<commit>
+#
+# It packs the plugin reproducibly, has GitHub attest that this workflow built
+# those bytes from that commit, and attaches `<id>-<version>.aiko` to the
+# release. The registry lists nothing this workflow did not build.
+name: plugin release
+
+on:
+  workflow_call:
+    inputs:
+      path:
+        description: The plugin directory (holding plugin.toml), relative to the repository.
+        type: string
+        default: "."
+      tag:
+        description: The release tag; `v<version>` or `<id>-v<version>`. Defaults to the pushed tag.
+        type: string
+        default: ""
+    outputs:
+      package:
+        description: The package's file name.
+        value: ${{ jobs.release.outputs.package }}
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      package: ${{ steps.pack.outputs.package }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Build the page
+        # A plugin with an app page keeps its source in page/ with a package.json
+        # whose `build` script writes the built file into server/.
+        if: hashFiles(format('{0}/page/package.json', inputs.path)) != ''
+        working-directory: ${{ inputs.path }}/page
+        run: npm ci --no-audit --no-fund && npm run build
+
+      - name: Pack
+        id: pack
+        env:
+          PLUGIN_PATH: ${{ inputs.path }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          tools="git+https://github.com/LastDragonb0rn/aiko-plugins@main"
+          read -r id version < <(python3 -c '
+          import sys, tomllib
+          p = tomllib.load(open(sys.argv[1] + "/plugin.toml", "rb"))["plugin"]
+          print(p["id"], p["version"])' "$PLUGIN_PATH")
+          if [ "$TAG" != "v$version" ] && [ "$TAG" != "$id-v$version" ]; then
+            echo "::error::tag $TAG does not match plugin.toml version $version (v$version or $id-v$version)"
+            exit 1
+          fi
+          mkdir -p dist
+          uvx --from "$tools" aiko-registry pack "$PLUGIN_PATH" -o "dist/$id-$version.aiko"
+          echo "package=$id-$version.aiko" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist/${{ steps.pack.outputs.package }}
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.pack.outputs.tag }}
+          PACKAGE: dist/${{ steps.pack.outputs.package }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # Never replace a released package: a version is released once.
+            if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+                 --jq '.assets[].name' | grep -qx "$(basename "$PACKAGE")"; then
+              echo "::error::$TAG already has $(basename "$PACKAGE"); bump the version"
+              exit 1
+            fi
+            gh release upload "$TAG" "$PACKAGE" --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" "$PACKAGE" --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title "$TAG" --notes "Built and attested by plugin-release.yml."
+          fi

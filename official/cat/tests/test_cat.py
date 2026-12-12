@@ -1,0 +1,43 @@
+"""The cat plugin: time makes it hungry and bored, care fixes it, it is kept."""
+
+import importlib.util
+
+from pathlib import Path
+
+_spec = importlib.util.spec_from_file_location(
+    "official_cat", Path(__file__).resolve().parents[1] / "server" / "cat" / "__init__.py"
+)
+cat = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(cat)
+
+NOON = 1_765_540_800.0  # 2025-12-12 12:00 UTC: not night in any of our time zones' tests
+
+
+def test_a_day_alone_makes_it_hungry_and_food_fixes_it(tmp_path, monkeypatch):
+    monkeypatch.setenv("AIKO_HOME", str(tmp_path))
+    cat.save(cat._fresh(NOON))
+    later = NOON + 10 * 3600
+    assert cat.load(later)["hunger"] == 100.0
+    fed = cat.feed("fish", now=later)
+    assert fed["hunger"] == 40 and fed["fed"] == "fish"
+    # Kept between restarts.
+    assert round(cat.load(later)["hunger"]) == 40
+    assert (tmp_path / "plugin-data" / "cat.json").is_file()
+
+
+def test_playing_and_petting_change_its_mood(tmp_path, monkeypatch):
+    monkeypatch.setenv("AIKO_HOME", str(tmp_path))
+    monkeypatch.setattr(cat, "mood", cat.mood)
+    cat.save(cat._fresh(NOON))
+    bored = cat.load(NOON + 3 * 3600)
+    assert bored["boredom"] >= 70 and cat.mood(bored) == "bored"
+    played = cat.play(now=NOON + 3 * 3600)
+    assert played["boredom"] < 70 and played["mood"] != "bored"
+    before = played["affection"]
+    assert cat.pet(now=NOON + 3 * 3600)["affection"] == before + 8
+
+
+def test_an_unknown_food_is_ordinary_food_and_the_step_reports(tmp_path, monkeypatch):
+    monkeypatch.setenv("AIKO_HOME", str(tmp_path))
+    assert cat.feed("pizza")["fed"] == "food"
+    assert cat.feed_step("").startswith("fed food")

@@ -1,0 +1,47 @@
+# Generates the index from the listings, signs it, and serves it on GitHub
+# Pages at https://lastdragonb0rn.github.io/aiko-plugins/v1/index.json.
+name: publish
+
+on:
+  push:
+    branches: [main]
+    paths: ["plugins/**", "revocations.json", "keys/**", "policy/**"]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: github-pages
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v7
+      - name: Sign the index
+        env:
+          AIKO_REGISTRY_SIGNING_KEY: ${{ secrets.AIKO_REGISTRY_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          uv run aiko-registry validate
+          # Only grows: a commit count of the listings, so two merges never share one.
+          serial=$(git rev-list --count HEAD -- plugins revocations.json)
+          uv run aiko-registry index --serial "$serial" --sign -o _site/v1/index.json
+          uv run aiko-registry check-index _site/v1/index.json
+          cp keys/index-keys.json _site/v1/keys.json
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - uses: actions/deploy-pages@v5

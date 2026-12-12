@@ -1,0 +1,12 @@
+{
+  "name": "aiko-plugin-chess-page",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "rolldown": "1.3.4",
+    "three": "0.186.1"
+  }
+}

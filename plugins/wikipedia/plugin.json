@@ -1,0 +1,20 @@
+{
+  "schema": "aiko.registry.plugin/1",
+  "id": "wikipedia",
+  "name": {
+    "en": "Wikipedia",
+    "uk": "Вікіпедія",
+    "ru": "Википедия"
+  },
+  "description": {
+    "en": "She looks a subject up on Wikipedia and answers from the article, in Russian, Ukrainian or English.",
+    "uk": "Вона шукає тему у Вікіпедії й відповідає за статтею: російською, українською чи англійською.",
+    "ru": "Она ищет тему в Википедии и отвечает по статье: на русском, украинском или английском."
+  },
+  "author": "Aiko",
+  "license": "MIT",
+  "source": {
+    "repo": "LastDragonb0rn/aiko-plugins"
+  },
+  "homepage": "https://github.com/LastDragonb0rn/aiko-plugins/tree/main/official/wikipedia"
+}

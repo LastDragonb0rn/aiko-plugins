@@ -1,0 +1,4 @@
+{
+  "$comment": "Core refuses a download over 64 MiB. Models, voices and game clients are downloaded by the plugin itself at run time, with a pinned hash.",
+  "max_package_bytes": 67108864
+}

@@ -1,0 +1,46 @@
+# Every pull request and every push: the tools' tests, the listings, and the
+# bytes behind every version file the change touches.
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v7
+      - run: uv run pytest -q
+      - run: uv run aiko-registry validate
+      - run: uv run aiko-registry index --serial 0 -o /tmp/index.json
+      - name: Check the bytes behind changed listings
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            files=$(git ls-files 'plugins/*/versions/*.json')
+          else
+            files=$(git diff --name-only --diff-filter=AM "$BASE" HEAD -- 'plugins/*/versions/*.json')
+          fi
+          if [ -n "$files" ]; then
+            uv run aiko-registry verify $files
+          else
+            echo "No version files changed."
+          fi
+      - name: Official sources build into packages
+        run: |
+          set -euo pipefail
+          for d in $(dirname official/*/plugin.toml); do
+            if [ -f "$d/page/package.json" ]; then (cd "$d/page" && npm ci --no-audit --no-fund && npm run build); fi
+            uv run aiko-registry pack "$d" -o "/tmp/$(basename "$d").aiko"
+          done

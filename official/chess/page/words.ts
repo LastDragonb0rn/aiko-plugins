@@ -1,0 +1,25 @@
+/** The page's few words in English, Ukrainian and Russian (`aiko.lang`). */
+
+const WORDS: Record<string, { uk: string; ru: string }> = {
+  'Your move': { uk: 'Ваш хід', ru: 'Ваш ход' },
+  'Thinking…': { uk: 'Думає…', ru: 'Думает…' },
+  'she won': { uk: 'Ви програли', ru: 'Вы проиграли' },
+  'the person won': { uk: 'Ви виграли!', ru: 'Вы выиграли!' },
+  draw: { uk: 'Нічия', ru: 'Ничья' },
+  'she won (the person resigned)': { uk: 'Ви здалися', ru: 'Вы сдались' },
+  'New game: I play white': { uk: 'Нова гра: я білими', ru: 'Новая игра: я белыми' },
+  'New game: I play black': { uk: 'Нова гра: я чорними', ru: 'Новая игра: я чёрными' },
+};
+
+const ENGLISH: Record<string, string> = {
+  'she won': 'You lost',
+  'the person won': 'You won!',
+  draw: 'Draw',
+  'she won (the person resigned)': 'You resigned',
+};
+
+export function text(key: string, values: Record<string, string> = {}): string {
+  const lang = window.aiko?.lang === 'uk' || window.aiko?.lang === 'ru' ? window.aiko.lang : 'en';
+  const raw = lang === 'en' ? (ENGLISH[key] ?? key) : (WORDS[key]?.[lang] ?? ENGLISH[key] ?? key);
+  return raw.replace(/\{(\w+)\}/g, (_, name: string) => values[name] ?? '');
+}

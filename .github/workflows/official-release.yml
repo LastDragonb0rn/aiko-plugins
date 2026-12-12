@@ -1,0 +1,77 @@
+# Releases every official plugin (official/<id>) whose plugin.toml version is
+# not listed yet, through the same release workflow community plugins use,
+# then lists the releases and publishes the index.
+name: official release
+
+on:
+  push:
+    branches: [main]
+    paths: ["official/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+  pages: write
+
+concurrency:
+  group: official-release
+  cancel-in-progress: false
+
+jobs:
+  pending:
+    runs-on: ubuntu-latest
+    outputs:
+      plugins: ${{ steps.find.outputs.plugins }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - id: find
+        run: echo "plugins=$(uv run aiko-registry official-pending)" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: pending
+    if: needs.pending.outputs.plugins != '[]'
+    strategy:
+      matrix:
+        plugin: ${{ fromJSON(needs.pending.outputs.plugins) }}
+    uses: ./.github/workflows/plugin-release.yml
+    with:
+      path: official/${{ matrix.plugin.id }}
+      tag: ${{ matrix.plugin.tag }}
+
+  list:
+    needs: [pending, release]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: astral-sh/setup-uv@v7
+      - name: List the new releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLUGINS: ${{ needs.pending.outputs.plugins }}
+        run: |
+          set -euo pipefail
+          for row in $(echo "$PLUGINS" | jq -c '.[]'); do
+            uv run aiko-registry ingest "$GITHUB_REPOSITORY" "$(echo "$row" | jq -r .tag)" \
+              --plugin "$(echo "$row" | jq -r .id)"
+          done
+          # Official plugins are reviewed by the people who merge into official/.
+          for row in $(echo "$PLUGINS" | jq -c '.[]'); do
+            f="plugins/$(echo "$row" | jq -r .id)/versions/$(echo "$row" | jq -r .version).json"
+            jq '.review = "reviewed"' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+          done
+          uv run aiko-registry validate
+          git config user.name "aiko-registry"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add plugins
+          git commit -m "List official releases: $(echo "$PLUGINS" | jq -r 'map(.tag) | join(", ")')"
+          git push origin HEAD:main
+
+  publish:
+    needs: list
+    uses: ./.github/workflows/publish.yml
+    secrets: inherit

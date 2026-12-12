@@ -1,0 +1,20 @@
+{
+  "schema": "aiko.registry.plugin/1",
+  "id": "game-body",
+  "name": {
+    "en": "Game body",
+    "uk": "Ігрове тіло",
+    "ru": "Игровое тело"
+  },
+  "description": {
+    "en": "She plays a game herself on your gaming PC, with keyboard and mouse, and talks about what she does. Runs Lumine 2: its client goes on the PC with the desktop app, its model on a rented RunPod GPU (about $0.69 an hour while she plays).",
+    "uk": "Вона сама грає в гру на вашому ігровому ПК, клавіатурою й мишею, і розповідає, що робить. Працює на Lumine 2: клієнт ставиться на ПК з настільним застосунком, модель на орендований GPU у RunPod (близько $0.69 за годину, поки вона грає).",
+    "ru": "Она сама играет в игру на вашем игровом ПК, клавиатурой и мышью, и рассказывает, что делает. Работает на Lumine 2: клиент ставится на ПК с настольным приложением, модель на арендованный GPU в RunPod (около $0.69 в час, пока она играет)."
+  },
+  "author": "Aiko",
+  "license": "MIT",
+  "source": {
+    "repo": "LastDragonb0rn/aiko-plugins"
+  },
+  "homepage": "https://github.com/LastDragonb0rn/aiko-plugins/tree/main/official/game-body"
+}

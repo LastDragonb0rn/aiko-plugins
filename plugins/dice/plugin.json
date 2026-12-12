@@ -1,0 +1,20 @@
+{
+  "schema": "aiko.registry.plugin/1",
+  "id": "dice",
+  "name": {
+    "en": "Dice and coin",
+    "uk": "Кубики й монетка",
+    "ru": "Кубики и монетка"
+  },
+  "description": {
+    "en": "She rolls dice, flips a coin, and picks one of several options when you cannot decide.",
+    "uk": "Вона кидає кубики, підкидає монетку й обирає один із варіантів, коли ви не можете вирішити.",
+    "ru": "Она бросает кубики, подбрасывает монетку и выбирает один из вариантов, когда вы не можете решить."
+  },
+  "author": "Aiko",
+  "license": "MIT",
+  "source": {
+    "repo": "LastDragonb0rn/aiko-plugins"
+  },
+  "homepage": "https://github.com/LastDragonb0rn/aiko-plugins/tree/main/official/dice"
+}

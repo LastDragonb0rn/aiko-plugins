@@ -1,0 +1,16 @@
+# An official plugin of the Aiko plugin registry (LastDragonb0rn/aiko-plugins).
+
+[plugin]
+id = "wikipedia"
+name = "Wikipedia"
+version = "1.0.0"
+author = "aiko"
+description = "She looks a subject up on Wikipedia and answers from the article, in Russian, Ukrainian or English."
+aiko_api = ">=1.0,<2.0"
+kind = "code"
+
+[entry]
+server = "wikipedia:register"
+
+[permissions]
+network = ["*.wikipedia.org"]
