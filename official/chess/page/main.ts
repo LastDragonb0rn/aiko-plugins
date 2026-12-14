@@ -81,7 +81,8 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(css('--ground', '#0e0f11'));
 scene.fog = new THREE.Fog(scene.background as THREE.Color, 22, 46);
 
-const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+const BASE_FOV = 40;
+const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.1, 100);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.enablePan = false;
@@ -106,6 +107,8 @@ scene.add(rim);
 // Squares are wider than a piece's foot, so the pieces have room around them.
 const TILE = 1.35;
 const HALF = TILE * 4;
+/** How far the camera stands from the board on a wide screen. */
+const DEFAULT_DISTANCE = Math.hypot(2.2, 8.6, 11.5 - 1.4);
 
 /** Wood grain drawn on a canvas: streaks of a lighter and darker tone. */
 function grain(base: string, streak: string, seed: number): THREE.CanvasTexture {
@@ -202,6 +205,23 @@ function placeHomes(herWhite: boolean): void {
   camera.position.set(2.2, 8.6, z);
   // Aim a little toward the person so their own player stays in view.
   controls.target.set(0, 0, herWhite ? -1.4 : 1.4);
+  fitCamera();
+}
+
+/**
+ * Back the camera off until the whole board fits across the screen: on a
+ * phone held upright the a and h files were cut off (emulator QA M67).
+ */
+function fitCamera(): void {
+  const offset = camera.position.clone().sub(controls.target);
+  const halfWidth = HALF + 0.9;
+  const across = Math.tan(THREE.MathUtils.degToRad(BASE_FOV / 2)) * camera.aspect;
+  const length = Math.min(controls.maxDistance, Math.max(DEFAULT_DISTANCE, halfWidth / across));
+  // Still too narrow at the farthest: widen the lens the rest of the way.
+  const fov = 2 * THREE.MathUtils.radToDeg(Math.atan(halfWidth / length / camera.aspect));
+  camera.fov = Math.max(BASE_FOV, Math.min(70, fov));
+  camera.updateProjectionMatrix();
+  camera.position.copy(controls.target).add(offset.setLength(length));
   controls.update();
 }
 
@@ -541,6 +561,7 @@ function resize(): void {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  fitCamera();
 }
 window.addEventListener('resize', resize);
 
@@ -720,6 +741,9 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-new]'))
   });
 }
 
+// From the person's side at once: before the first state arrives the camera
+// sat inside the board, and a pawn filled the screen for seconds (M67).
+placeHomes(true);
 resize();
 frameLoop();
 void refresh();
