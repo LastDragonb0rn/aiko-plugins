@@ -553,8 +553,11 @@ function frameLoop(): void {
   moveShards(dt);
   controls.update();
   renderer.render(scene, camera);
+  // The first frames compile the shaders; the spinner goes once the board is up (M106).
+  if (++framesDrawn === 2) document.getElementById('boot')?.remove();
   requestAnimationFrame(frameLoop);
 }
+let framesDrawn = 0;
 
 function resize(): void {
   const { clientWidth: w, clientHeight: h } = canvas.parentElement!;

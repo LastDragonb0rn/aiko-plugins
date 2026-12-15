@@ -18,12 +18,20 @@
     background: color-mix(in srgb, var(--text, #e9e9ec) 8%, var(--panel, #16171a)); color: var(--text, #e9e9ec); }
   .actions button:active { transform: scale(0.97); }
   .actions button[aria-pressed="false"] { color: var(--muted, #8c8d94); }
+  /* Shown at once, before the big script runs and the first frame is drawn
+     (several seconds on a slow phone, which showed plain black: M106). */
+  #boot { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; }
+  #boot::before { content: ""; width: 44px; height: 44px; border-radius: 50%;
+    border: 3px solid color-mix(in srgb, var(--text, #e9e9ec) 18%, transparent);
+    border-top-color: var(--text, #e9e9ec); animation: boot-turn 0.9s linear infinite; }
+  @keyframes boot-turn { to { transform: rotate(360deg); } }
 </style>
 </head>
 <body>
 <div id="stage"><canvas id="board"></canvas></div>
+<div id="boot" aria-hidden="true"></div>
 <div class="hud"><span id="status">…</span><span id="moves"></span></div>
 <div class="actions"><button type="button" data-walk></button><button type="button" data-sound></button><button type="button" data-new="white"></button><button type="button" data-new="black"></button></div>
-<script>/*BUNDLE*/</script>
+<script type="module">/*BUNDLE*/</script>
 </body>
 </html>
