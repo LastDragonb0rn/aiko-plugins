@@ -14,6 +14,7 @@ plugins/<id>/plugin.json             what the plugin is (names in en/uk/ru, lice
 plugins/<id>/versions/<version>.json one release: tag, commit, url, sha256, size, permissions
 revocations.json                     versions Core must stop offering and turn off
 official/<id>/                       sources of Aiko's own plugins
+sdk/                                 the plugin API as a pip package (aiko-sdk), generated from Aiko's source
 policy/                              reserved ids, licences, size limit, official publishers
 keys/index-keys.json                 public keys that sign the index
 aiko_registry/                       the tools: pack, validate, ingest, verify, index
@@ -173,3 +174,15 @@ uv run aiko-registry verify          # download and check every listed version
 uv run aiko-registry index --serial 0   # the unsigned index, to look at
 GITHUB_TOKEN=... uv run aiko-registry ratings   # the unsigned vote counts, to look at
 ```
+
+## Writing a plugin
+
+Plugins import only `aiko.sdk` (and `aiko.device` for a part on the app's PC).
+Install it to write and test a plugin without Aiko itself:
+
+```
+pip install "aiko-sdk @ git+https://github.com/LastDragonb0rn/aiko-plugins#subdirectory=sdk"
+```
+
+`sdk/` is generated from Aiko's own source; do not edit it here. `official/`
+holds worked examples.
