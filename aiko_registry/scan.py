@@ -23,7 +23,15 @@ from urllib.parse import urlparse
 
 from .manifest import Manifest
 
-FINDINGS = ("runs-programs", "dynamic-code", "native-code", "undeclared-network", "obfuscated")
+FINDINGS = (
+    "runs-programs",
+    "dynamic-code",
+    "native-code",
+    "undeclared-network",
+    "obfuscated",
+    # Not from the code: the manifest lists Python packages Core installs from PyPI.
+    "python-packages",
+)
 BLOCKING = frozenset({"obfuscated"})
 
 _PROGRAM_CALLS = {

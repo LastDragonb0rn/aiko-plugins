@@ -65,8 +65,9 @@ kept on the `signed` branch (`v1/index.json`), so it can also be read from git:
 
 1. **Put the plugin in a public GitHub repository**: `plugin.toml` at the root
    (or in a folder), the layout from Aiko's `docs/PLUGINS.md`. A licence from
-   [`policy/licenses.json`](policy/licenses.json). No `[dependencies] python`
-   yet: Core does not install them. Heavy files (models, voices, game clients)
+   [`policy/licenses.json`](policy/licenses.json). Python packages go in
+   `[dependencies] python`, each pinned `name==version` (the whole set): Core
+   installs them as digest-checked wheels from PyPI. Heavy files (models, voices, game clients)
    are downloaded by the plugin at run time, with a pinned hash, never shipped
    in the package (the limit is 64 MiB).
 2. **Release it with the shared workflow.** Add `.github/workflows/release.yml`:

@@ -82,12 +82,21 @@ def test_a_version_is_never_re_released_with_other_bytes(registry, tmp_path, git
         ingest(registry, "someone/aiko-dice", "v1.0.0")
 
 
-def test_wrong_asset_name_and_python_dependencies_are_refused(registry, tmp_path, github):
+def test_wrong_asset_name_and_loose_python_dependencies_are_refused(registry, tmp_path, github):
     github("v1.0.0", _plugin(tmp_path), "dice.aiko")
     with pytest.raises(IngestError, match="must be named"):
         ingest(registry, "someone/aiko-dice", "v1.0.0")
-    with pytest.raises(IngestError, match="python"):
-        check_package(_plugin(tmp_path / "b", extra='[dependencies]\npython = ["requests"]\n'))
+    for loose in ["requests", "requests>=2", "pkg @ https://x/y.whl"]:
+        with pytest.raises(IngestError, match="name==version"):
+            check_package(_plugin(tmp_path / loose.replace("/", "_"), extra=f'[dependencies]\npython = ["{loose}"]\n'))
+
+
+def test_pinned_python_dependencies_are_listed_with_a_finding(tmp_path):
+    manifest, findings = check_package(
+        _plugin(tmp_path, extra='[dependencies]\npython = ["humanize==4.11.0"]\n')
+    )
+    assert manifest.python_dependencies == ("humanize==4.11.0",)
+    assert "python-packages" in findings
 
 
 def test_swapped_bytes_fail_verification(registry, tmp_path, github):

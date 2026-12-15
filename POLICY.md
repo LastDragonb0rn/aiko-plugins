@@ -24,7 +24,7 @@ more: a listing is not an endorsement.
 | Licence on `policy/licenses.json`. | `validate` |
 | Id is valid, not reserved (`policy/reserved-ids.json`), not confusable with a listed one. | `validate`; confusable: maintainer |
 | Name and description in English, Ukrainian and Russian. | `validate` |
-| No `[dependencies] python` (Core does not install them yet). | `verify` |
+| `[dependencies] python` only as exact pins (`name==version`, the whole set); Core installs them as digest-checked wheels from PyPI and the listing carries the finding `python-packages`. | `verify` |
 | The code scan's findings are recorded in the listing; no obfuscated code (long encoded blobs decoded at run time). | `verify` (`aiko_registry/scan.py`) |
 | Every internet address in the code is declared in `[permissions] network`. | scan finding `undeclared-network`, maintainer |
 | It does what its description says, and asks only for permissions it uses. | maintainer |

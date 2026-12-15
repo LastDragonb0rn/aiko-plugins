@@ -8,6 +8,7 @@ same checks for listings that already exist; CI runs it on every pull request.
 """
 
 import json
+import re
 from datetime import UTC, datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,9 @@ from .listing import Listing, load
 from .manifest import Manifest, ManifestError, manifest_of_package
 from .pack import package_name
 from .scan import BLOCKING, scan_package
+
+#: A pinned Python requirement, the same rule Core applies (companion/pluginhost/pydeps.py).
+PIN = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==([0-9][0-9A-Za-z.+!-]*)$")
 
 
 class IngestError(ValueError):
@@ -36,12 +40,17 @@ def check_package(
         manifest = manifest_of_package(data)
     except ManifestError as e:
         raise IngestError(str(e)) from e
-    if manifest.python_dependencies:
+    # Core installs these as pinned wheels from PyPI, digest-checked, with no
+    # install code run (Aiko roadmap 6.2.2); anything looser is refused here.
+    loose = [line for line in manifest.python_dependencies if not PIN.match(line.strip())]
+    if loose:
         raise IngestError(
-            f"{manifest.id}: [dependencies] python is not supported yet; Core does not "
-            "install them. Use what Core ships with, or download into the plugin's data_dir."
+            f"{manifest.id}: [dependencies] python must pin each package as name==version, "
+            f"the whole set included; not {loose[0]!r}"
         )
     findings = scan_package(data, manifest)
+    if manifest.python_dependencies:
+        findings = sorted({*findings, "python-packages"})
     blocked = sorted(BLOCKING.intersection(findings))
     if blocked:
         raise IngestError(f"{manifest.id} {manifest.version}: refused, the code is {blocked[0]}")
