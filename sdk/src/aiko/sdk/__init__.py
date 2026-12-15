@@ -1,0 +1,75 @@
+# Generated from LastDragonb0rn/aisuka server/aiko by scripts/export_sdk.py. Do not edit.
+"""The plugin SDK: the only API a plugin is allowed to depend on.
+
+A plugin is a directory with a `plugin.toml` manifest and a Python package.
+The manifest names an entry point, a function that receives a
+`PluginContext` and registers what the plugin brings::
+
+    from aiko.sdk import PluginContext, Slot
+
+    def register(ctx: PluginContext) -> None:
+        ctx.add_sensor(TwitchChatSensor())
+        ctx.add_stage(ProfanityFilter, slot=Slot.BEFORE_TTS)
+        ctx.add_tool(read_last_donation)
+        ctx.add_voiceprint_backend("my-model", MyVoiceprints)
+        ctx.add_mood_model("my-mood", MyMood)
+        ctx.add_chat_source("kick", KickChat)
+        ctx.add_tts_provider("my-voice", MyVoice)
+        ctx.add_stt_provider("my-ears", MyEars)
+        ctx.add_web_search("my-search", my_search)
+        ctx.add_widget("score", "Score", read_score)
+        ctx.add_command_step("say_hi", "Say hi", say_hi)
+        ctx.add_trigger("donation", "A donation came in")
+        ctx.add_button("stop", "Stop", stop_now)        # 1.7: on its card in the app
+        ctx.set_status("Downloading", progress=0.4)    # 1.7
+        await ctx.screen.look()                         # 1.7, permission screen = ["look"]
+        await ctx.device.send({...})                    # 1.7, entry.device on the app's PC
+        ctx.gpu.create({...})                           # 1.7, permission gpu = ["runpod"]
+        ctx.add_app("board", "Chess", page_html, call)  # 1.8: an app inside the Aiko app
+
+See `docs/PLUGINS.md` for the manifest format and a worked example.
+"""
+
+from .chat import ChatMessage, ChatSource
+from .config import PluginConfig, apply_mode, live
+from .context import PluginContext, Sensor, StageFactory
+from .device import DeviceLink, DeviceUnavailable
+from .events import CompanionEvent, Priority
+from .gpu import GpuPods
+from .mood import Appraisal, MoodEvent, MoodModel, MoodProfile, MoodState, Nudge
+from .owner import is_owner
+from .screen import ScreenView, Shot
+from .slots import Slot
+from .voices import VoiceprintBackend
+
+# Bumped on any change a plugin could notice. A plugin states the range it
+# was written against in its manifest (`aiko_api = ">=1.0,<2.0"`).
+API_VERSION = "1.9"
+
+__all__ = [
+    "API_VERSION",
+    "Appraisal",
+    "ChatMessage",
+    "ChatSource",
+    "CompanionEvent",
+    "DeviceLink",
+    "DeviceUnavailable",
+    "GpuPods",
+    "MoodEvent",
+    "MoodModel",
+    "MoodProfile",
+    "MoodState",
+    "Nudge",
+    "PluginConfig",
+    "PluginContext",
+    "Priority",
+    "ScreenView",
+    "Sensor",
+    "Shot",
+    "Slot",
+    "StageFactory",
+    "VoiceprintBackend",
+    "apply_mode",
+    "is_owner",
+    "live",
+]
