@@ -12,6 +12,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { makePiece } from './pieces';
 import type { Kind } from './pieces';
 import { route } from './path';
+import { fitBoard } from './fit';
 import { Replay } from './replay';
 import { Sounds } from './sounds';
 import { Player } from './player';
@@ -109,6 +110,8 @@ const TILE = 1.35;
 const HALF = TILE * 4;
 /** How far the camera stands from the board on a wide screen. */
 const DEFAULT_DISTANCE = Math.hypot(2.2, 8.6, 11.5 - 1.4);
+/** The farthest the camera backs off to fit the board on a narrow screen. */
+const FIT_MAX_DISTANCE = 40;
 
 /** Wood grain drawn on a canvas: streaks of a lighter and darker tone. */
 function grain(base: string, streak: string, seed: number): THREE.CanvasTexture {
@@ -208,20 +211,17 @@ function placeHomes(herWhite: boolean): void {
   fitCamera();
 }
 
-/**
- * Back the camera off until the whole board fits across the screen: on a
- * phone held upright the a and h files were cut off (emulator QA M67).
- */
+/** The whole board on screen, whatever the screen's shape (fit.ts, M67). */
 function fitCamera(): void {
-  const offset = camera.position.clone().sub(controls.target);
-  const halfWidth = HALF + 0.9;
-  const across = Math.tan(THREE.MathUtils.degToRad(BASE_FOV / 2)) * camera.aspect;
-  const length = Math.min(controls.maxDistance, Math.max(DEFAULT_DISTANCE, halfWidth / across));
-  // Still too narrow at the farthest: widen the lens the rest of the way.
-  const fov = 2 * THREE.MathUtils.radToDeg(Math.atan(halfWidth / length / camera.aspect));
-  camera.fov = Math.max(BASE_FOV, Math.min(70, fov));
-  camera.updateProjectionMatrix();
-  camera.position.copy(controls.target).add(offset.setLength(length));
+  // The squares plus a little of the frame; the farthest the fit goes is
+  // also how far the person may zoom out.
+  fitBoard(camera, controls.target, {
+    half: HALF + 0.3,
+    minDistance: DEFAULT_DISTANCE,
+    maxDistance: FIT_MAX_DISTANCE,
+    baseFov: BASE_FOV,
+  });
+  controls.maxDistance = Math.max(24, camera.position.distanceTo(controls.target) + 4);
   controls.update();
 }
 
