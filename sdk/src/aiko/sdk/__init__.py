@@ -13,7 +13,6 @@ The manifest names an entry point, a function that receives a
         ctx.add_tool(read_last_donation)
         ctx.add_voiceprint_backend("my-model", MyVoiceprints)
         ctx.add_mood_model("my-mood", MyMood)
-        ctx.add_chat_source("kick", KickChat)
         ctx.add_tts_provider("my-voice", MyVoice)
         ctx.add_stt_provider("my-ears", MyEars)
         ctx.add_web_search("my-search", my_search)

@@ -40,8 +40,8 @@ VoiceprintFactory = Callable[[], VoiceprintBackend]
 # Built once per process, when this is the `mood_backend` chosen; given her
 # temperament from the persona.
 MoodFactory = Callable[[MoodProfile], MoodModel]
-# Built when stream chat starts, if `stream_sources` names this source; the
-# plugin reads its own settings (a channel, a key) from its config.
+# Kept so older plugins load; Core no longer reads stream chat, so it is
+# never built.
 ChatSourceFactory = Callable[[], ChatSource]
 
 # Builds her voice: given the persona's voice name and the speed (1.0 is
@@ -292,11 +292,11 @@ class PluginContext:
         self.mood_models[name] = factory
 
     def add_chat_source(self, name: str, factory: ChatSourceFactory) -> None:
-        """Offer another live-stream chat to read.
+        """Offer another live-stream chat to read (no longer used).
 
-        Used when `stream_sources` lists `name`. Only the messages come from
-        the source: picking what to answer, pacing, filtering, and knowing the
-        chatters stay the core's.
+        Core stopped reading stream chat on 2026-12-15 (no streams). The call
+        is kept so plugins written against it still load; the source is
+        recorded and never started.
 
         Args:
             name: What goes into `stream_sources` to read it. `twitch`,
