@@ -1,0 +1,64 @@
+"""The Cities game: letters, repeats, turns and strikes by speaker (case C27)."""
+
+import asyncio
+import importlib.util
+from pathlib import Path
+from types import SimpleNamespace
+
+_spec = importlib.util.spec_from_file_location(
+    "official_cities", Path(__file__).resolve().parents[1] / "server" / "cities" / "__init__.py"
+)
+cities = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(cities)
+
+
+def test_the_next_letter_skips_soft_sign_and_y():
+    assert cities.next_letter("Тверь") == "р"
+    assert cities.next_letter("Чита") == "а"
+    assert cities.next_letter("Новый Уренгой") == "о"
+    assert cities.next_letter("Грозный") == "н"
+
+
+def test_a_game_with_her_checks_letters_and_repeats():
+    cities.start()
+    assert cities.move("speaker:1", "Назар", "Москва")["next_letter"] == "А"
+    assert cities.move(cities.HER, "you", "Москва")["reason"] == "Москва was already named"
+    assert cities.move(cities.HER, "you", "Омск")["reason"].startswith("must start")
+    assert cities.move(cities.HER, "you", "Архангельск")["accepted"]
+    missed = cities.move("speaker:1", "Назар", "Анапа")
+    assert not missed["accepted"] and missed["misses"] == 1
+    assert cities.move("speaker:1", "Назар", "Курск")["accepted"]
+    table = cities.finish()["players"]
+    assert table[0]["name"] == "Назар" and table[0]["cities"] == 2
+
+
+def test_friends_take_turns_and_three_misses_put_one_out():
+    cities.start()
+    cities.move("speaker:1", "Назар", "Москва")
+    cities.move("speaker:2", "Женя", "Анапа")
+    cities.move(cities.HER, "you", "Архангельск")
+    # Женя again out of turn: Назар is next.
+    assert "Назар" in cities.move("speaker:2", "Женя", "Калуга")["reason"]
+    for _ in range(3):
+        last = cities.move("speaker:1", "Назар", "Тула")
+    assert last["out"]
+    cities.give_up("speaker:2", "Женя")
+    assert cities.score()["players"][0]["name"] in {"Назар", "Женя", "you"}
+
+
+def test_tools_know_who_spoke_and_register_a_game():
+    from aiko.sdk import PluginConfig, PluginContext
+
+    ctx = PluginContext(plugin_id="cities", config=PluginConfig())
+    cities.register(ctx)
+    assert set(ctx.games) == {"cities"} and set(ctx.games["cities"].title) == {"en", "uk", "ru"}
+    answers = []
+
+    async def result_callback(result):
+        answers.append(result)
+
+    asyncio.run(cities.cities_start(SimpleNamespace(result_callback=result_callback)))
+    params = SimpleNamespace(result_callback=result_callback, speaker={"key": "speaker:5", "name": "Сергей", "sure": True})
+    asyncio.run(cities.cities_move(params, "Тверь"))
+    assert answers[-1]["accepted"] and answers[-1]["next_letter"] == "Р"
+    assert cities.score()["players"][0]["name"] == "Сергей"

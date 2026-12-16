@@ -1,4 +1,4 @@
 {
   "$comment": "Ids only an official listing may use: names of Aiko's own parts and of plugins people would expect to come from Aiko.",
-  "ids": ["aiko", "core", "app", "hub", "sdk", "store", "registry", "official", "system", "settings", "memory", "voice", "brain", "cat", "chess", "dice", "game-body", "wikipedia"]
+  "ids": ["aiko", "core", "app", "hub", "sdk", "store", "registry", "official", "system", "settings", "memory", "voice", "brain", "cat", "chess", "dice", "game-body", "wikipedia", "cities", "quiz", "guess-who"]
 }

@@ -1,0 +1,13 @@
+# An official plugin of the Aiko plugin registry (LastDragonb0rn/aiko-plugins).
+
+[plugin]
+id = "guess-who"
+name = "Guess who I am"
+version = "1.0.0"
+author = "aiko"
+description = "Yes-or-no questions by voice: she thinks of a famous person or character and you guess, or you think and she guesses. Alone or with friends in Discord."
+aiko_api = ">=1.10,<2.0"
+kind = "code"
+
+[entry]
+server = "guess_who:register"
