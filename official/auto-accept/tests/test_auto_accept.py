@@ -1,0 +1,141 @@
+"""The Auto-accept plugin: finds the green Accept button and presses it (roadmap 6.2.4, case C39)."""
+
+import asyncio
+import importlib
+import sys
+from io import BytesIO
+from pathlib import Path
+from types import SimpleNamespace
+
+from PIL import Image, ImageDraw
+
+from aiko.sdk import PluginContext, Shot
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "server"))
+auto_accept = importlib.import_module("auto_accept")
+finder = importlib.import_module("auto_accept.finder")
+
+GREEN = (76, 175, 80)
+
+
+def jpeg(draw=None, size=(1280, 720), ground=(24, 26, 32)) -> bytes:
+    image = Image.new("RGB", size, ground)
+    if draw:
+        draw(ImageDraw.Draw(image), size)
+    out = BytesIO()
+    image.save(out, "JPEG", quality=70)
+    return out.getvalue()
+
+
+def accept_button(d, size):
+    w, h = size
+    # A CS2-like match-found window: a dark panel and a wide green button.
+    d.rectangle([w * 0.3, h * 0.3, w * 0.7, h * 0.7], fill=(40, 44, 52))
+    d.rectangle([w * 0.38, h * 0.55, w * 0.62, h * 0.63], fill=GREEN)
+    d.text((w * 0.47, h * 0.58), "ACCEPT", fill=(255, 255, 255))
+
+
+def test_the_button_is_found_in_the_middle():
+    spot = finder.find_accept(jpeg(accept_button))
+    assert spot is not None
+    assert abs(spot.x - 0.5) < 0.03 and abs(spot.y - 0.59) < 0.03
+
+
+def test_other_green_things_are_not_the_button():
+    # Grass over the whole screen, a small icon in a corner, a thin green line, a tall bar.
+    assert finder.find_accept(jpeg(ground=(60, 160, 50))) is None
+    assert finder.find_accept(jpeg(lambda d, s: d.rectangle([20, 20, 60, 50], fill=GREEN))) is None
+    assert (
+        finder.find_accept(jpeg(lambda d, s: d.rectangle([100, 360, 1180, 364], fill=GREEN)))
+        is None
+    )
+    assert (
+        finder.find_accept(jpeg(lambda d, s: d.rectangle([620, 100, 680, 600], fill=GREEN))) is None
+    )
+    # A green button at the very edge of the screen is not a match window.
+    assert (
+        finder.find_accept(jpeg(lambda d, s: d.rectangle([20, 600, 260, 660], fill=GREEN))) is None
+    )
+
+
+class FakeScreen:
+    def __init__(self, pictures):
+        self.pictures = list(pictures)
+        self.clicks = []
+        self.blind = ""
+        self.refuse = ""
+
+    async def look(self, **kwargs):
+        if not self.pictures:
+            self.blind = "no PC"
+            return None
+        return Shot(self.pictures.pop(0), 1280, 720)
+
+    async def click(self, x, y):
+        if self.refuse:
+            self.blind = self.refuse
+            return False
+        self.clicks.append((round(x, 2), round(y, 2)))
+        return True
+
+
+def setup(monkeypatch, pictures):
+    ctx = PluginContext(plugin_id="auto-accept", config=auto_accept.Config())
+    screen = FakeScreen(pictures)
+    published = []
+
+    async def publish(event):
+        published.append(event)
+
+    ctx._publisher = publish
+    monkeypatch.setattr(PluginContext, "screen", property(lambda self: screen))
+    auto_accept.register(ctx)
+    watcher = next(s for s in ctx.sensors if isinstance(s, auto_accept.Watcher))
+    return ctx, watcher, screen, published
+
+
+def test_it_clicks_once_the_button_shows_twice_and_tells_her(monkeypatch):
+    nothing, button = jpeg(), jpeg(accept_button)
+    ctx, watcher, screen, published = setup(monkeypatch, [nothing, button, button, button, button])
+    watcher.arm(5)
+    assert watcher.armed
+    results = [asyncio.run(watcher.step()) for _ in range(5)]
+    # Seen first on the 2nd picture, pressed on the 3rd; then quiet for a while.
+    assert results == [False, False, True, False, False]
+    assert screen.clicks == [(0.5, 0.59)]
+    assert published and "Принять" in published[0].text
+    assert ctx.status.text == "Match accepted"
+
+
+def test_stopped_hands_mean_no_click(monkeypatch):
+    button = jpeg(accept_button)
+    ctx, watcher, screen, published = setup(monkeypatch, [button, button])
+    screen.refuse = "her hands are stopped"
+    watcher.arm(5)
+    asyncio.run(watcher.step())
+    assert asyncio.run(watcher.step()) is False
+    assert screen.clicks == [] and not published
+    assert ctx.status.error and "stopped" in ctx.status.text
+
+
+def _call(tool, **arguments):
+    answers = []
+
+    async def result_callback(result):
+        answers.append(result)
+
+    asyncio.run(tool(SimpleNamespace(result_callback=result_callback), **arguments))
+    return answers[-1]
+
+
+def test_only_the_owner_turns_it_on_and_anyone_turns_it_off(monkeypatch):
+    ctx, watcher, _, _ = setup(monkeypatch, [])
+    tools = {t.__name__: t for t in ctx.tools}
+    monkeypatch.setattr(auto_accept, "is_owner", lambda params: False)
+    assert _call(tools["accept_match_for_me"])["watching"] is False
+    monkeypatch.setattr(auto_accept, "is_owner", lambda params: True)
+    assert _call(tools["accept_match_for_me"], minutes=10) == {"watching": True, "minutes": 10}
+    assert "10" in ctx.status.text
+    assert _call(tools["stop_accepting_matches"])["stopped"] is True
+    assert not watcher.armed and ctx.status.text == ""
+    assert set(ctx.buttons) == {"start", "stop"}
