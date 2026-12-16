@@ -33,6 +33,7 @@ The manifest names an entry point, a function that receives a
 See `docs/PLUGINS.md` for the manifest format and a worked example.
 """
 
+from .characters import Characters, KeywordNotes
 from .chat import ChatMessage, ChatSource
 from .config import PluginConfig, apply_mode, live
 from .context import PluginContext, Sensor, StageFactory
@@ -49,17 +50,19 @@ from .voices import VoiceprintBackend
 
 # Bumped on any change a plugin could notice. A plugin states the range it
 # was written against in its manifest (`aiko_api = ">=1.0,<2.0"`).
-API_VERSION = "1.11"
+API_VERSION = "1.12"
 
 __all__ = [
     "API_VERSION",
     "Appraisal",
     "ChatMessage",
+    "Characters",
     "ChatSource",
     "CompanionEvent",
     "DeviceLink",
     "DeviceUnavailable",
     "GpuPods",
+    "KeywordNotes",
     "MoodEvent",
     "MoodModel",
     "MoodProfile",

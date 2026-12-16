@@ -11,6 +11,7 @@ from loguru import logger
 from pipecat.adapters.schemas.direct_function import DirectFunctionWrapper
 from pipecat.processors.frame_processor import FrameProcessor
 
+from .characters import Characters, KeywordNotes
 from .chat import ChatSource
 from .config import PluginConfig
 from .device import DeviceLink
@@ -484,6 +485,16 @@ class PluginContext:
     def gpu(self) -> GpuPods:
         """Pods on the person's RunPod account (needs `gpu = ["runpod"]`)."""
         return self._service("gpu", "gpu", "runpod")
+
+    @property
+    def characters(self) -> "Characters":
+        """Characters this plugin adds as personas (needs `characters = ["add"]`; SDK 1.12)."""
+        return self._service("characters", "characters", "add")
+
+    @property
+    def notes(self) -> "KeywordNotes":
+        """Keyword notes this plugin adds (needs `memory = ["notes"]`; SDK 1.12)."""
+        return self._service("notes", "memory", "notes")
 
     @property
     def device(self) -> DeviceLink:

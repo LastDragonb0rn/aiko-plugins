@@ -1,0 +1,93 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { margin: 0; padding: 16px; font: 15px/1.4 system-ui, sans-serif; background: var(--ground); color: var(--text); }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 18px 0 6px; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .warn { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 12px 0; }
+  ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  li { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; gap: 10px; align-items: center; }
+  li .grow { flex: 1; min-width: 0; }
+  .title { font-weight: 600; }
+  button, .pick { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 20px; padding: 6px 14px; cursor: pointer; }
+  button:disabled, .pick.off { opacity: 0.45; pointer-events: none; }
+  .error { color: var(--danger, #d33); }
+  input[type=file] { display: none; }
+</style>
+</head>
+<body>
+<h1 id="h"></h1>
+<p class="muted" id="what"></p>
+<div class="warn"><label><input type="checkbox" id="ok"> <span id="warn"></span></label></div>
+<p><label class="pick off" id="pick"><span id="upload"></span><input type="file" id="file" accept=".png,.json"></label></p>
+<p class="error" id="error"></p>
+<h2 id="mine"></h2>
+<ul id="characters"></ul>
+<h2 id="inFolder"></h2>
+<p class="muted" id="folder"></p>
+<ul id="files"></ul>
+<script>
+  const T = {
+    en: { h: 'Character cards', what: 'A SillyTavern card (PNG or JSON) becomes a new character with a profile of its own: switch to it in Settings like any character. Its lorebook becomes notes she recalls by keyword. Voice and avatar are yours to choose.',
+          warn: 'Cards are third-party content, often in English and often 18+. I choose what I import and I am responsible for it.',
+          upload: 'Import a card…', mine: 'Imported characters', none: 'None yet.', inFolder: 'Cards in the folder', folder: 'Put card files in:', empty: 'No cards there.',
+          imp: 'Import', again: 'Import again', rm: 'Remove', done: '"{name}" is ready: switch to the profile "{id}".', notes: '{n} notes' },
+    uk: { h: 'Картки персонажів', what: 'Картка SillyTavern (PNG чи JSON) стає новим персонажем зі своїм профілем: перемикайся на нього в Налаштуваннях, як на будь-якого персонажа. Її лорбук стає нотатками, які вона згадує за ключовими словами. Голос і аватар обираєш ти.',
+          warn: 'Картки — це сторонній вміст, часто англійською і часто 18+. Я сам обираю, що імпортувати, і відповідаю за це.',
+          upload: 'Імпортувати картку…', mine: 'Імпортовані персонажі', none: 'Поки немає.', inFolder: 'Картки в теці', folder: 'Клади файли карток у:', empty: 'Там немає карток.',
+          imp: 'Імпортувати', again: 'Імпортувати знову', rm: 'Видалити', done: '«{name}» готовий: перемкнися на профіль «{id}».', notes: 'нотаток: {n}' },
+    ru: { h: 'Карточки персонажей', what: 'Карточка SillyTavern (PNG или JSON) становится новым персонажем со своим профилем: переключайся на него в Настройках, как на любого персонажа. Её лорбук становится заметками, которые она вспоминает по ключевым словам. Голос и аватар выбираешь ты.',
+          warn: 'Карточки — это сторонний контент, часто на английском и часто 18+. Я сам выбираю, что импортировать, и отвечаю за это.',
+          upload: 'Импортировать карточку…', mine: 'Импортированные персонажи', none: 'Пока нет.', inFolder: 'Карточки в папке', folder: 'Клади файлы карточек в:', empty: 'Там нет карточек.',
+          imp: 'Импортировать', again: 'Импортировать снова', rm: 'Удалить', done: '«{name}» готов: переключись на профиль «{id}».', notes: 'заметок: {n}' },
+  };
+  const t = T[(window.aiko && aiko.lang) || 'en'] || T.en;
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  for (const k of ['h', 'what', 'warn', 'upload', 'mine', 'inFolder']) $(k).textContent = t[k];
+  const agreed = () => $('ok').checked;
+  $('ok').addEventListener('change', () => { $('pick').classList.toggle('off', !agreed()); render(last); });
+  let last = null;
+
+  function render(answer) {
+    if (!answer) return;
+    last = answer;
+    $('error').textContent = answer.error || (answer.added ? t.done.replace('{name}', answer.added.name).replace('{id}', answer.added.id) : '');
+    $('folder').textContent = t.folder + ' ' + answer.folder;
+    const chars = $('characters'); chars.replaceChildren();
+    if (!answer.characters.length) chars.appendChild(el('li', 'muted', t.none));
+    for (const c of answer.characters) {
+      const li = el('li'); const box = el('div', 'grow');
+      box.appendChild(el('div', 'title', c.name)); box.appendChild(el('div', 'muted', c.id + (c.source ? ' · ' + c.source : '')));
+      const b = el('button', null, t.rm); b.onclick = () => send({ action: 'remove', id: c.id });
+      li.append(box, b); chars.appendChild(li);
+    }
+    const files = $('files'); files.replaceChildren();
+    if (!answer.files.length) files.appendChild(el('li', 'muted', t.empty));
+    for (const f of answer.files) {
+      const li = el('li'); const box = el('div', 'grow');
+      box.appendChild(el('div', 'title', f.name || f.file));
+      box.appendChild(el('div', f.problem ? 'error' : 'muted', f.problem || (f.file + ' · ' + f.spec.toUpperCase() + (f.lore ? ' · ' + t.notes.replace('{n}', f.lore) : ''))));
+      li.appendChild(box);
+      if (!f.problem) {
+        const b = el('button', null, f.imported ? t.again : t.imp); b.disabled = !agreed();
+        b.onclick = () => send({ action: 'import', file: f.file }); li.appendChild(b);
+      }
+      files.appendChild(li);
+    }
+  }
+  function send(request) { return aiko.call(request).then(render); }
+  $('file').addEventListener('change', () => {
+    const file = $('file').files[0]; if (!file || !agreed()) return;
+    const reader = new FileReader();
+    reader.onload = () => send({ action: 'upload', name: file.name, data: String(reader.result).split(',')[1] || '' });
+    reader.readAsDataURL(file); $('file').value = '';
+  });
+  send({ action: 'list' });
+</script>
+</body>
+</html>
