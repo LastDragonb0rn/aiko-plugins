@@ -166,6 +166,12 @@ class Sensor(ABC):
     #: Shown in logs and in the hub. Defaults to the class name.
     name: str = ""
 
+    #: SDK 1.14: also run while no conversation does, from the moment the
+    #: plugin loads until it unloads (a watcher for when the owner steps away
+    #: from the PC). With no conversation, `ctx.publish` raises; tell the
+    #: owner with `ctx.tell_owner` instead.
+    always: bool = False
+
     @abstractmethod
     async def run(self, ctx: "PluginContext") -> None:
         """Watch whatever this sensor watches, until cancelled."""
@@ -224,7 +230,7 @@ class PluginContext:
         return logger.bind(plugin=self.plugin_id)
 
     def add_sensor(self, sensor: Sensor) -> None:
-        """Run a sensor alongside every session."""
+        """Run a sensor alongside every session (and always, if `sensor.always`)."""
         self.sensors.append(sensor)
 
     def add_stage(self, factory: StageFactory, *, slot: Slot, priority: int = 0) -> None:
@@ -604,6 +610,26 @@ class PluginContext:
     def on_settings_changed(self, listener: SettingsListener) -> None:
         """Be told when a `live` setting of this plugin changes."""
         self.settings_listeners.append(listener)
+
+    async def tell_owner(self, text: str) -> bool:
+        """Tell her owner something (SDK 1.14): out loud in a conversation if
+        one runs, else in a private message in Discord or Telegram.
+
+        For news that must reach them even with no conversation running (a
+        match was found). Short plain text, in the language she speaks: with
+        no conversation it is sent as written. One message per minute per
+        plugin; longer text is cut.
+
+        Returns:
+            True if it reached them, False if nobody could be told (quiet
+            hours with no conversation, no owner account, too soon after the
+            last one).
+        """
+        try:
+            from companion.pluginhost import telling
+        except ImportError:
+            raise RuntimeError("nobody to tell: the plugin is not running inside Core") from None
+        return await telling.tell(self.plugin_id, text)
 
     async def publish(
         self,

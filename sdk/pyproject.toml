@@ -1,6 +1,6 @@
 [project]
 name = "aiko-sdk"
-version = "1.13"
+version = "1.14"
 description = "The API Aiko plugins are written against (aiko.sdk, aiko.device)."
 readme = "README.md"
 license = "MIT"
