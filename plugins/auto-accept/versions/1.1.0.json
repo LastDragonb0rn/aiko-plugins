@@ -1,0 +1,28 @@
+{
+  "schema": "aiko.registry.version/1",
+  "id": "auto-accept",
+  "version": "1.1.0",
+  "published_at": "2026-12-16T15:58:43Z",
+  "review": "reviewed",
+  "release": {
+    "repo": "LastDragonb0rn/aiko-plugins",
+    "tag": "auto-accept-v1.1.0",
+    "commit": "4f1c44d21ab2d24bdda36eedff590be91a6b936f"
+  },
+  "artifact": {
+    "url": "https://github.com/LastDragonb0rn/aiko-plugins/releases/download/auto-accept-v1.1.0/auto-accept-1.1.0.aiko",
+    "sha256": "fa3a49f264fdb3b0fb44b4e1d913469adf5f5b41715badad97eed1782747bf92",
+    "size": 4605
+  },
+  "aiko_api": ">=1.14,<2.0",
+  "kind": "code",
+  "experimental": false,
+  "device": false,
+  "permissions": {
+    "screen": [
+      "look",
+      "click"
+    ]
+  },
+  "findings": []
+}
