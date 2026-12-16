@@ -1,0 +1,21 @@
+{
+  "schema": "aiko.registry.plugin/1",
+  "id": "quiz",
+  "name": {
+    "en": "Quiz",
+    "uk": "Вікторина",
+    "ru": "Викторина"
+  },
+  "description": {
+    "en": "A quiz by voice on any topic: she asks, judges the answers and keeps score for everyone playing, alone with you or with friends in Discord.",
+    "uk": "Вікторина голосом на будь-яку тему: вона питає, оцінює відповіді й рахує очки кожного гравця, з тобою або з друзями в Discord.",
+    "ru": "Викторина голосом на любую тему: она спрашивает, оценивает ответы и считает очки каждого игрока, с тобой или с друзьями в Discord."
+  },
+  "author": "Aiko",
+  "license": "MIT",
+  "category": "games",
+  "source": {
+    "repo": "LastDragonb0rn/aiko-plugins"
+  },
+  "homepage": "https://github.com/LastDragonb0rn/aiko-plugins/tree/main/official/quiz"
+}

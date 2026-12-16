@@ -1,0 +1,21 @@
+{
+  "schema": "aiko.registry.plugin/1",
+  "id": "guess-who",
+  "name": {
+    "en": "Guess who I am",
+    "uk": "Вгадай, хто я",
+    "ru": "Угадай, кто я"
+  },
+  "description": {
+    "en": "Yes-or-no questions by voice: she thinks of a famous person or character and you guess, or you think and she guesses. Alone or with friends in Discord.",
+    "uk": "Питання «так чи ні» голосом: вона загадує відому людину чи персонажа, а ти вгадуєш, або навпаки. Удвох або з друзями в Discord.",
+    "ru": "Вопросы «да или нет» голосом: она загадывает известного человека или персонажа, а ты угадываешь, или наоборот. Вдвоём или с друзьями в Discord."
+  },
+  "author": "Aiko",
+  "license": "MIT",
+  "category": "games",
+  "source": {
+    "repo": "LastDragonb0rn/aiko-plugins"
+  },
+  "homepage": "https://github.com/LastDragonb0rn/aiko-plugins/tree/main/official/guess-who"
+}

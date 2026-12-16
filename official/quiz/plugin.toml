@@ -1,0 +1,13 @@
+# An official plugin of the Aiko plugin registry (LastDragonb0rn/aiko-plugins).
+
+[plugin]
+id = "quiz"
+name = "Quiz"
+version = "1.0.0"
+author = "aiko"
+description = "A quiz by voice on any topic: she asks, judges the answers and keeps score for everyone playing, alone with you or with friends in Discord."
+aiko_api = ">=1.10,<2.0"
+kind = "code"
+
+[entry]
+server = "quiz:register"

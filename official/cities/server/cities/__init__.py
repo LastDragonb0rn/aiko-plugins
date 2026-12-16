@@ -1,0 +1,206 @@
+"""Cities, a word game by voice: each city starts with the last letter of the one before.
+
+She hosts and plays along. The plugin keeps what a model forgets: the cities
+already named, the letter that comes next, whose turn it is, and the score.
+Whether a city exists is hers to judge. Players are told apart with
+`speaker(params)` (SDK 1.10), so friends in a Discord voice channel each
+have their own turn and score.
+"""
+
+from aiko.sdk import PluginContext, speaker
+from pipecat.services.llm_service import FunctionCallParams
+
+HER = "her"
+STRIKES = 3
+# Letters no city starts with: the next city starts with the letter before them.
+SKIPPED = set("ьъыйё")
+
+_game: dict | None = None
+
+
+def normal(city: str) -> str:
+    return " ".join(city.lower().replace("ё", "е").split()).strip(" .,!?\"'«»")
+
+
+def next_letter(city: str) -> str:
+    """The letter the next city must start with: the last one that cities start with."""
+    for letter in reversed(normal(city)):
+        if letter.isalpha() and letter not in SKIPPED:
+            return letter
+    return ""
+
+
+def start(her_name: str = "") -> dict:
+    global _game
+    _game = {"used": [], "letter": "", "players": {}, "order": [], "turn": 0, "her": her_name}
+    return {"started": True, "rules": "name a real city on the last letter; no repeats; 3 misses and you are out"}
+
+
+def _player(game: dict, key: str, name: str) -> dict:
+    players = game["players"]
+    if key not in players:
+        players[key] = {"name": name or key, "cities": 0, "misses": 0, "out": False}
+        game["order"].append(key)
+    elif name:
+        players[key]["name"] = name
+    return players[key]
+
+
+def _in_play(game: dict) -> list[str]:
+    return [k for k in game["order"] if not game["players"][k]["out"]]
+
+
+def _whose_turn(game: dict) -> str:
+    playing = _in_play(game)
+    return playing[game["turn"] % len(playing)] if playing else ""
+
+
+def _advance(game: dict, key: str) -> None:
+    playing = _in_play(game)
+    if key in playing:
+        game["turn"] = (playing.index(key) + 1) % len(playing)
+
+
+def _winner(game: dict) -> dict | None:
+    playing = _in_play(game)
+    if len(game["order"]) > 1 and len(playing) == 1:
+        return {"winner": game["players"][playing[0]]["name"]}
+    return None
+
+
+def move(key: str, name: str, city: str) -> dict:
+    """One player names a city. Returns what happened and what comes next."""
+    game = _game
+    if game is None:
+        return {"error": "no game: call cities_start first"}
+    player = _player(game, key, name)
+    if player["out"]:
+        return {"accepted": False, "reason": f"{player['name']} is out of the game"}
+    turn = _whose_turn(game)
+    if turn and turn != key and len(_in_play(game)) > 2:
+        return {"accepted": False, "reason": f"it is {game['players'][turn]['name']}'s turn"}
+    said = normal(city)
+    problem = ""
+    if not said:
+        problem = "no city named"
+    elif said in game["used"]:
+        problem = f"{city} was already named"
+    elif game["letter"] and not said.startswith(game["letter"]):
+        problem = f"must start with «{game['letter'].upper()}»"
+    if problem:
+        if key == HER:
+            return {"accepted": False, "reason": problem, "letter": game["letter"].upper()}
+        player["misses"] += 1
+        if player["misses"] >= STRIKES:
+            player["out"] = True
+        return {
+            "accepted": False,
+            "reason": problem,
+            "misses": player["misses"],
+            "out": player["out"],
+            "letter": game["letter"].upper(),
+            **(_winner(game) or {}),
+        }
+    game["used"].append(said)
+    game["letter"] = next_letter(said)
+    player["cities"] += 1
+    _advance(game, key)
+    return {
+        "accepted": True,
+        "next_letter": game["letter"].upper(),
+        "named_so_far": len(game["used"]),
+        "next_turn": game["players"][_whose_turn(game)]["name"] if _in_play(game) else "",
+    }
+
+
+def give_up(key: str, name: str) -> dict:
+    game = _game
+    if game is None:
+        return {"error": "no game"}
+    _player(game, key, name)["out"] = True
+    return {"out": True, **(_winner(game) or {})}
+
+
+def score() -> dict:
+    game = _game
+    if game is None:
+        return {"error": "no game"}
+    table = sorted(game["players"].values(), key=lambda p: (-p["cities"], p["misses"]))
+    return {"named": len(game["used"]), "letter": game["letter"].upper(), "players": table}
+
+
+def finish() -> dict:
+    global _game
+    result = score()
+    _game = None
+    return result
+
+
+def _who(params) -> tuple[str, str]:
+    found = speaker(params)
+    return (found.key, found.name) if found and found.key else ("player", "")
+
+
+async def cities_start(params: FunctionCallParams):
+    """Start a new game of Cities (Города): you host it and play along.
+
+    Tell the rules in one sentence, then name the first city yourself with
+    cities_my_move.
+    """
+    await params.result_callback(start())
+
+
+async def cities_move(params: FunctionCallParams, city: str):
+    """Record the city a player just named in the Cities game.
+
+    Call it for every city a person says during the game. Only real cities
+    count: if the city does not exist, do not call this, say so instead.
+    When it is accepted, answer with your own city on `next_letter` via
+    cities_my_move.
+
+    Args:
+        city: The city as the person said it, e.g. "Москва".
+    """
+    key, name = _who(params)
+    await params.result_callback(move(key, name, city))
+
+
+async def cities_my_move(params: FunctionCallParams, city: str):
+    """Your own turn in Cities: the city you name. If it is refused, pick another.
+
+    Args:
+        city: A real city on the required letter, e.g. "Архангельск".
+    """
+    await params.result_callback(move(HER, "you", city))
+
+
+async def cities_give_up(params: FunctionCallParams):
+    """The person who spoke gives up in Cities (cannot think of a city)."""
+    key, name = _who(params)
+    await params.result_callback(give_up(key, name))
+
+
+async def cities_score(params: FunctionCallParams):
+    """The Cities score so far: how many cities each player named."""
+    await params.result_callback(score())
+
+
+async def cities_end(params: FunctionCallParams):
+    """End the Cities game: the final score. Name the winner warmly."""
+    await params.result_callback(finish())
+
+
+def register(ctx: PluginContext) -> None:
+    """Entry point named in plugin.toml."""
+    for tool in (cities_start, cities_move, cities_my_move, cities_give_up, cities_score, cities_end):
+        ctx.add_tool(tool)
+    ctx.add_game(
+        "cities",
+        {"en": "Cities", "uk": "Міста", "ru": "Города"},
+        {
+            "en": "Each city starts with the last letter of the one before; no repeats",
+            "uk": "Кожне місто на останню літеру попереднього, без повторів",
+            "ru": "Каждый город на последнюю букву предыдущего, без повторов",
+        },
+        max_players=8,
+    )

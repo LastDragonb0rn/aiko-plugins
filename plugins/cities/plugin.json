@@ -1,0 +1,21 @@
+{
+  "schema": "aiko.registry.plugin/1",
+  "id": "cities",
+  "name": {
+    "en": "Cities",
+    "uk": "Міста",
+    "ru": "Города"
+  },
+  "description": {
+    "en": "The word game by voice: each city starts with the last letter of the one before. She hosts, plays along and keeps score, alone with you or with friends in Discord.",
+    "uk": "Гра в слова голосом: кожне місто на останню літеру попереднього. Вона веде гру, грає сама й рахує очки, з тобою або з друзями в Discord.",
+    "ru": "Игра в слова голосом: каждый город на последнюю букву предыдущего. Она ведёт игру, играет сама и считает очки, с тобой или с друзьями в Discord."
+  },
+  "author": "Aiko",
+  "license": "MIT",
+  "category": "games",
+  "source": {
+    "repo": "LastDragonb0rn/aiko-plugins"
+  },
+  "homepage": "https://github.com/LastDragonb0rn/aiko-plugins/tree/main/official/cities"
+}

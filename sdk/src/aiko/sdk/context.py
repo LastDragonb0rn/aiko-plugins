@@ -91,6 +91,17 @@ class PluginApp:
 
 
 @dataclass(frozen=True)
+class PluginGame:
+    """A game she hosts by voice (SDK 1.10): offered when someone wants to play."""
+
+    id: str
+    title: dict[str, str]
+    pitch: dict[str, str]
+    min_players: int = 1
+    max_players: int = 8
+
+
+@dataclass(frozen=True)
 class PluginButton:
     """A button a plugin adds to its card in the app's Plugins settings."""
 
@@ -196,6 +207,7 @@ class PluginContext:
     triggers: dict[str, dict[str, str]] = field(default_factory=dict)
     buttons: dict[str, PluginButton] = field(default_factory=dict)
     apps: dict[str, PluginApp] = field(default_factory=dict)
+    games: dict[str, PluginGame] = field(default_factory=dict)
     status: PluginStatus = field(default_factory=PluginStatus)
     unload_listeners: list[UnloadListener] = field(default_factory=list)
     # What the plugin declared in its manifest's `[permissions]`.
@@ -534,6 +546,39 @@ class PluginContext:
         if not page.strip():
             raise ValueError("an app needs a page")
         self.apps[app_id] = PluginApp(app_id, _texts(title), page, call)
+
+    # ---- SDK 1.10 -----------------------------------------------------------
+
+    def add_game(
+        self,
+        game_id: str,
+        title: "str | dict[str, str]",
+        pitch: "str | dict[str, str]",
+        *,
+        min_players: int = 1,
+        max_players: int = 8,
+    ) -> None:
+        """Offer a game she hosts by voice: "Cities", "Quiz" (SDK 1.10).
+
+        When someone says "let's play something", she lists the installed
+        games by title and pitch and starts the one they pick with the
+        plugin's own tools. Inside a tool, `speaker(params)` tells players
+        apart, so a game with friends in a voice channel can keep score.
+
+        Args:
+            game_id: Lowercase letters, digits and `_`, unique in the plugin.
+            title: The game's name: one string, or {"en", "uk", "ru"}.
+            pitch: One line on how it goes, as she would say it.
+            min_players: Fewest people besides her.
+            max_players: Most people besides her.
+        """
+        if not _LOCAL_ID.match(game_id):
+            raise ValueError(f"'{game_id}' cannot name a game")
+        if not 1 <= min_players <= max_players:
+            raise ValueError("a game needs 1 <= min_players <= max_players")
+        self.games[game_id] = PluginGame(
+            game_id, _texts(title), _texts(pitch), min_players, max_players
+        )
 
     def on_unload(self, listener: UnloadListener) -> None:
         """Be told when this copy of the plugin is replaced or turned off.

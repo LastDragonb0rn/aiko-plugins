@@ -26,6 +26,8 @@ The manifest names an entry point, a function that receives a
         await ctx.device.send({...})                    # 1.7, entry.device on the app's PC
         ctx.gpu.create({...})                           # 1.7, permission gpu = ["runpod"]
         ctx.add_app("board", "Chess", page_html, call)  # 1.8: an app inside the Aiko app
+        ctx.add_game("cities", "Cities", "Name a city...")  # 1.10: a voice game she hosts
+        speaker(params).key                             # 1.10: who said it, in a tool
 
 See `docs/PLUGINS.md` for the manifest format and a worked example.
 """
@@ -38,13 +40,14 @@ from .events import CompanionEvent, Priority
 from .gpu import GpuPods
 from .mood import Appraisal, MoodEvent, MoodModel, MoodProfile, MoodState, Nudge
 from .owner import is_owner
+from .players import Speaker, speaker
 from .screen import ScreenView, Shot
 from .slots import Slot
 from .voices import VoiceprintBackend
 
 # Bumped on any change a plugin could notice. A plugin states the range it
 # was written against in its manifest (`aiko_api = ">=1.0,<2.0"`).
-API_VERSION = "1.9"
+API_VERSION = "1.10"
 
 __all__ = [
     "API_VERSION",
@@ -67,9 +70,11 @@ __all__ = [
     "Sensor",
     "Shot",
     "Slot",
+    "Speaker",
     "StageFactory",
     "VoiceprintBackend",
     "apply_mode",
     "is_owner",
     "live",
+    "speaker",
 ]
