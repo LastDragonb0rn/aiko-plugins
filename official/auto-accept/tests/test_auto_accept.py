@@ -116,7 +116,7 @@ def test_with_no_conversation_it_writes_to_the_owner(monkeypatch):
         raise RuntimeError("no conversation running")
 
     async def tell_owner(self, text):
-        told.append(text)
+        told.append((text, self.status.text))
         return True
 
     ctx._publisher = no_conversation
@@ -125,7 +125,8 @@ def test_with_no_conversation_it_writes_to_the_owner(monkeypatch):
     watcher.arm(5)
     asyncio.run(watcher.step())
     assert asyncio.run(watcher.step()) is True
-    assert told == ["Матч найден и принят, пора к компьютеру."]
+    # The card says so before the (slow) message goes out.
+    assert told == [("Матч найден и принят, пора к компьютеру.", "Match accepted")]
     assert ctx.status.text == "Match accepted"
 
 
