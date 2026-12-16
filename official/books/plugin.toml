@@ -1,0 +1,13 @@
+# An official plugin of the Aiko plugin registry (LastDragonb0rn/aiko-plugins).
+
+[plugin]
+id = "books"
+name = "Books"
+version = "1.0.0"
+author = "aiko"
+description = "She reads your books aloud in her voice: EPUB, FB2 and TXT from a folder, a bookmark for each listener, never a spoiler past where you stopped."
+aiko_api = ">=1.11,<2.0"
+kind = "code"
+
+[entry]
+server = "books:register"
