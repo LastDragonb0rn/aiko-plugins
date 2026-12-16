@@ -12,9 +12,11 @@ A source turns the platform into a stream of `ChatMessage`s and nothing
 more. It never writes into the chat: she answers by voice, which the
 stream's viewers hear.
 
-A plugin registers one with `ctx.add_chat_source("name", factory)`, and the
-user lists it in the `stream_sources` setting next to the built-in `twitch`,
-`youtube` and `replay`.
+A plugin registers one with `ctx.add_chat_source("name", factory)`.
+
+Core no longer reads stream chat (the owner's decision of 2026-12-15: no
+streams). The interface stays so plugins written against it still load; a
+source registered now is never started.
 """
 
 import time
