@@ -97,6 +97,8 @@ class Watcher(Sensor):
         self._quiet_until = self._clock() + AFTER_CLICK_S
         self._last = None
         self._ctx.log.info(f"Auto-accept: pressed Accept at {spot.x:.2f},{spot.y:.2f}")
+        # At once: telling the owner can take seconds (a chat that refuses first).
+        self._ctx.set_status({"en": "Match accepted", "uk": "Матч прийнято", "ru": "Матч принят"})
         try:
             await self._ctx.publish(
                 "[auto-accept] Нашёлся матч, и ты сама нажала «Принять» за хозяина. "
@@ -111,7 +113,6 @@ class Watcher(Sensor):
                 await self._ctx.tell_owner("Матч найден и принят, пора к компьютеру.")
             except Exception as e:  # noqa: BLE001 - the status still says it
                 self._ctx.log.warning(f"Auto-accept: could not tell the owner ({e})")
-        self._ctx.set_status({"en": "Match accepted", "uk": "Матч прийнято", "ru": "Матч принят"})
         return True
 
     async def run(self, ctx: PluginContext) -> None:
