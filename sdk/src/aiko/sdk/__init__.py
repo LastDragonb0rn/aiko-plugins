@@ -51,7 +51,7 @@ from .voices import VoiceprintBackend
 
 # Bumped on any change a plugin could notice. A plugin states the range it
 # was written against in its manifest (`aiko_api = ">=1.0,<2.0"`).
-API_VERSION = "1.13"
+API_VERSION = "1.14"
 
 __all__ = [
     "API_VERSION",

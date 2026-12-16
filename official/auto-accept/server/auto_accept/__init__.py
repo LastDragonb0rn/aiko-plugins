@@ -5,7 +5,9 @@ watches the screen of the PC you play on for a while: every second and a
 half a small picture through `ctx.screen.look`. When the same green Accept
 button shows on two pictures in a row she clicks its middle with
 `ctx.screen.click` (SDK 1.13), which is Core's hands: logged, on her badge,
-and refused while her hands are stopped. Then she tells you. She keeps
+and refused while her hands are stopped. Then she tells you: out loud in a
+conversation, or (SDK 1.14) in a private message when nobody is in a call,
+since the watcher runs with no conversation too (`always`). She keeps
 watching until the time is up or you say stop, since a match someone
 declined brings the queue back.
 """
@@ -38,6 +40,8 @@ class Watcher(Sensor):
     """Looks for the Accept button while armed, and clicks it."""
 
     name = "watch"
+    # SDK 1.14: watch while nobody is in a call too; that is the point.
+    always = True
 
     def __init__(self, ctx: PluginContext, clock=time.monotonic):
         self._ctx = ctx
@@ -102,7 +106,11 @@ class Watcher(Sensor):
                 ttl_s=60,
             )
         except RuntimeError:
-            pass  # no conversation now: the status says it
+            # No conversation now: a private message instead (SDK 1.14).
+            try:
+                await self._ctx.tell_owner("Матч найден и принят, пора к компьютеру.")
+            except Exception as e:  # noqa: BLE001 - the status still says it
+                self._ctx.log.warning(f"Auto-accept: could not tell the owner ({e})")
         self._ctx.set_status({"en": "Match accepted", "uk": "Матч прийнято", "ru": "Матч принят"})
         return True
 

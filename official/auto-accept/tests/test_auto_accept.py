@@ -107,6 +107,28 @@ def test_it_clicks_once_the_button_shows_twice_and_tells_her(monkeypatch):
     assert ctx.status.text == "Match accepted"
 
 
+def test_with_no_conversation_it_writes_to_the_owner(monkeypatch):
+    button = jpeg(accept_button)
+    ctx, watcher, screen, _ = setup(monkeypatch, [button, button])
+    told = []
+
+    async def no_conversation(event):
+        raise RuntimeError("no conversation running")
+
+    async def tell_owner(self, text):
+        told.append(text)
+        return True
+
+    ctx._publisher = no_conversation
+    monkeypatch.setattr(PluginContext, "tell_owner", tell_owner)
+    assert auto_accept.Watcher.always is True
+    watcher.arm(5)
+    asyncio.run(watcher.step())
+    assert asyncio.run(watcher.step()) is True
+    assert told == ["Матч найден и принят, пора к компьютеру."]
+    assert ctx.status.text == "Match accepted"
+
+
 def test_stopped_hands_mean_no_click(monkeypatch):
     button = jpeg(accept_button)
     ctx, watcher, screen, published = setup(monkeypatch, [button, button])
