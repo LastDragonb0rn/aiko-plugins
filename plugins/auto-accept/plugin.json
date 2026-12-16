@@ -1,0 +1,21 @@
+{
+  "schema": "aiko.registry.plugin/1",
+  "id": "auto-accept",
+  "name": {
+    "en": "Auto-accept",
+    "uk": "Автоприйняття матчу",
+    "ru": "Автопринятие матча"
+  },
+  "description": {
+    "en": "While you step away during matchmaking she watches the screen and presses Accept for you when the match is found (CS2, Dota 2 and other games with a green Accept button), then tells you.",
+    "uk": "Поки ти відійшов під час пошуку гри, вона стежить за екраном і натискає «Прийняти», щойно матч знайдено (CS2, Dota 2 та інші ігри із зеленою кнопкою), а потім каже тобі.",
+    "ru": "Пока ты отошёл во время поиска игры, она следит за экраном и нажимает «Принять», как только матч найден (CS2, Dota 2 и другие игры с зелёной кнопкой), а потом говорит тебе."
+  },
+  "author": "Aiko",
+  "license": "MIT",
+  "category": "games",
+  "source": {
+    "repo": "LastDragonb0rn/aiko-plugins"
+  },
+  "homepage": "https://github.com/LastDragonb0rn/aiko-plugins/tree/main/official/auto-accept"
+}

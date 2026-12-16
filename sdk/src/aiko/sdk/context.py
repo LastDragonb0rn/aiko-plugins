@@ -479,7 +479,9 @@ class PluginContext:
     @property
     def screen(self) -> ScreenView:
         """The screen she sees (needs `screen = ["look"]` in `[permissions]`)."""
-        return self._service("screen", "screen", "look")
+        view = self._service("screen", "screen", "look")
+        view.may_click = "click" in self.permissions.get("screen", [])
+        return view
 
     @property
     def gpu(self) -> GpuPods:

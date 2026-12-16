@@ -1,0 +1,16 @@
+# An official plugin of the Aiko plugin registry (LastDragonb0rn/aiko-plugins).
+
+[plugin]
+id = "auto-accept"
+name = "Auto-accept"
+version = "1.0.0"
+author = "aiko"
+description = "While you are away from the PC she watches for the match-found window and presses Accept for you (CS2, Dota 2 and other games with a green Accept button)."
+aiko_api = ">=1.13,<2.0"
+kind = "code"
+
+[entry]
+server = "auto_accept:register"
+
+[permissions]
+screen = ["look", "click"]

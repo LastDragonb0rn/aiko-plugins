@@ -23,6 +23,7 @@ The manifest names an entry point, a function that receives a
         ctx.add_button("stop", "Stop", stop_now)        # 1.7: on its card in the app
         ctx.set_status("Downloading", progress=0.4)    # 1.7
         await ctx.screen.look()                         # 1.7, permission screen = ["look"]
+        await ctx.screen.click(0.5, 0.6)                # 1.13, screen = ["look", "click"]
         await ctx.device.send({...})                    # 1.7, entry.device on the app's PC
         ctx.gpu.create({...})                           # 1.7, permission gpu = ["runpod"]
         ctx.add_app("board", "Chess", page_html, call)  # 1.8: an app inside the Aiko app
@@ -50,7 +51,7 @@ from .voices import VoiceprintBackend
 
 # Bumped on any change a plugin could notice. A plugin states the range it
 # was written against in its manifest (`aiko_api = ">=1.0,<2.0"`).
-API_VERSION = "1.12"
+API_VERSION = "1.13"
 
 __all__ = [
     "API_VERSION",
