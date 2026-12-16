@@ -28,6 +28,7 @@ The manifest names an entry point, a function that receives a
         ctx.add_app("board", "Chess", page_html, call)  # 1.8: an app inside the Aiko app
         ctx.add_game("cities", "Cities", "Name a city...")  # 1.10: a voice game she hosts
         speaker(params).key                             # 1.10: who said it, in a tool
+        return read_aloud(text, key="books:x")          # 1.11: she reads it aloud
 
 See `docs/PLUGINS.md` for the manifest format and a worked example.
 """
@@ -41,13 +42,14 @@ from .gpu import GpuPods
 from .mood import Appraisal, MoodEvent, MoodModel, MoodProfile, MoodState, Nudge
 from .owner import is_owner
 from .players import Speaker, speaker
+from .reading import continue_reading, place, read_aloud, stop_reading
 from .screen import ScreenView, Shot
 from .slots import Slot
 from .voices import VoiceprintBackend
 
 # Bumped on any change a plugin could notice. A plugin states the range it
 # was written against in its manifest (`aiko_api = ">=1.0,<2.0"`).
-API_VERSION = "1.10"
+API_VERSION = "1.11"
 
 __all__ = [
     "API_VERSION",
@@ -74,7 +76,11 @@ __all__ = [
     "StageFactory",
     "VoiceprintBackend",
     "apply_mode",
+    "continue_reading",
     "is_owner",
     "live",
+    "place",
+    "read_aloud",
     "speaker",
+    "stop_reading",
 ]
