@@ -1,0 +1,23 @@
+{
+  "schema": "aiko.registry.version/1",
+  "id": "guess-who",
+  "version": "1.1.0",
+  "published_at": "2026-12-17T23:30:17Z",
+  "review": "reviewed",
+  "release": {
+    "repo": "LastDragonb0rn/aiko-plugins",
+    "tag": "guess-who-v1.1.0",
+    "commit": "963492ae065963881196f2cadeb157af89050ee7"
+  },
+  "artifact": {
+    "url": "https://github.com/LastDragonb0rn/aiko-plugins/releases/download/guess-who-v1.1.0/guess-who-1.1.0.aiko",
+    "sha256": "bcc111e37dd089f46cad2508386def0a7767a39052aef62e55034e19679b2d48",
+    "size": 2782
+  },
+  "aiko_api": ">=1.15,<2.0",
+  "kind": "code",
+  "experimental": false,
+  "device": false,
+  "permissions": {},
+  "findings": []
+}
