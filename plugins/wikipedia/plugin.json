@@ -7,9 +7,9 @@
     "ru": "Википедия"
   },
   "description": {
-    "en": "She looks a subject up on Wikipedia and answers from the article, in Russian, Ukrainian or English.",
-    "uk": "Вона шукає тему у Вікіпедії й відповідає за статтею: російською, українською чи англійською.",
-    "ru": "Она ищет тему в Википедии и отвечает по статье: на русском, украинском или английском."
+    "en": "{She|He} looks a subject up on Wikipedia and answers from the article, in Russian, Ukrainian or English.",
+    "uk": "{Вона|Він} шукає тему у Вікіпедії й відповідає за статтею: російською, українською чи англійською.",
+    "ru": "{Она|Он} ищет тему в Википедии и отвечает по статье: на русском, украинском или английском."
   },
   "author": "Aiko",
   "license": "MIT",

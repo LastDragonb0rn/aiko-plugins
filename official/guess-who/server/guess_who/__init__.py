@@ -175,9 +175,9 @@ def register(ctx: PluginContext) -> None:
         "guess_who",
         {"en": "Guess who I am", "uk": "Вгадай, хто я", "ru": "Угадай, кто я"},
         {
-            "en": "Yes-or-no questions until someone names the character; she thinks or guesses",
-            "uk": "Питання «так чи ні», доки хтось не назве персонажа; вона загадує або вгадує",
-            "ru": "Вопросы «да или нет», пока кто-то не назовёт персонажа; она загадывает или угадывает",
+            "en": "Yes-or-no questions until someone names the character; {she|he} thinks or guesses",
+            "uk": "Питання «так чи ні», доки хтось не назве персонажа; {вона|він} загадує або вгадує",
+            "ru": "Вопросы «да или нет», пока кто-то не назовёт персонажа; {она|он} загадывает или угадывает",
         },
         max_players=8,
     )

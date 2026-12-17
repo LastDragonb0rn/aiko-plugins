@@ -171,3 +171,10 @@ def test_discussion_body_has_marker_names_and_how_to_vote():
     body = discussion_body(listing("dice"))
     assert body.startswith("<!-- aiko-plugin:dice -->")
     assert "Кубики" in body and "👍" in body and "👎" in body
+
+
+def test_discussion_body_reads_her_choices_as_hers():
+    plugin = listing("dice")
+    plugin.plugin["description"]["en"] = "{She|He} rolls dice"
+    body = discussion_body(plugin)
+    assert "She rolls dice" in body and "{" not in body.split("-->", 1)[1]

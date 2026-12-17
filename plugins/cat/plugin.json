@@ -7,9 +7,9 @@
     "ru": "Кот"
   },
   "description": {
-    "en": "A little cat that lives with her: feed it, pet it, play with it; it gets hungry and bored while you are away.",
-    "uk": "Маленький кіт, що живе з нею: годуйте, гладьте, грайтеся; поки вас немає, він голодніє й нудьгує.",
-    "ru": "Маленький кот, который живёт с ней: кормите, гладьте, играйте; пока вас нет, он голодает и скучает."
+    "en": "A little cat that lives with {her|him}: feed it, pet it, play with it; it gets hungry and bored while you are away.",
+    "uk": "Маленький кіт, що живе з {нею|ним}: годуйте, гладьте, грайтеся; поки вас немає, він голодніє й нудьгує.",
+    "ru": "Маленький кот, который живёт с {ней|ним}: кормите, гладьте, играйте; пока вас нет, он голодает и скучает."
   },
   "author": "Aiko",
   "license": "MIT",

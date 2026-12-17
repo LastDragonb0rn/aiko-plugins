@@ -105,6 +105,11 @@ def test_it_clicks_once_the_button_shows_twice_and_tells_her(monkeypatch):
     assert screen.clicks == [(0.5, 0.59)]
     assert published and "Принять" in published[0].text
     assert ctx.status.text == "Match accepted"
+    # Core resolves the choice for the character (SDK 1.15, case D119).
+    from aiko.sdk import gendered
+
+    assert "ты сам нажал" in gendered(published[0].text, "male")
+    assert "ты сама нажала" in gendered(published[0].text, "female")
 
 
 def test_with_no_conversation_it_writes_to_the_owner(monkeypatch):

@@ -145,12 +145,21 @@ def build(
     }
 
 
+# `{female|male}` choices in a listing's texts (Core resolves them for the
+# active character); a discussion on GitHub reads the first, her form.
+_CHOICE = re.compile(r"\{([^{}|\n]*)\|([^{}|\n]*)\}")
+
+
+def _hers(text: str) -> str:
+    return _CHOICE.sub(lambda m: m.group(1), text)
+
+
 def discussion_body(listing: Listing) -> str:
     p = listing.plugin
     return (
         f"<!-- aiko-plugin:{listing.id} -->\n"
-        f"**{p['name']['en']}** · {p['name']['uk']} · {p['name']['ru']}\n\n"
-        f"{p['description']['en']}\n\n"
+        f"**{_hers(p['name']['en'])}** · {_hers(p['name']['uk'])} · {_hers(p['name']['ru'])}\n\n"
+        f"{_hers(p['description']['en'])}\n\n"
         "**Rate this plugin:** react to this post with 👍 if you like it, 👎 if you do not. "
         "One vote per account; you can change it any time. "
         "Write a review or a problem as a comment below.\n\n"
