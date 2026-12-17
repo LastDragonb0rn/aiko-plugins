@@ -250,7 +250,7 @@ def test_page_imports_from_the_folder_and_by_upload_and_removes(tmp_path, monkey
 
 
 def test_import_and_upload_need_the_18_plus_agreement(tmp_path, monkeypatch):
-    ctx, core = _setup(tmp_path, monkeypatch)
+    _ctx, core = _setup(tmp_path, monkeypatch)
     (plugin.folder() / "seraphina.png").write_bytes(png_with({"chara": b64(V2)}))
     bob = base64.b64encode(json.dumps({"name": "Bob"}).encode()).decode()
 
