@@ -75,7 +75,7 @@
       li.appendChild(box);
       if (!f.problem) {
         const b = el('button', null, f.imported ? t.again : t.imp); b.disabled = !agreed();
-        b.onclick = () => send({ action: 'import', file: f.file }); li.appendChild(b);
+        b.onclick = () => send({ action: 'import', file: f.file, agreed: agreed() }); li.appendChild(b);
       }
       files.appendChild(li);
     }
@@ -84,7 +84,7 @@
   $('file').addEventListener('change', () => {
     const file = $('file').files[0]; if (!file || !agreed()) return;
     const reader = new FileReader();
-    reader.onload = () => send({ action: 'upload', name: file.name, data: String(reader.result).split(',')[1] || '' });
+    reader.onload = () => send({ action: 'upload', agreed: agreed(), name: file.name, data: String(reader.result).split(',')[1] || '' });
     reader.readAsDataURL(file); $('file').value = '';
   });
   send({ action: 'list' });

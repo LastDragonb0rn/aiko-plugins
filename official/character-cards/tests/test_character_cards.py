@@ -205,7 +205,9 @@ def test_page_imports_from_the_folder_and_by_upload_and_removes(tmp_path, monkey
     assert [f.get("name") for f in listed["files"]] == [None, "Seraphina"]
     assert "problem" in listed["files"][0]
 
-    answer = plugin.handle({"action": "import", "file": "seraphina.png"})
+    answer = plugin.handle(
+        {"action": "import", "file": "seraphina.png", "agreed": True}
+    )
     assert answer["added"]["id"] == "seraphina" and answer["added"]["notes"] == 1
     added = core.characters["seraphina"]
     assert (
@@ -218,14 +220,14 @@ def test_page_imports_from_the_folder_and_by_upload_and_removes(tmp_path, monkey
     assert answer["files"][1]["imported"] is True
 
     # Importing again replaces its notes instead of piling them up.
-    plugin.handle({"action": "import", "file": "seraphina.png"})
+    plugin.handle({"action": "import", "file": "seraphina.png", "agreed": True})
     assert len(core.notes) == 1
 
     bob = base64.b64encode(
         json.dumps({"name": "Bob", "description": "He is a mechanic."}).encode()
     ).decode()
     uploaded = plugin.handle(
-        {"action": "upload", "name": "../../bob.json", "data": bob}
+        {"action": "upload", "name": "../../bob.json", "data": bob, "agreed": True}
     )
     assert uploaded["added"]["id"] == "bob" and (plugin.folder() / "bob.json").exists()
     assert not (tmp_path / "bob.json").exists()
@@ -233,12 +235,31 @@ def test_page_imports_from_the_folder_and_by_upload_and_removes(tmp_path, monkey
     refused = plugin.handle(
         {
             "action": "upload",
+            "agreed": True,
             "name": "x.png",
             "data": base64.b64encode(b"nope").decode(),
         }
     )
     assert "error" in refused and not (plugin.folder() / "x.png").exists()
-    assert "error" in plugin.handle({"action": "import", "file": "../etc/passwd"})
+    assert "error" in plugin.handle(
+        {"action": "import", "file": "../etc/passwd", "agreed": True}
+    )
 
     plugin.handle({"action": "remove", "id": "seraphina"})
     assert "seraphina" not in core.characters and core.notes == {}
+
+
+def test_import_and_upload_need_the_18_plus_agreement(tmp_path, monkeypatch):
+    ctx, core = _setup(tmp_path, monkeypatch)
+    (plugin.folder() / "seraphina.png").write_bytes(png_with({"chara": b64(V2)}))
+    bob = base64.b64encode(json.dumps({"name": "Bob"}).encode()).decode()
+
+    for request in (
+        {"action": "import", "file": "seraphina.png"},
+        {"action": "import", "file": "seraphina.png", "agreed": "yes"},
+        {"action": "upload", "name": "bob.json", "data": bob},
+    ):
+        answer = plugin.handle(request)
+        assert "error" in answer and "added" not in answer
+    assert core.characters == {} and core.notes == {}
+    assert not (plugin.folder() / "bob.json").exists()
