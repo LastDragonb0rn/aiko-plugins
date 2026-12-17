@@ -12,7 +12,7 @@ dependencies = [
 aiko-registry = "aiko_registry.__main__:main"
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "pymorphy3>=2", "pymorphy3-dicts-uk>=2.4"]
 
 [build-system]
 requires = ["hatchling"]

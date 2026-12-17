@@ -187,3 +187,14 @@ pip install "aiko-sdk @ git+https://github.com/LastDragonb0rn/aiko-plugins#subdi
 
 `sdk/` is generated from Aiko's own source; do not edit it here. `official/`
 holds worked examples.
+
+**The character's gender.** The owner may switch to a male character, and
+Russian and Ukrainian mark gender in the past tense, on short adjectives and
+in pronouns. Write any line about the character with `{female|male}`
+choices, female first: `"ты {сама|сам} нажа{ла|л}"`, `"{она|он} загадывает"`,
+`"{She|He} rolls dice"`. Core (SDK 1.15) resolves them for the active
+character in what a plugin publishes or tells the owner, in a game's title
+and pitch, and in the plugin's name and description in the store;
+`aiko.sdk.gendered(text)` does it for anything else. `tests/test_plugin_gender.py`
+checks the official plugins and every listing with a Russian and Ukrainian
+dictionary (pymorphy3) and fails on a bare gendered word or feminine pronoun.

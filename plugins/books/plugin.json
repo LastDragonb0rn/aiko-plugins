@@ -7,9 +7,9 @@
     "ru": "Книги"
   },
   "description": {
-    "en": "She reads your books aloud in her voice: EPUB, FB2 and TXT from a folder, a bookmark for each listener, never a spoiler past where you stopped.",
-    "uk": "Вона читає твої книжки вголос своїм голосом: EPUB, FB2 і TXT з теки, закладка для кожного слухача і жодних спойлерів далі місця, де ви зупинилися.",
-    "ru": "Она читает твои книги вслух своим голосом: EPUB, FB2 и TXT из папки, закладка для каждого слушателя и никаких спойлеров дальше места, где вы остановились."
+    "en": "{She|He} reads your books aloud in {her|his} voice: EPUB, FB2 and TXT from a folder, a bookmark for each listener, never a spoiler past where you stopped.",
+    "uk": "{Вона|Він} читає твої книжки вголос своїм голосом: EPUB, FB2 і TXT з теки, закладка для кожного слухача і жодних спойлерів далі місця, де ви зупинилися.",
+    "ru": "{Она|Он} читает твои книги вслух своим голосом: EPUB, FB2 и TXT из папки, закладка для каждого слушателя и никаких спойлеров дальше места, где вы остановились."
   },
   "author": "Aiko",
   "license": "MIT",

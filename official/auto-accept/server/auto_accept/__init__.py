@@ -101,7 +101,7 @@ class Watcher(Sensor):
         self._ctx.set_status({"en": "Match accepted", "uk": "Матч прийнято", "ru": "Матч принят"})
         try:
             await self._ctx.publish(
-                "[auto-accept] Нашёлся матч, и ты сама нажала «Принять» за хозяина. "
+                "[auto-accept] Нашёлся матч, и ты {сама|сам} нажа{ла|л} «Принять» за хозяина. "
                 "Коротко скажи ему, что матч найден и принят, пусть идёт к компьютеру.",
                 kind="accepted",
                 priority=Priority.HIGH,

@@ -54,6 +54,13 @@ def test_registers_a_game_and_reads_the_speaker():
     ctx = PluginContext(plugin_id="guess-who", config=PluginConfig())
     gw.register(ctx)
     assert set(ctx.games) == {"guess_who"}
+    # Core reads the pitch in the character's gender (SDK 1.15, case D119).
+    from aiko.sdk import gendered
+
+    pitch = ctx.games["guess_who"].pitch
+    assert "он загадывает" in gendered(pitch["ru"], "male")
+    assert "він загадує" in gendered(pitch["uk"], "male")
+    assert "he thinks" in gendered(pitch["en"], "male")
     gw.finish()
     gw.start(gw.SHE_THINKS, "Гагарин")
     answers = []

@@ -7,9 +7,9 @@
     "ru": "Шахматы"
   },
   "description": {
-    "en": "Play chess with her by voice: say your move, she answers with hers and keeps the board.",
-    "uk": "Грайте з нею в шахи голосом: ви кажете свій хід, вона відповідає своїм і пам’ятає дошку.",
-    "ru": "Играйте с ней в шахматы голосом: вы говорите свой ход, она отвечает своим и помнит доску."
+    "en": "Play chess with {her|him} by voice: say your move, {she|he} answers with {hers|his} and keeps the board.",
+    "uk": "Грайте з {нею|ним} в шахи голосом: ви кажете свій хід, {вона|він} відповідає своїм і пам’ятає дошку.",
+    "ru": "Играйте с {ней|ним} в шахматы голосом: вы говорите свой ход, {она|он} отвечает своим и помнит доску."
   },
   "author": "Aiko",
   "license": "MIT",
