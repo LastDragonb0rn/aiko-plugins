@@ -3,7 +3,7 @@
 [plugin]
 id = "character-cards"
 name = "Character cards"
-version = "1.0.0"
+version = "1.0.1"
 author = "aiko"
 description = "Import SillyTavern character cards (PNG or JSON, V1-V3) as new characters you can switch to; a card's lorebook becomes keyword notes. Cards are third-party content and often 18+: what you import is your choice and your responsibility."
 aiko_api = ">=1.12,<2.0"

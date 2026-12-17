@@ -145,6 +145,9 @@ def overview() -> dict:
 def handle(request: dict) -> dict:
     """The page's calls: list, import a file from the folder, upload a card, remove a character."""
     action = request.get("action") or "list"
+    if action in ("import", "upload") and request.get("agreed") is not True:
+        # The 18+ tick on the page is the owner's agreement; the API asks for it too.
+        return {"error": "tick the 18+ agreement first", **overview()}
     try:
         if action == "import":
             path = folder() / Path(str(request.get("file") or "")).name
