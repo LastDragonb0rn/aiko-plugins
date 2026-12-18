@@ -19,6 +19,7 @@ import { fitBoard } from '../../chess/page/fit';
 import { lightPlan } from '../../chess/page/lights';
 import { addLights } from '../../chess/page/lamps';
 import { Replay } from '../../chess/page/replay';
+import { everyFrame } from '../../chess/page/loop';
 import { Sounds } from '../../chess/page/sounds';
 import { boardPlayers } from '../../chess/page/player';
 import type { Player } from '../../chess/page/player';
@@ -71,6 +72,10 @@ const PUSH_GAP = 0.86;
 const GLIDE_MS = 520;
 /** How long she thinks before her move, in ms. */
 const THINK_MS = [600, 1800];
+/** The longest one move may take on the board, ms; past it the move is cut short and the board set (aisuka M198). */
+const MOVE_LIMIT_MS = 20000;
+/** Extra time a walk or a slide gets past its own length before it ends by itself, ms. */
+const SLACK_MS = 1500;
 
 /** Whether the players walk and push the pieces (the plugin keeps the choice). */
 let walkOn = true;
@@ -229,9 +234,17 @@ function newPiece(code: string): THREE.Group {
   return piece;
 }
 
+/** Counts the times the board was set: a move still being pushed from before stops there (M198). */
+let boardEpoch = 0;
+
 function setBoard(squares: string[]): void {
+  boardEpoch += 1;
   for (const piece of pieces.values()) scene.remove(piece);
   pieces.clear();
+  // A move cut short may leave a piece mid-push and taken ones in the air.
+  pushing?.removeFromParent();
+  pushing = null;
+  for (const f of flyers.splice(0)) f.piece.removeFromParent();
   const lost = lostCounts(squares);
   for (const white of [true, false]) {
     const want = white ? lost.white : lost.black;
@@ -299,23 +312,55 @@ function walk(actor: Actor, x: number, z: number): Promise<void> {
     }
     path.add(new THREE.LineCurve3(inA, outB));
   }
+  const length = Math.max(path.getLength(), 1e-6);
   return new Promise((done) => {
     walking.get(actor)?.done();
-    walking.set(actor, { path, length: Math.max(path.getLength(), 1e-6), travelled: 0, speed: actor.speed * WALK_SPEED, done });
+    const goal: Walk = { path, length, travelled: 0, speed: actor.speed * WALK_SPEED, done };
+    walking.set(actor, goal);
+    // The walk moves with the frames; when they do not come, it ends by
+    // itself on the spot, so no move waits on it for good (aisuka M198).
+    setTimeout(() => {
+      if (walking.get(actor) !== goal) return;
+      walking.delete(actor);
+      actor.speed = 0;
+      actor.player.root.position.set(x, 0, z);
+      done();
+    }, (length / WALK_SPEED) * 2000 + SLACK_MS);
   });
+}
+
+/** Stop every walk at once (a move cut short): each player stands where they are. */
+function stopWalks(): void {
+  for (const [actor, goal] of walking) {
+    walking.delete(actor);
+    actor.speed = 0;
+    goal.done();
+  }
 }
 
 /** Run `step(t)` for t from 0 to 1 over `ms`, once a frame. */
 function tween(ms: number, step: (t: number) => void): Promise<void> {
   const began = performance.now();
   return new Promise((done) => {
+    let over = false;
     const frame = () => {
+      if (over) return;
       const t = Math.min(1, (performance.now() - began) / ms);
       step(t);
       if (t < 1) requestAnimationFrame(frame);
-      else done();
+      else {
+        over = true;
+        done();
+      }
     };
     requestAnimationFrame(frame);
+    // No frames (aisuka M198): it ends anyway.
+    setTimeout(() => {
+      if (over) return;
+      over = true;
+      step(1);
+      done();
+    }, ms + SLACK_MS);
   });
 }
 
@@ -449,12 +494,16 @@ async function animateMove(actor: Actor, move: Move): Promise<void> {
   if (!piece || path.length < 2) return;
   pieces.delete(path[0]);
   const legs = legsOf(path, tookSquares);
+  // Set again meanwhile (a move cut short, a new game): this move is over.
+  const epoch = boardEpoch;
+  const stale = () => epoch !== boardEpoch;
   if (walkOn) {
     pushing = piece;
     for (const leg of legs) {
       actor.push = 0;
       const stand = behind(leg.from, leg.to, TILE);
       await walk(actor, stand.x, stand.z);
+      if (stale()) return;
       // Square up to the piece and step in close, leaning into it.
       const s = spot(leg.from);
       const lean = new THREE.Vector3(s.x, 0, s.z).add(new THREE.Vector3(stand.x - s.x, 0, stand.z - s.z).setLength(PUSH_GAP));
@@ -464,8 +513,10 @@ async function animateMove(actor: Actor, move: Move): Promise<void> {
         actor.player.root.position.lerpVectors(from, lean, t);
         actor.player.face(s.x, s.z, 1);
       });
+      if (stale()) return;
       await pushLeg(actor, piece, leg.from, leg.to, leg.hits);
       actor.speed = 0;
+      if (stale()) return;
     }
     pushing = null;
     actor.push = 0;
@@ -492,6 +543,7 @@ async function animateMove(actor: Actor, move: Move): Promise<void> {
           }
         }
       });
+      if (stale()) return;
     }
   }
   const to = path[path.length - 1];
@@ -555,9 +607,9 @@ function tick(dt: number): void {
   renderer.render(scene, camera);
   if (++framesDrawn === 2) document.getElementById('boot')?.remove();
 }
-function frameLoop(): void {
-  tick(Math.min(clock.getDelta(), 0.25));
-  requestAnimationFrame(frameLoop);
+/** One frame that throws must not stop the board (aisuka M198). */
+function startFrames(): void {
+  everyFrame(() => tick(Math.min(clock.getDelta(), 0.25)));
 }
 
 function resize(): void {
@@ -611,6 +663,13 @@ const replay = new Replay<Move>({
     await animateMove(move.by === 'her' ? actors.her : actors.you, move);
   },
   setBoard,
+  limitMs: MOVE_LIMIT_MS,
+  // Cut short: everyone stands still; the board is set next.
+  cutShort: () => {
+    stopWalks();
+    for (const actor of Object.values(actors)) actor.push = 0;
+    boardEpoch += 1;
+  },
 });
 
 async function apply(next: GameState, ticket = replay.ticket()): Promise<void> {
@@ -680,7 +739,11 @@ canvas.addEventListener('pointerup', (event) => {
     selected = null;
     if (uci) {
       const ticket = replay.ticket();
-      void window.aiko.call({ op: 'move', uci }).then((next) => apply(next as unknown as GameState, ticket));
+      // An answer that fails or never comes leaves nothing pending: the poll goes on.
+      void window.aiko
+        .call({ op: 'move', uci })
+        .then((next) => apply(next as unknown as GameState, ticket))
+        .catch(() => refresh());
       return;
     }
     if (from === square) return;
@@ -726,15 +789,18 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-new]'))
     clearMarks();
     selected = null;
     const ticket = replay.ticket();
-    void window.aiko.call({ op: 'new', person_plays: button.dataset.new }).then((next) => {
-      state = null;
-      return apply(next as unknown as GameState, ticket);
-    });
+    void window.aiko
+      .call({ op: 'new', person_plays: button.dataset.new })
+      .then((next) => {
+        state = null;
+        return apply(next as unknown as GameState, ticket);
+      })
+      .catch(() => refresh());
   });
 }
 
 placeHomes(true);
 resize();
-frameLoop();
+startFrames();
 void refresh();
 setInterval(() => void refresh(), POLL_MS);

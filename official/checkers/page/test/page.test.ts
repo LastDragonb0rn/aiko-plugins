@@ -29,3 +29,13 @@ test('the players push the pieces, never carry them', () => {
   assert.match(main, /pushLeg\(/);
   assert.doesNotMatch(main, /carrySpot/);
 });
+
+// Bug (aisuka M198): on the first open, taps did nothing for minutes. A
+// move's animation that never settled kept the board busy, and a frame that
+// threw stopped the loop that every walk and slide waits on.
+test('no move can hold the board: moves are time-limited and the frame loop survives a throw', () => {
+  assert.match(main, /limitMs: MOVE_LIMIT_MS/);
+  assert.match(main, /everyFrame\(/);
+  assert.doesNotMatch(main, /requestAnimationFrame\(frameLoop\)/);
+  assert.match(main, /\.catch\(\(\) => refresh\(\)\)/);
+});

@@ -15,6 +15,33 @@ export interface ReplayHooks<M> {
   animate: (move: M) => Promise<void>;
   /** Put every piece where the game has it. */
   setBoard: (squares: string[]) => void;
+  /**
+   * The longest one move may take to show, ms. A move whose animation has
+   * not settled by then is cut short (`cutShort`), so
+   * a walk or a frame that never comes cannot hold the board forever (the
+   * moves still queued are not animated, the board is set at once): on
+   * the first open of the app, taps did nothing for minutes (aisuka M198).
+   */
+  limitMs?: number;
+  /** A move was cut short: stop what is still moving; the board is set next. */
+  cutShort?: (move: M) => void;
+}
+
+/** Whether `promise` settles within `ms`; it is never waited on longer. */
+export function within(promise: Promise<unknown>, ms: number): Promise<boolean> {
+  return new Promise((done) => {
+    const timer = setTimeout(() => done(false), ms);
+    promise.then(
+      () => {
+        clearTimeout(timer);
+        done(true);
+      },
+      () => {
+        clearTimeout(timer);
+        done(true);
+      }
+    );
+  });
 }
 
 export class Replay<M> {
@@ -76,7 +103,16 @@ export class Replay<M> {
 
   private async drain(): Promise<void> {
     while (this.latest && this.latest.moves.length > this.shown) {
-      await this.hooks.animate(this.latest.moves[this.shown]);
+      const move = this.latest.moves[this.shown];
+      const { limitMs, cutShort } = this.hooks;
+      if (limitMs === undefined) {
+        await this.hooks.animate(move).catch(() => undefined);
+      } else if (!(await within(this.hooks.animate(move), limitMs))) {
+        // The rest of the queue is shown at once: the board is set below.
+        cutShort?.(move);
+        this.shown = this.latest.moves.length;
+        break;
+      }
       this.shown += 1;
     }
     // Castling, en passant and promotion: the board as the game has it.
