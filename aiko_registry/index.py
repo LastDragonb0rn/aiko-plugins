@@ -63,4 +63,7 @@ def build(root: Path, *, serial: int) -> dict[str, Any]:
                 "releases": releases,
             }
         )
+        if p.get("multiplayer") is True:
+            # Friends join from their own Aiko app, with their companions.
+            plugins[-1]["multiplayer"] = True
     return {"schema": INDEX_SCHEMA, "serial": serial, "plugins": plugins, "revoked": revoked}

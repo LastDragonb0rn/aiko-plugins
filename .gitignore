@@ -8,3 +8,5 @@ dist/
 official/chess/server/chess_game/board.html
 # Built from official/checkers/page by its build step, never committed.
 official/checkers/server/checkers_game/board.html
+# Built from official/cards/page by its build step, never committed.
+official/cards/server/cards_game/table.html

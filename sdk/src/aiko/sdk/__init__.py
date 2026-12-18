@@ -51,11 +51,12 @@ from .players import Speaker, speaker
 from .reading import continue_reading, place, read_aloud, stop_reading
 from .screen import ScreenView, Shot
 from .slots import Slot
+from .table import Seat, Table
 from .voices import VoiceprintBackend
 
 # Bumped on any change a plugin could notice. A plugin states the range it
 # was written against in its manifest (`aiko_api = ">=1.0,<2.0"`).
-API_VERSION = "1.18"
+API_VERSION = "1.20"
 
 __all__ = [
     "API_VERSION",
@@ -78,7 +79,9 @@ __all__ = [
     "Priority",
     "ScreenView",
     "Sensor",
+    "Seat",
     "Shot",
+    "Table",
     "Slot",
     "Speaker",
     "StageFactory",

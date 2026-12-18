@@ -1,0 +1,13 @@
+# An official plugin of the Aiko plugin registry (LastDragonb0rn/aiko-plugins).
+
+[plugin]
+id = "cards"
+name = "Cards"
+version = "1.0.0"
+author = "aiko"
+description = "Poker and durak at one table with friends and companions: friends join from their own Aiko app over the home network or Hamachi, alone or with their companion. Play chips only."
+aiko_api = ">=1.20,<2.0"
+kind = "code"
+
+[entry]
+server = "cards_game:register"

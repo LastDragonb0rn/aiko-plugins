@@ -1,0 +1,22 @@
+{
+  "schema": "aiko.registry.plugin/1",
+  "id": "cards",
+  "name": {
+    "en": "Cards: poker and durak",
+    "uk": "Карти: покер і дурень",
+    "ru": "Карты: покер и дурак"
+  },
+  "description": {
+    "en": "Texas hold'em and durak at one 3D table. Friends join from their own Aiko app over the home network or Hamachi, alone or with their companion, and {she|he} plays too. Play chips only.",
+    "uk": "Техаський холдем і дурень за одним 3D-столом. Друзі приєднуються зі свого застосунку Aiko через домашню мережу або Hamachi, самі або зі своїм компаньйоном, і {вона|він} теж грає. Лише ігрові фішки.",
+    "ru": "Техасский холдем и дурак за одним 3D-столом. Друзья подключаются из своего приложения Aiko через домашнюю сеть или Hamachi, сами или со своим компаньоном, и {она|он} тоже играет. Только игровые фишки."
+  },
+  "author": "Aiko",
+  "license": "MIT",
+  "category": "games",
+  "multiplayer": true,
+  "source": {
+    "repo": "LastDragonb0rn/aiko-plugins"
+  },
+  "homepage": "https://github.com/LastDragonb0rn/aiko-plugins/tree/main/official/cards"
+}
