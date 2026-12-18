@@ -22,13 +22,36 @@ from pathlib import Path
 from aiko.sdk import PluginContext, Sensor
 from pipecat.services.llm_service import FunctionCallParams
 
-from .engine import Board, best_move
+from .engine import Board, best_move, white_share
 
 PAGE = Path(__file__).with_name("board.html")
 
 _state: dict = {"board": None, "her_white": False, "level": "normal", "result": "", "moves": []}
+# The bar's last answer: (position, white's share), so a poll does not search again.
+_share: dict = {"key": None, "value": 50}
 _ctx: PluginContext | None = None
 _rng = random.Random()
+
+
+def _position_key(board: Board) -> tuple:
+    return (tuple(board.squares), board.white_to_move, board.castling, board.en_passant)
+
+
+def share_of(board: Board) -> int:
+    """White's chance of winning now (0-100), searched once per position."""
+    if _state["result"].startswith("she won (the person resigned)"):
+        return 100 if _state["her_white"] else 0
+    key = _position_key(board)
+    if _share["key"] != key:
+        _share.update(key=key, value=white_share(board))
+    return _share["value"]
+
+
+def standing(board: Board) -> str:
+    """The bar in words, for her: whose chances and how much."""
+    white = share_of(board)
+    her = white if _state["her_white"] else 100 - white
+    return f"your chances {her}%, the person's {100 - her}%"
 
 
 def _summary(board: Board) -> dict:
@@ -41,6 +64,8 @@ def _summary(board: Board) -> dict:
         "moves": " ".join(board.history[-12:]),
         "check": board.in_check(),
         "result": _state["result"],
+        # The same numbers as the bar beside the board (white's chance of winning).
+        "standing": standing(board),
     }
 
 
@@ -143,6 +168,8 @@ def board_state() -> dict:
         "check": board.in_check() and not _state["result"],
         "walk": _settings["walk"],
         "sound": _settings["sound"],
+        "bar": _settings["bar"],
+        "white_share": share_of(board) if _settings["bar"] else None,
     }
 
 
@@ -154,7 +181,9 @@ CHAT_CHANCE = 0.5
 # about a move once it has been seen.
 SHOW_S = {True: 5.0, False: 1.5}
 
-_settings: dict = {"walk": True, "sound": True}
+_settings: dict = {"walk": True, "sound": True, "bar": True}
+# A swing of the bar this big (points of white's share) in one exchange is worth a word.
+SWING = 25
 _telling: set = set()  # news on its way to her, kept alive until sent
 
 
@@ -242,15 +271,27 @@ def move_words(m: dict) -> str:
     return line + "."
 
 
-def board_news(moves: list[dict], result: str, rng: random.Random = _rng) -> tuple[str, bool]:
+def board_news(
+    moves: list[dict],
+    result: str,
+    rng: random.Random = _rng,
+    swing: tuple[int, int] | None = None,
+) -> tuple[str, bool]:
     """What she is told about the latest moves, and whether to answer out loud.
 
-    She always reacts to a check, a mate, the end of the game or any piece
-    taken; about a quiet move she says something one time in two,
-    like a person at the board.
+    She always reacts to a check, a mate, the end of the game, any piece
+    taken or a big swing of the "who is winning" bar (`swing` is her chance
+    before and after, in percent); about a quiet move she says something one
+    time in two, like a person at the board.
     """
     lines = [move_words(m) for m in moves]
     worth = bool(result) or any(m.get("took") or m["san"][-1:] in "+#" for m in moves)
+    if swing and not result:
+        before, after = swing
+        if abs(after - before) >= SWING:
+            turn = "for you" if after > before else "against you"
+            lines.append(f"The game turned {turn}: your chances went from {before}% to {after}%.")
+            worth = True
     if result:
         lines.append(f"The game is over: {RESULT_FOR_HER.get(result, result)}.")
     speak = worth or rng.random() < CHAT_CHANCE
@@ -269,7 +310,7 @@ async def app_call(request: dict) -> dict:
     """The 3D board's requests: {"op": "state" | "move" | "new" | "settings", ...}."""
     op = request.get("op")
     if op == "settings":
-        for key in ("walk", "sound"):
+        for key in ("walk", "sound", "bar"):
             if isinstance(request.get(key), bool):
                 _settings[key] = request[key]
                 _save_settings()
@@ -283,10 +324,14 @@ async def app_call(request: dict) -> dict:
     if op == "move":
         uci = str(request.get("uci") or "")
         before = len(_state["moves"])
+        board = _state["board"]
+        was = await asyncio.to_thread(_her_share, board) if board is not None else None
         done = await asyncio.to_thread(move, uci)
         if "error" in done:
             return {**board_state(), "error": done["error"]}
-        text, speak = board_news(_state["moves"][before:], done["result"])
+        now = await asyncio.to_thread(_her_share, _state["board"])
+        swing = (was, now) if was is not None else None
+        text, speak = board_news(_state["moves"][before:], done["result"], swing=swing)
         task = asyncio.get_running_loop().create_task(
             _tell_her(text, speak=speak, delay_s=SHOW_S[bool(_settings["walk"])])
         )
@@ -294,6 +339,11 @@ async def app_call(request: dict) -> dict:
         task.add_done_callback(_telling.discard)
         return board_state()
     return board_state()
+
+
+def _her_share(board: Board) -> int:
+    white = share_of(board)
+    return white if _state["her_white"] else 100 - white
 
 
 class BoardWatch(Sensor):
@@ -364,6 +414,7 @@ PLACES = {
     "new_black": {"en": "New game as black", "uk": "Нова партія чорними", "ru": "Новая партия чёрными"},
     "sound": {"en": "Sound", "uk": "Звук", "ru": "Звук"},
     "animations": {"en": "Animations", "uk": "Анімації", "ru": "Анимации"},
+    "win_bar": {"en": "Who is winning", "uk": "Хто виграє", "ru": "Кто выигрывает"},
 }
 
 
