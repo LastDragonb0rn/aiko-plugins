@@ -1,0 +1,23 @@
+{
+  "schema": "aiko.registry.version/1",
+  "id": "chess",
+  "version": "1.5.1",
+  "published_at": "2026-12-18T20:21:36Z",
+  "review": "reviewed",
+  "release": {
+    "repo": "LastDragonb0rn/aiko-plugins",
+    "tag": "chess-v1.5.1",
+    "commit": "3516f66eb68e599a0d3b28735e271b2c585b5bba"
+  },
+  "artifact": {
+    "url": "https://github.com/LastDragonb0rn/aiko-plugins/releases/download/chess-v1.5.1/chess-1.5.1.aiko",
+    "sha256": "bdea9f032399d4bf6e8bccb212b622509f9c6d9ec76ae07b39397c289f7f82ae",
+    "size": 224385
+  },
+  "aiko_api": ">=1.8,<2.0",
+  "kind": "code",
+  "experimental": false,
+  "device": false,
+  "permissions": {},
+  "findings": []
+}
