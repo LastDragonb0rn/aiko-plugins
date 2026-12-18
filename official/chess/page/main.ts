@@ -17,6 +17,7 @@ import { fitBoard } from './fit';
 import { lightPlan } from './lights';
 import { addLights } from './lamps';
 import { Replay } from './replay';
+import { everyFrame } from './loop';
 import { legsOf } from './legs';
 import type { Leg } from './legs';
 import { Sounds } from './sounds';
@@ -70,6 +71,14 @@ const HANDLE_MS = 320;
 const GLIDE_MS = 500;
 /** How long she thinks before her move, in ms. */
 const THINK_MS = [600, 1800];
+/**
+ * The longest one move may take on the board, ms (castling walks two
+ * pieces); past it the move is cut short and the board set, so the board
+ * never stops taking taps (M197).
+ */
+const MOVE_LIMIT_MS = 20000;
+/** Extra time a walk or a carry gets past its own length before it ends by itself, ms. */
+const SLACK_MS = 1500;
 
 /** Whether the players walk and carry the pieces (the plugin keeps the choice). */
 let walkOn = true;
@@ -233,9 +242,18 @@ function fitCamera(): void {
 // ---- pieces ---------------------------------------------------------------------
 
 const pieces = new Map<number, THREE.Group>();
+/** Counts the times the board was set: a move still being carried from before stops there (M197). */
+let boardEpoch = 0;
+/** Pieces being taken: off the map, still standing until struck. */
+const beingTaken = new Set<THREE.Group>();
 
 function setBoard(squares: string[]): void {
-  for (const piece of pieces.values()) scene.remove(piece);
+  boardEpoch += 1;
+  // A move cut short may leave a piece in a player's hands, not on the scene.
+  for (const piece of pieces.values()) piece.removeFromParent();
+  for (const actor of Object.values(actors)) actor.player.carrySpot.clear();
+  for (const piece of beingTaken) piece.removeFromParent();
+  beingTaken.clear();
   pieces.clear();
   // Taken pieces stand behind the board: every piece the game no longer has.
   const want = takenCodes(squares);
@@ -317,10 +335,30 @@ function walk(actor: Actor, x: number, z: number): Promise<void> {
     }
     path.add(new THREE.LineCurve3(inA, outB));
   }
+  const length = Math.max(path.getLength(), 1e-6);
   return new Promise((done) => {
     walking.get(actor)?.done();
-    walking.set(actor, { path, length: Math.max(path.getLength(), 1e-6), travelled: 0, speed: actor.speed * WALK_SPEED, done });
+    const goal: Walk = { path, length, travelled: 0, speed: actor.speed * WALK_SPEED, done };
+    walking.set(actor, goal);
+    // The walk moves with the frames; when they do not come, it ends by
+    // itself on the spot, so no move waits on it for good (M197).
+    setTimeout(() => {
+      if (walking.get(actor) !== goal) return;
+      walking.delete(actor);
+      actor.speed = 0;
+      actor.player.root.position.set(x, 0, z);
+      done();
+    }, (length / WALK_SPEED) * 2000 + SLACK_MS);
   });
+}
+
+/** Stop every walk at once (a move cut short): each player stands where they are. */
+function stopWalks(): void {
+  for (const [actor, goal] of walking) {
+    walking.delete(actor);
+    actor.speed = 0;
+    goal.done();
+  }
 }
 const walking = new Map<Actor, Walk>();
 const homeWalks = new Map<Actor, number>();
@@ -330,15 +368,27 @@ function carryTo(piece: THREE.Object3D, end: THREE.Vector3, ms: number, arc: num
   const start = piece.position.clone();
   const began = performance.now();
   return new Promise((done) => {
+    let over = false;
     const step = () => {
+      if (over) return;
       const t = Math.min(1, (performance.now() - began) / ms);
       const ease = t * t * (3 - 2 * t);
       piece.position.lerpVectors(start, end, ease);
       piece.position.y += Math.sin(t * Math.PI) * arc;
       if (t < 1) requestAnimationFrame(step);
-      else done();
+      else {
+        over = true;
+        done();
+      }
     };
     requestAnimationFrame(step);
+    // No frames (M197): the piece lands anyway.
+    setTimeout(() => {
+      if (over) return;
+      over = true;
+      piece.position.copy(end);
+      done();
+    }, ms + SLACK_MS);
   });
 }
 
@@ -366,36 +416,50 @@ async function carryLeg(actor: Actor, leg: Leg): Promise<boolean> {
   const piece = pieces.get(from);
   if (!piece) return false;
   const victim = leg.taken !== null ? pieces.get(leg.taken) : undefined;
-  if (victim) pieces.delete(leg.taken!);
+  if (victim) {
+    pieces.delete(leg.taken!);
+    beingTaken.add(victim);
+  }
+  // Set again meanwhile (a move cut short, a new game): this leg is over.
+  const epoch = boardEpoch;
+  const stale = () => epoch !== boardEpoch;
   if (walkOn) {
     let target = standBy(actor, from);
     await walk(actor, target.x, target.z);
+    if (stale()) return false;
     actor.bend = 1;
     await wait(200);
+    if (stale()) return false;
     // The piece rises into the hands as the arms go up.
     actor.player.carrySpot.attach(piece);
     sounds.play('lift');
     actor.bend = 0;
     actor.lift = 1;
     await carryTo(piece, new THREE.Vector3(0, 0, 0), HANDLE_MS, 0.1);
+    if (stale()) return false;
     piece.rotation.set(0, piece.rotation.y, 0);
     target = standBy(actor, to);
     await walk(actor, target.x, target.z);
+    if (stale()) return false;
     actor.lift = 0;
     scene.attach(piece);
     const { x: tx, z: tz } = spot(to);
     if (victim) {
       // The piece comes down hard on the one it takes, which breaks apart.
       await carryTo(piece, new THREE.Vector3(tx, 1.1, tz), HANDLE_MS, 0.1);
+      if (stale()) return false;
       await carryTo(piece, new THREE.Vector3(tx, 0, tz), 140, 0);
+      if (stale()) return false;
       shatter(victim);
     } else {
       await carryTo(piece, new THREE.Vector3(tx, 0, tz), HANDLE_MS, 0.15);
+      if (stale()) return false;
       sounds.play('place');
     }
   } else {
     sounds.play('lift', 0.6);
     await glide(piece, to);
+    if (stale()) return false;
     if (victim) shatter(victim);
     else sounds.play('place');
   }
@@ -414,8 +478,10 @@ async function carryLeg(actor: Actor, leg: Leg): Promise<boolean> {
  */
 async function animateMove(actor: Actor, move: Move): Promise<void> {
   let took = false;
+  const epoch = boardEpoch;
   for (const leg of legsOf(move.uci, shownSquares())) {
     if (await carryLeg(actor, leg)) took = true;
+    if (epoch !== boardEpoch) return;
   }
   actor.player.react(took ? 'cheer' : 'hop');
   if (walkOn) {
@@ -436,15 +502,27 @@ function glide(piece: THREE.Group, to: number): Promise<void> {
   const end = new THREE.Vector3(x, 0, z);
   const began = performance.now();
   return new Promise((done) => {
+    let over = false;
     const step = () => {
+      if (over) return;
       const t = Math.min(1, (performance.now() - began) / GLIDE_MS);
       const ease = t * t * (3 - 2 * t);
       piece.position.lerpVectors(start, end, ease);
       piece.position.y = Math.sin(t * Math.PI) * 0.9;
       if (t < 1) requestAnimationFrame(step);
-      else done();
+      else {
+        over = true;
+        done();
+      }
     };
     requestAnimationFrame(step);
+    // No frames (M197): the piece lands anyway.
+    setTimeout(() => {
+      if (over) return;
+      over = true;
+      piece.position.copy(end);
+      done();
+    }, GLIDE_MS + SLACK_MS);
   });
 }
 
@@ -459,6 +537,7 @@ const shardShape = new THREE.TetrahedronGeometry(0.11);
  * behind the taker's side (white's side keeps the black pieces it took).
  */
 function shatter(piece: THREE.Group): void {
+  beingTaken.delete(piece);
   sounds.play('shatter');
   const at = piece.position.clone();
   let material: THREE.Material | null = null;
@@ -555,7 +634,7 @@ function moveShards(dt: number): void {
 // ---- the loop -----------------------------------------------------------------------
 
 const clock = new THREE.Clock();
-function frameLoop(): void {
+function drawFrame(): void {
   // Slow devices still finish a move in time: a long frame moves further.
   const dt = Math.min(clock.getDelta(), 0.25);
   for (const [actor, goal] of walking) {
@@ -590,7 +669,6 @@ function frameLoop(): void {
   renderer.render(scene, camera);
   // The first frames compile the shaders; the spinner goes once the board is up (M106).
   if (++framesDrawn === 2) document.getElementById('boot')?.remove();
-  requestAnimationFrame(frameLoop);
 }
 let framesDrawn = 0;
 
@@ -650,6 +728,16 @@ const replay = new Replay<Move>({
     await animateMove(move.by === 'her' ? actors.her : actors.you, move);
   },
   setBoard,
+  limitMs: MOVE_LIMIT_MS,
+  // Cut short: everyone stands still, hands down; the board is set next.
+  cutShort: () => {
+    stopWalks();
+    for (const actor of Object.values(actors)) {
+      actor.lift = 0;
+      actor.bend = 0;
+    }
+    boardEpoch += 1;
+  },
 });
 
 /** Take the game as the plugin has it now; `ticket` orders the answers. */
@@ -730,7 +818,11 @@ canvas.addEventListener('pointerup', (event) => {
     selected = null;
     if (uci) {
       const ticket = replay.ticket();
-      void window.aiko.call({ op: 'move', uci }).then((next) => apply(next as unknown as GameState, ticket));
+      // An answer that fails or never comes leaves nothing pending: the poll goes on.
+      void window.aiko
+        .call({ op: 'move', uci })
+        .then((next) => apply(next as unknown as GameState, ticket))
+        .catch(() => refresh());
       return;
     }
     if (from === square) return;
@@ -813,7 +905,8 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-new]'))
       .then((next) => {
         state = null;
         return apply(next as unknown as GameState, ticket);
-      });
+      })
+      .catch(() => refresh());
   });
 }
 
@@ -821,6 +914,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-new]'))
 // sat inside the board, and a pawn filled the screen for seconds (M67).
 placeHomes(true);
 resize();
-frameLoop();
+// One frame that throws must not stop the board (M197).
+everyFrame(drawFrame);
 void refresh();
 setInterval(() => void refresh(), POLL_MS);

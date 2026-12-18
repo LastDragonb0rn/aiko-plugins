@@ -60,3 +60,44 @@ test('a new game resets the board at once', async () => {
   assert.equal(replay.shown, 0);
   assert.deepEqual(boards, ['start', 'after e4', 'new']);
 });
+
+// Bug (aisuka M197, 2026-12-18): on the first open of Apps -> Chess on the
+// emulator, taps reached the board but no move was sent for minutes; "New
+// game" and turning animations off did nothing, reopening fixed it. A move's
+// animation that never settled (a walk waiting for frames that did not come)
+// kept the queue busy, and a busy board ignores every tap.
+test('a move whose animation never settles does not hold the board', async () => {
+  const boards: string[] = [];
+  const cut: string[] = [];
+  const replay = new Replay<string>({
+    animate: () => new Promise<void>(() => undefined),
+    setBoard: (s) => boards.push(s[0]),
+    limitMs: 30,
+    cutShort: (move) => cut.push(move),
+  });
+  replay.reset(game([], 'start'));
+  void replay.apply(game(['e2e4', 'e7e5'], 'after e5'));
+  assert.equal(replay.busy, true);
+  await wait(150);
+
+  assert.equal(replay.busy, false, 'the board takes taps again');
+  assert.deepEqual(cut, ['e2e4'], 'the rest is set at once, not animated');
+  assert.equal(replay.shown, 2);
+  assert.deepEqual(boards, ['start', 'after e5']);
+});
+
+test('an animation that fails still lets the board go on', async () => {
+  const boards: string[] = [];
+  const replay = new Replay<string>({
+    animate: async () => {
+      throw new Error('no frame');
+    },
+    setBoard: (s) => boards.push(s[0]),
+    limitMs: 1000,
+  });
+  replay.reset(game([], 'start'));
+  await replay.apply(game(['e2e4'], 'after e4'));
+
+  assert.equal(replay.busy, false);
+  assert.deepEqual(boards, ['start', 'after e4']);
+});
