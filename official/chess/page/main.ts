@@ -17,6 +17,8 @@ import { fitBoard } from './fit';
 import { lightPlan } from './lights';
 import { addLights } from './lamps';
 import { Replay } from './replay';
+import { legsOf } from './legs';
+import type { Leg } from './legs';
 import { Sounds } from './sounds';
 import { boardPlayers } from './player';
 import type { Player } from './player';
@@ -342,18 +344,25 @@ function standBy(actor: Actor, square: number): { x: number; z: number } {
   return { x, z: z + Math.sign(actor.home.z) * TILE * 0.5 };
 }
 
+/** The board as the page shows it now: each square's piece code, '' if empty. */
+function shownSquares(): string[] {
+  const squares = Array<string>(64).fill('');
+  for (const [square, piece] of pieces) squares[square] = piece.userData.code as string;
+  return squares;
+}
+
 /**
- * Play a move. With walking on, the player walks onto the board, lifts the
- * piece over their head, carries it and sets it down (a couple of seconds),
- * then heads home while the game goes on. With walking off, the piece hops
- * across in half a second and the player reacts from home.
+ * Carry one piece from a square to another. With walking on, the player
+ * walks onto the board, lifts the piece over their head, carries it and sets
+ * it down; with walking off, it hops across in half a second. Returns
+ * whether it took a piece.
  */
-async function animateMove(actor: Actor, move: Move): Promise<void> {
-  const from = squareOf(move.uci.slice(0, 2));
-  const to = squareOf(move.uci.slice(2, 4));
+async function carryLeg(actor: Actor, leg: Leg): Promise<boolean> {
+  const { from, to } = leg;
   const piece = pieces.get(from);
-  if (!piece) return;
-  const victim = pieces.get(to);
+  if (!piece) return false;
+  const victim = leg.taken !== null ? pieces.get(leg.taken) : undefined;
+  if (victim) pieces.delete(leg.taken!);
   if (walkOn) {
     let target = standBy(actor, from);
     await walk(actor, target.x, target.z);
@@ -373,7 +382,6 @@ async function animateMove(actor: Actor, move: Move): Promise<void> {
     const { x: tx, z: tz } = spot(to);
     if (victim) {
       // The piece comes down hard on the one it takes, which breaks apart.
-      pieces.delete(to);
       await carryTo(piece, new THREE.Vector3(tx, 1.1, tz), HANDLE_MS, 0.1);
       await carryTo(piece, new THREE.Vector3(tx, 0, tz), 140, 0);
       shatter(victim);
@@ -382,7 +390,6 @@ async function animateMove(actor: Actor, move: Move): Promise<void> {
       sounds.play('place');
     }
   } else {
-    if (victim) pieces.delete(to);
     sounds.play('lift', 0.6);
     await glide(piece, to);
     if (victim) shatter(victim);
@@ -393,12 +400,25 @@ async function animateMove(actor: Actor, move: Move): Promise<void> {
   piece.rotation.set(0, piece.rotation.y, 0);
   pieces.delete(from);
   pieces.set(to, piece);
-  actor.player.react(victim ? 'cheer' : 'hop');
+  return !!victim;
+}
+
+/**
+ * Play a move: every leg of it in turn (in castling the king, then the rook,
+ * so the rook never waits for the next move: NZ, 2026-12-18), then the
+ * player reacts and, with walking on, heads home while the game goes on.
+ */
+async function animateMove(actor: Actor, move: Move): Promise<void> {
+  let took = false;
+  for (const leg of legsOf(move.uci, shownSquares())) {
+    if (await carryLeg(actor, leg)) took = true;
+  }
+  actor.player.react(took ? 'cheer' : 'hop');
   if (walkOn) {
     // Home again without holding up the game.
     const moveNo = (homeWalks.get(actor) ?? 0) + 1;
     homeWalks.set(actor, moveNo);
-    void wait(victim ? 1200 : 500).then(() => {
+    void wait(took ? 1200 : 500).then(() => {
       // Unless a newer move has sent this player off again.
       if (homeWalks.get(actor) === moveNo) void walk(actor, actor.home.x, actor.home.z);
     });
