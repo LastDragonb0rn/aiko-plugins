@@ -89,6 +89,8 @@ class PluginApp:
     title: dict[str, str]
     page: str
     call: "AppCall"
+    # Spots inside the page she may point at (SDK 1.16): name -> its words.
+    places: dict[str, dict[str, str]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -543,7 +545,14 @@ class PluginContext:
             raise ValueError(f"'{name}' cannot name a button")
         self.buttons[name] = PluginButton(name, _texts(label), run)
 
-    def add_app(self, app_id: str, title: "str | dict[str, str]", page: str, call: AppCall) -> None:
+    def add_app(
+        self,
+        app_id: str,
+        title: "str | dict[str, str]",
+        page: str,
+        call: AppCall,
+        places: "dict[str, str | dict[str, str]] | None" = None,
+    ) -> None:
         """Offer an app the person opens inside the Aiko app (SDK 1.8).
 
         `page` is one self-contained HTML page (its own CSS and scripts, no
@@ -559,12 +568,22 @@ class PluginContext:
             title: The app's name: one string, or {"en", "uk", "ru"}.
             page: The page's HTML.
             call: `await call(request)` answers the page with a dict.
+            places: Spots in the page she may point at while she talks (SDK
+                1.16), name -> its words: one string, or {"en", "uk", "ru"}.
+                Mark each in the page with `data-aiko="<name>"`; when she
+                points at it, it glows softly for a few seconds. Nothing is
+                pressed for the person.
         """
         if not _LOCAL_ID.match(app_id):
             raise ValueError(f"'{app_id}' cannot name an app")
         if not page.strip():
             raise ValueError("an app needs a page")
-        self.apps[app_id] = PluginApp(app_id, _texts(title), page, call)
+        spots: dict[str, dict[str, str]] = {}
+        for name, words in (places or {}).items():
+            if not _LOCAL_ID.match(name):
+                raise ValueError(f"'{name}' cannot name a place")
+            spots[name] = _texts(words)
+        self.apps[app_id] = PluginApp(app_id, _texts(title), page, call, spots)
 
     # ---- SDK 1.10 -----------------------------------------------------------
 
