@@ -13,7 +13,8 @@
 
 import * as THREE from 'three';
 
-import { Player } from '../../chess/page/player';
+import { AIKO, PERSON, Player } from '../../chess/page/player';
+import type { Look } from '../../chess/page/player';
 import { Sounds } from '../../chess/page/sounds';
 import {
   aroundMe,
@@ -36,6 +37,8 @@ declare global {
       home?(request: Record<string, unknown>): Promise<Record<string, unknown>>;
       lang: string;
       character?: { body: boolean; orb: string };
+      /** Her own VRM, to wear at the table (D140); missing in an older app. */
+      avatar?: () => Promise<ArrayBuffer | null>;
       table?: { guest: boolean; companion: boolean };
     };
   }
@@ -197,8 +200,8 @@ interface Figure {
 }
 const figures = new Map<string, Figure>();
 const labels = document.querySelector<HTMLDivElement>('#labels')!;
-const PERSON = { skin: '#e9c7ad', hair: '#2b2622', top: '#5b6b86', bottom: '#2c2c33', tails: false };
-const FRIEND = { skin: '#efd2bb', hair: '#6b4a2f', top: '#7a5c8a', bottom: '#2c2c33', tails: false };
+/** A friend: the person's figure with brown hair and a purple hoodie. */
+const FRIEND: Look = { ...PERSON, skin: '#efd2bb', hair: '#6b4a2f', hairEnd: '#6b4a2f', top: '#7a5c8a', accent: '#5e4470' };
 
 function seatSpot(angle: number, scale = 1.18): THREE.Vector3 {
   // Angle 0 is the near side, where the person stands.
@@ -210,7 +213,15 @@ function figureFor(seat: Seat): Player {
     const own = seat.id === 'her' ? aiko.character : undefined;
     if (own && !own.body) return new Player({ orb: own.orb || '#4aa3ff' });
     if (!seat.body) return new Player({ orb: '#4aa3ff' });
-    return new Player('aiko');
+    const figure = new Player(AIKO);
+    // This device's own companion wears her own VRM; a friend's companion is her built figure.
+    if (own && typeof aiko.avatar === 'function') {
+      aiko
+        .avatar()
+        .then((model) => (model ? figure.wear(model) : undefined))
+        .catch((error: unknown) => console.warn('Her VRM did not load; the built figure plays', error));
+    }
+    return figure;
   }
   return new Player(seat.id === 'owner' ? PERSON : FRIEND);
 }
