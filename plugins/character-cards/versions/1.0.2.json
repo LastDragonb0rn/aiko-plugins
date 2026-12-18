@@ -1,0 +1,30 @@
+{
+  "schema": "aiko.registry.version/1",
+  "id": "character-cards",
+  "version": "1.0.2",
+  "published_at": "2026-12-18T18:45:56Z",
+  "review": "reviewed",
+  "release": {
+    "repo": "LastDragonb0rn/aiko-plugins",
+    "tag": "character-cards-v1.0.2",
+    "commit": "fe4a578f1bf8346c7ed340c7cbab4a3848e338f2"
+  },
+  "artifact": {
+    "url": "https://github.com/LastDragonb0rn/aiko-plugins/releases/download/character-cards-v1.0.2/character-cards-1.0.2.aiko",
+    "sha256": "bd9ef2b40fd7e6e0a52dcfb5e048bf1567740a7f7d35dd7de51c33ad342e987d",
+    "size": 9776
+  },
+  "aiko_api": ">=1.12,<2.0",
+  "kind": "code",
+  "experimental": false,
+  "device": false,
+  "permissions": {
+    "characters": [
+      "add"
+    ],
+    "memory": [
+      "notes"
+    ]
+  },
+  "findings": []
+}
