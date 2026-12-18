@@ -7,12 +7,18 @@ same book each keep their own bookmark.
 
 No spoilers: asked what happened so far, her tool gets only the chapters
 and the text up to that listener's bookmark, never a word after it.
+
+The story so far (SDK 1.17 jobs + 1.18 `ctx.think`, on a Core that has
+them): every half hour a heavy job, which waits while anyone is talking,
+sums up what each listener has heard since the last summary, so a question
+about a long book gets the whole plot, not only its last pages.
 """
 
 from __future__ import annotations
 
 import asyncio
 import difflib
+import json
 from pathlib import Path
 
 from aiko.sdk import PluginConfig, PluginContext, live, place, read_aloud, speaker
@@ -29,6 +35,25 @@ NEAR_END = 300
 NO_SPOILERS = (
     "Tell only what happened up to here. Never say or hint at anything after "
     "this point, even if you know the book: the listener has not heard it yet."
+)
+
+# The story so far is brought up to date when this much more was heard.
+SUMMARY_STEP = 4000
+# The most new text one summary request takes; a longer gap takes more runs.
+SUMMARY_CHUNK = 20000
+# Summary requests in one run of the job (each is one brain call).
+SUMMARY_CALLS = 3
+# How often the job looks for new listening.
+SUMMARY_EVERY_S = 1800
+
+# Developer text for her brain (never spoken): fold new text into the summary.
+SUMMARY_REQUEST = (
+    "Keep a running summary of a book someone is listening to. Below is the "
+    "summary so far (may be empty) and the next part they heard. Write the "
+    "updated summary: the plot, the main characters and what they did, in at "
+    "most 250 words, in the book's language. Use only these texts; never add "
+    "anything from later in the book, even if you know it.\n\n"
+    "Book: {title}\n\nSummary so far:\n{summary}\n\nNext part heard:\n{part}"
 )
 
 _ctx: PluginContext | None = None
@@ -113,16 +138,81 @@ def last_read(books: list[library.Book], listener: str) -> library.Book | None:
     return started[0] if started else None
 
 
+def _state_file(name: str) -> Path:
+    assert _ctx is not None
+    return _ctx.data_dir / name
+
+
+def _read_json(name: str) -> dict:
+    try:
+        data = json.loads(_state_file(name).read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _write_json(name: str, data: dict) -> None:
+    path = _state_file(name)
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+
+def _remember_listener(book: library.Book, listener: str) -> None:
+    listening = _read_json("listening.json")
+    if listening.get(key(book, listener)) != book.id:
+        listening[key(book, listener)] = book.id
+        _write_json("listening.json", listening)
+
+
+def summary_of(book: library.Book, listener: str, position: int) -> tuple[str, int]:
+    """The summary kept for this listener and how far it reaches (never past `position`)."""
+    kept = _read_json("summaries.json").get(key(book, listener)) or {}
+    upto = int(kept.get("upto", 0))
+    if upto <= 0 or upto > position:
+        return "", 0  # none yet, or they went back: an older summary would spoil
+    return str(kept.get("text", "")), upto
+
+
 def story_so_far(book: library.Book, listener: str) -> dict:
     position = place(key(book, listener))
     heard = book.text[:position]
-    return {
+    found = {
         "title": book.title,
         "chapters_heard": [t for o, t in book.chapters if o < position],
         "last_heard": heard[-RECALL_CHARS:],
         "percent": round(100 * position / max(1, len(book.text))),
         "rule": NO_SPOILERS,
     }
+    summary, _ = summary_of(book, listener, position)
+    if summary:
+        found["summary"] = summary
+    return found
+
+
+async def catch_up(data: dict) -> str:
+    """The job: bring each listener's story so far up to their bookmark."""
+    assert _ctx is not None
+    books_by_id = {b.id: b for b in await asyncio.to_thread(_books)}
+    listening = _read_json("listening.json")
+    calls, updated = 0, []
+    for book_key, book_id in listening.items():
+        book = books_by_id.get(book_id)
+        if book is None:
+            continue
+        listener = book_key.split(":", 2)[2]
+        position = place(book_key)
+        summary, upto = summary_of(book, listener, position)
+        while position - upto >= SUMMARY_STEP and calls < SUMMARY_CALLS:
+            part = book.text[upto : min(position, upto + SUMMARY_CHUNK)]
+            summary = await _ctx.think(
+                SUMMARY_REQUEST.format(title=book.title, summary=summary or "-", part=part)
+            )
+            calls += 1
+            upto += len(part)
+            summaries = _read_json("summaries.json")
+            summaries[book_key] = {"upto": upto, "text": summary}
+            _write_json("summaries.json", summaries)
+            updated.append(book.title)
+    return f"summed up {', '.join(dict.fromkeys(updated))}" if updated else "nothing new heard"
 
 
 async def books_list(params: FunctionCallParams):
@@ -158,6 +248,7 @@ async def books_read(params: FunctionCallParams, title: str = ""):
     start = place(key(book, listener))
     if finished(book, start):
         start = 0
+    await asyncio.to_thread(_remember_listener, book, listener)
     await params.result_callback(
         read_aloud(
             book.text,
@@ -204,3 +295,6 @@ def register(ctx: PluginContext) -> None:
     for tool in (books_list, books_read, books_story_so_far):
         ctx.add_tool(tool)
     ctx.add_app("library", {"en": "Books", "uk": "Книжки", "ru": "Книги"}, PAGE, library_call)
+    if hasattr(ctx, "add_job") and hasattr(ctx, "think"):
+        # SDK 1.18 Core: the story so far is kept up to date in the background.
+        ctx.add_job("catch_up", catch_up, every_s=SUMMARY_EVERY_S, heavy=True)

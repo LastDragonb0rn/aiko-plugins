@@ -110,3 +110,35 @@ def test_library_lists_books_and_an_unknown_title_says_what_there_is(tmp_path, m
     page = asyncio.run(books.library_call({}))
     assert page["books"][0]["title"] == "Каштанка"
     assert "aiko.call" in books.PAGE
+
+
+def test_the_story_so_far_is_summed_up_in_the_background_without_spoilers(tmp_path, monkeypatch):
+    ctx = _setup(tmp_path, monkeypatch)
+    assert "catch_up" in ctx.jobs and ctx.jobs["catch_up"].heavy
+    monkeypatch.setattr(books, "SUMMARY_STEP", 10)
+    monkeypatch.setattr(books, "SUMMARY_CHUNK", 40)
+    asked = []
+
+    async def think(request, *, as_her=False):
+        asked.append(request)
+        return f"summary {len(asked)}"
+
+    monkeypatch.setattr(ctx, "think", think)
+    assert asyncio.run(books.catch_up({})) == "nothing new heard"  # nobody listened yet
+    marker = _call(books.books_read, "speaker:1", title="каштанка")["read_aloud"]
+    book = books._books()[0]
+    middle = book.text.index("Незнакомец")
+    home = tmp_path / "home"
+    home.mkdir(exist_ok=True)
+    (home / "reading.json").write_text(json.dumps({marker["key"]: {"position": middle}}), encoding="utf-8")
+
+    assert asyncio.run(books.catch_up({})) == "summed up Каштанка"
+    assert asked and all("цирке" not in r for r in asked)  # never past the bookmark
+    assert len(asked) > 1 and "summary 1" in asked[1]  # each part builds on the last
+    story = _call(books.books_story_so_far, "speaker:1", title="Каштанка")
+    assert story["summary"] == f"summary {len(asked)}"
+    # Another listener has no summary of their own.
+    assert "summary" not in _call(books.books_story_so_far, "speaker:2", title="Каштанка")
+    # Gone back to the start: the old summary would spoil, so none is given.
+    (home / "reading.json").write_text(json.dumps({marker["key"]: {"position": 5}}), encoding="utf-8")
+    assert "summary" not in _call(books.books_story_so_far, "speaker:1", title="Каштанка")
