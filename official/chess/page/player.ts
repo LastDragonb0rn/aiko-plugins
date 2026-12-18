@@ -86,6 +86,8 @@ export class Player {
   /** 0: arms down; 1: arms up holding a piece over the head. */
   private lift = 0;
   private bend = 0;
+  /** 0: upright; 1: leaning into a piece, arms out, pushing it along (checkers). */
+  private push = 0;
   /** A short reaction playing now, and how far into it. */
   private mood: { kind: Reaction; t: number } | null = null;
 
@@ -327,10 +329,11 @@ export class Player {
     this.mood = { kind, t: 0 };
   }
 
-  /** Advance the pose: `speed` is how fast it walks now (0 standing). */
-  update(dt: number, speed: number, lift: number, bend: number): void {
+  /** Advance the pose: `speed` is how fast it walks now (0 standing), `push` leans in to push a piece. */
+  update(dt: number, speed: number, lift: number, bend: number, push = 0): void {
     this.lift += (lift - this.lift) * Math.min(1, dt * 8);
     this.bend += (bend - this.bend) * Math.min(1, dt * 8);
+    this.push += (push - this.push) * Math.min(1, dt * 8);
     this.walkPhase += dt * speed * 9;
     const swing = Math.sin(this.walkPhase) * Math.min(1, speed) * 0.7;
     this.legL.rotation.x = swing;
@@ -341,8 +344,16 @@ export class Player {
     this.armR.rotation.x = up + (1 - this.lift) * swing * 0.8;
     this.armL.rotation.z = this.lift * 0.25;
     this.armR.rotation.z = -this.lift * 0.25;
+    // Pushing: arms reach forward and down to the piece, the body leans into it.
+    if (this.push > 0.001) {
+      const reach = -Math.PI * 0.62 * this.push;
+      this.armL.rotation.x = this.armL.rotation.x * (1 - this.push) + reach;
+      this.armR.rotation.x = this.armR.rotation.x * (1 - this.push) + reach;
+      this.armL.rotation.z *= 1 - this.push;
+      this.armR.rotation.z *= 1 - this.push;
+    }
     this.body.position.y = Math.abs(Math.sin(this.walkPhase)) * 0.03 * Math.min(1, speed);
-    this.body.rotation.x = this.bend * 0.5;
+    this.body.rotation.x = this.bend * 0.5 + this.push * 0.45;
     this.body.rotation.z = 0;
     if (this.mood) {
       const { kind } = this.mood;

@@ -1,0 +1,13 @@
+# An official plugin of the Aiko plugin registry (LastDragonb0rn/aiko-plugins).
+
+[plugin]
+id = "checkers"
+name = "Checkers"
+version = "1.0.0"
+author = "aiko"
+description = "Play draughts (Russian checkers) with her: on a 3D board where two little players push the pieces across like sledges, or by voice. She plays her moves and talks about the game."
+aiko_api = ">=1.8,<2.0"
+kind = "code"
+
+[entry]
+server = "checkers_game:register"

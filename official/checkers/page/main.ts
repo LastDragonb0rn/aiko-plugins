@@ -1,0 +1,725 @@
+/**
+ * The checkers app inside the Aiko app: a 3D draughts board where two little
+ * players, her and the person, walk up behind a piece, lean into it and push
+ * it across the board like a sledge. A piece that is taken gets knocked off
+ * the board and lands among the trophies. The game itself lives in the
+ * checkers plugin on Core (`official/checkers/server`); this page shows it
+ * and sends the person's moves with `aiko.call`.
+ *
+ * The board, the players, the camera and the sounds are the chess board's
+ * (`official/chess/page`), so the two games look and feel the same.
+ */
+
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+
+import { route } from '../../chess/page/path';
+import { fitBoard } from '../../chess/page/fit';
+import { Replay } from '../../chess/page/replay';
+import { Sounds } from '../../chess/page/sounds';
+import { Player } from '../../chess/page/player';
+import { makeDisc, crownPiece, RADIUS, HEIGHT } from './discs';
+import { pathOf, legsOf, behind, hitAt, glide, lostCounts, spot as spotAt, squareOf } from './push';
+import { text } from './words';
+
+declare global {
+  interface Window {
+    aiko: {
+      call(request: Record<string, unknown>): Promise<Record<string, unknown>>;
+      lang: string;
+      /** The active character: no body means an orb (Jarvis). */
+      character?: { body: boolean; orb: string };
+    };
+  }
+}
+
+interface Move {
+  uci: string;
+  san: string;
+  by: 'her' | 'you';
+  took?: string[];
+  crowned?: boolean;
+}
+
+interface GameState {
+  sound?: boolean;
+  squares: string[];
+  her_white: boolean;
+  white_to_move: boolean;
+  must_take?: boolean;
+  walk?: boolean;
+  moves: Move[];
+  legal: string[];
+  result: string;
+  error?: string;
+}
+
+const POLL_MS = 1500;
+const WALK_SPEED = 3.2;
+/** How fast a player speeds up and slows down, units/s². */
+const WALK_ACCEL = 9;
+/** How fast a piece slides when pushed, units/s on average. */
+const PUSH_SPEED = 2.1;
+/** From the player's middle to the piece's middle while pushing. */
+const PUSH_GAP = 0.86;
+const GLIDE_MS = 520;
+/** How long she thinks before her move, in ms. */
+const THINK_MS = [600, 1800];
+
+/** Whether the players walk and push the pieces (the plugin keeps the choice). */
+let walkOn = true;
+const sounds = new Sounds();
+/** Distance each player has walked since their last footstep. */
+const stride = new Map<unknown, number>();
+
+const css = (name: string, fallback: string) =>
+  getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+
+// ---- scene ------------------------------------------------------------------------
+
+const canvas = document.querySelector<HTMLCanvasElement>('#board')!;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(css('--ground', '#0e0f11'));
+scene.fog = new THREE.Fog(scene.background as THREE.Color, 22, 46);
+
+const BASE_FOV = 40;
+const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.1, 100);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.enablePan = false;
+controls.minDistance = 6;
+controls.maxDistance = 24;
+controls.maxPolarAngle = Math.PI * 0.44;
+
+scene.add(new THREE.HemisphereLight('#f4f1ea', '#2a2a33', 1.1));
+const sun = new THREE.DirectionalLight('#fff6e8', 2.2);
+sun.position.set(-5, 12, 6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9 });
+sun.shadow.bias = -0.0005;
+scene.add(sun);
+const rim = new THREE.DirectionalLight('#9fb4ff', 0.6);
+rim.position.set(6, 5, -8);
+scene.add(rim);
+
+const TILE = 1.35;
+const HALF = TILE * 4;
+const DEFAULT_DISTANCE = Math.hypot(2.2, 8.6, 11.5 - 1.4);
+const FIT_MAX_DISTANCE = 40;
+const spot = (square: number) => spotAt(square, TILE);
+
+/** Wood grain drawn on a canvas: streaks of a lighter and darker tone. */
+function grain(base: string, streak: string, seed: number): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = base;
+  g.fillRect(0, 0, 256, 256);
+  let n = seed;
+  const rnd = () => ((n = (n * 16807) % 2147483647) / 2147483647);
+  g.strokeStyle = streak;
+  for (let i = 0; i < 46; i++) {
+    g.globalAlpha = 0.08 + rnd() * 0.18;
+    g.lineWidth = 1 + rnd() * 3;
+    const y = rnd() * 256;
+    g.beginPath();
+    g.moveTo(0, y);
+    for (let x = 0; x <= 256; x += 32) g.lineTo(x, y + Math.sin(x / 40 + i) * (3 + rnd() * 5));
+    g.stroke();
+  }
+  const texture = new THREE.CanvasTexture(c);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+// The same brown wood as the chess board; a little smoother, so pieces glide.
+const light = new THREE.MeshStandardMaterial({ map: grain('#d9b07a', '#a8763f', 7), roughness: 0.4 });
+const dark = new THREE.MeshStandardMaterial({ map: grain('#6e4326', '#3f2414', 11), roughness: 0.35 });
+const tiles: THREE.Mesh[] = [];
+const tileGeo = new THREE.BoxGeometry(TILE, 0.12, TILE);
+for (let square = 0; square < 64; square++) {
+  const rank = Math.floor(square / 8);
+  const file = square % 8;
+  const tile = new THREE.Mesh(tileGeo, (rank + file) % 2 === 0 ? dark : light);
+  const { x, z } = spot(square);
+  tile.position.set(x, -0.06, z);
+  tile.receiveShadow = true;
+  tile.userData.square = square;
+  tiles.push(tile);
+  scene.add(tile);
+}
+const frame = new THREE.Mesh(
+  new THREE.BoxGeometry(HALF * 2 + 1, 0.34, HALF * 2 + 1),
+  new THREE.MeshStandardMaterial({ map: grain('#3b2316', '#1f120a', 3), roughness: 0.35 })
+);
+frame.position.y = -0.2;
+frame.receiveShadow = true;
+scene.add(frame);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 64), new THREE.ShadowMaterial({ opacity: 0.25 }));
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = -0.36;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// Polished stone pieces, and the darker stone of their grooves.
+const ivory = new THREE.MeshPhysicalMaterial({ color: '#ebe3d2', roughness: 0.32, clearcoat: 0.5 });
+const ebony = new THREE.MeshPhysicalMaterial({ color: '#2d2724', roughness: 0.28, clearcoat: 0.7 });
+const ivoryCut = new THREE.MeshStandardMaterial({ color: '#9a8b78', roughness: 0.6 });
+const ebonyCut = new THREE.MeshStandardMaterial({ color: '#0f0d0c', roughness: 0.6 });
+const isWhite = (code: string) => code === 'w' || code === 'W';
+const isKing = (code: string) => code === 'W' || code === 'B';
+const looks = (white: boolean): [THREE.Material, THREE.Material] => (white ? [ivory, ivoryCut] : [ebony, ebonyCut]);
+
+// ---- players ------------------------------------------------------------------
+
+const character = window.aiko.character ?? { body: true, orb: '' };
+const her = character.body ? new Player('aiko') : new Player({ orb: character.orb || '#4aa3ff' });
+const you = new Player({ skin: '#e9c7ad', hair: '#2b2622', top: '#5b6b86', bottom: '#2c2c33', tails: false });
+her.root.scale.setScalar(1.9);
+you.root.scale.setScalar(1.9);
+scene.add(her.root, you.root);
+
+interface Actor {
+  player: Player;
+  home: THREE.Vector3;
+  speed: number;
+  push: number;
+}
+const actors: Record<'her' | 'you', Actor> = {
+  her: { player: her, home: new THREE.Vector3(), speed: 0, push: 0 },
+  you: { player: you, home: new THREE.Vector3(), speed: 0, push: 0 },
+};
+
+function placeHomes(herWhite: boolean): void {
+  const side = (white: boolean) => (white ? HALF + 1.2 : -HALF - 1.2);
+  actors.her.home.set(1.6, 0, side(herWhite));
+  actors.you.home.set(-1.6, 0, side(!herWhite));
+  for (const actor of Object.values(actors)) {
+    actor.player.root.position.copy(actor.home);
+    actor.player.root.rotation.y = actor.home.z > 0 ? Math.PI : 0;
+  }
+  camera.position.set(2.2, 8.6, herWhite ? -11.5 : 11.5);
+  controls.target.set(0, 0, herWhite ? -1.4 : 1.4);
+  fitCamera();
+}
+
+function fitCamera(): void {
+  fitBoard(camera, controls.target, { half: HALF + 0.3, minDistance: DEFAULT_DISTANCE, maxDistance: FIT_MAX_DISTANCE, baseFov: BASE_FOV });
+  controls.maxDistance = Math.max(24, camera.position.distanceTo(controls.target) + 4);
+  controls.update();
+}
+
+// ---- pieces ---------------------------------------------------------------------
+
+const pieces = new Map<number, THREE.Group>();
+/** Taken pieces, standing in rows behind the side that took them. */
+const taken: THREE.Group[] = [];
+
+function newPiece(code: string): THREE.Group {
+  const white = isWhite(code);
+  const piece = makeDisc(isKing(code), ...looks(white));
+  piece.userData.white = white;
+  piece.userData.code = code;
+  return piece;
+}
+
+function setBoard(squares: string[]): void {
+  for (const piece of pieces.values()) scene.remove(piece);
+  pieces.clear();
+  const lost = lostCounts(squares);
+  for (const white of [true, false]) {
+    const want = white ? lost.white : lost.black;
+    const have = taken.filter((p) => !!p.userData.white === white);
+    for (const piece of have.slice(want)) {
+      scene.remove(piece);
+      taken.splice(taken.indexOf(piece), 1);
+    }
+    for (let i = have.length; i < want; i += 1) toTrophies(newPiece(white ? 'w' : 'b'), false);
+  }
+  squares.forEach((code, square) => {
+    if (!code) return;
+    const piece = newPiece(code);
+    const { x, z } = spot(square);
+    piece.position.set(x, 0, z);
+    piece.userData.square = square;
+    pieces.set(square, piece);
+    scene.add(piece);
+  });
+}
+
+// ---- animation ------------------------------------------------------------------
+
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+interface Walk {
+  path: THREE.CurvePath<THREE.Vector3>;
+  length: number;
+  travelled: number;
+  speed: number;
+  done: () => void;
+}
+const walking = new Map<Actor, Walk>();
+const homeWalks = new Map<Actor, number>();
+
+/** Walk to a point along the lines between the squares, never through a piece. */
+function walk(actor: Actor, x: number, z: number): Promise<void> {
+  const p = actor.player.root.position;
+  const corners = route({ x: p.x, z: p.z }, { x, z }, TILE, HALF).map((c) => new THREE.Vector3(c.x, 0, c.z));
+  const path = new THREE.CurvePath<THREE.Vector3>();
+  if (corners.length < 2) corners.push(new THREE.Vector3(x, 0, z));
+  for (let i = 1; i < corners.length; i += 1) {
+    const a = corners[i - 1];
+    const b = corners[i];
+    const r = Math.min(TILE * 0.3, a.distanceTo(b) / 2);
+    const inA = i > 1 ? a.clone().add(b.clone().sub(a).setLength(r)) : a;
+    const outB = i < corners.length - 1 ? b.clone().add(a.clone().sub(b).setLength(r)) : b;
+    if (i > 1) {
+      const before = corners[i - 2];
+      const leave = a.clone().add(before.clone().sub(a).setLength(Math.min(r, a.distanceTo(before) / 2)));
+      path.add(new THREE.QuadraticBezierCurve3(leave, a.clone(), inA));
+    }
+    path.add(new THREE.LineCurve3(inA, outB));
+  }
+  return new Promise((done) => {
+    walking.get(actor)?.done();
+    walking.set(actor, { path, length: Math.max(path.getLength(), 1e-6), travelled: 0, speed: actor.speed * WALK_SPEED, done });
+  });
+}
+
+/** Run `step(t)` for t from 0 to 1 over `ms`, once a frame. */
+function tween(ms: number, step: (t: number) => void): Promise<void> {
+  const began = performance.now();
+  return new Promise((done) => {
+    const frame = () => {
+      const t = Math.min(1, (performance.now() - began) / ms);
+      step(t);
+      if (t < 1) requestAnimationFrame(frame);
+      else done();
+    };
+    requestAnimationFrame(frame);
+  });
+}
+
+/** A piece knocked off the board, flying and spinning, then among the trophies. */
+interface Flyer {
+  piece: THREE.Group;
+  v: THREE.Vector3;
+  spin: number;
+  life: number;
+}
+const flyers: Flyer[] = [];
+
+/** The pushed piece runs into a taken one and sends it flying off to the side. */
+function knock(victim: THREE.Group, push: THREE.Vector3): void {
+  sounds.play('bump');
+  scene.attach(victim);
+  // Off at an angle: half along the push, half sideways, away from the board's middle.
+  const side = new THREE.Vector3(-push.z, 0, push.x);
+  if (side.dot(victim.position) < 0) side.negate();
+  const out = push.clone().multiplyScalar(0.55).add(side.multiplyScalar(0.85)).setLength(3.4);
+  flyers.push({ piece: victim, v: new THREE.Vector3(out.x, 3.6, out.z), spin: 9 + Math.random() * 6, life: 0.85 });
+}
+
+function moveFlyers(dt: number): void {
+  for (const f of [...flyers]) {
+    f.life -= dt;
+    f.v.y -= 9.8 * dt;
+    f.piece.position.addScaledVector(f.v, dt);
+    f.piece.rotation.x += f.spin * dt;
+    f.piece.rotation.z += f.spin * 0.6 * dt;
+    if (f.life <= 0) {
+      flyers.splice(flyers.indexOf(f), 1);
+      scene.remove(f.piece);
+      f.piece.rotation.set(0, 0, 0);
+      toTrophies(f.piece, true);
+    }
+  }
+}
+
+/** Put a taken piece among the trophies behind the side that took it. */
+function toTrophies(piece: THREE.Group, pop: boolean): void {
+  const white = !!piece.userData.white;
+  // A taken piece goes back as a plain disc.
+  piece.getObjectByName('top')?.removeFromParent();
+  const side = white ? -1 : 1;
+  const count = taken.filter((p) => !!p.userData.white === white).length;
+  taken.push(piece);
+  // Two rows of six beside where the players stand; then stacks.
+  const slot = count % 12;
+  const layer = Math.floor(count / 12);
+  const x = (slot < 6 ? -1 : 1) * (HALF - 0.35 - (slot % 6) * 0.62);
+  piece.position.set(x, layer * HEIGHT * 0.72, side * (HALF + 0.75));
+  piece.rotation.set(0, 0, 0);
+  if (!pop) {
+    piece.scale.setScalar(0.72);
+    scene.add(piece);
+    return;
+  }
+  piece.scale.setScalar(0.001);
+  scene.add(piece);
+  void tween(420, (t) => {
+    const k = 1 + 1.7 * Math.pow(t - 1, 3) + 0.7 * Math.pow(t - 1, 2);
+    piece.scale.setScalar(Math.max(0.001, 0.72 * k));
+  });
+}
+
+/** A man that reached the far row: a second disc with a crown drops onto it. */
+async function crownOnBoard(piece: THREE.Group): Promise<void> {
+  if (piece.userData.king) return;
+  const top = crownPiece(piece, ...looks(!!piece.userData.white));
+  const restY = top.position.y;
+  await tween(420, (t) => {
+    top.position.y = restY + (1 - t * t) * 2.2;
+    top.rotation.y = (1 - t) * 3;
+  });
+  sounds.play('crown');
+  piece.userData.code = String(piece.userData.code).toUpperCase();
+}
+
+/**
+ * One push: the player leans into the piece and they slide together along
+ * the diagonal, the player half a square behind. A taken piece in the way is
+ * knocked off the board as the pushed one reaches it.
+ */
+function pushLeg(actor: Actor, piece: THREE.Group, from: number, to: number, hits: number[]): Promise<void> {
+  const a = spot(from);
+  const b = spot(to);
+  const start = new THREE.Vector3(a.x, 0, a.z);
+  const end = new THREE.Vector3(b.x, 0, b.z);
+  const dir = end.clone().sub(start).normalize();
+  const length = start.distanceTo(end);
+  const ms = Math.max(420, (length / PUSH_SPEED) * 1000);
+  const marks = hits.map((sq) => ({ at: hitAt(from, to, sq, TILE, RADIUS * 2 * 0.95), sq, done: false }));
+  sounds.play('slide', 1, ms / 1000);
+  let last = 0;
+  return tween(ms, (t) => {
+    const k = glide(t);
+    piece.position.lerpVectors(start, end, k);
+    // A sledge's sway: a slight tilt sideways and a lean back as it gets going.
+    const sway = Math.sin(t * Math.PI) * 0.06;
+    piece.rotation.set(dir.z * sway, 0, -dir.x * sway);
+    const body = piece.position.clone().addScaledVector(dir, -PUSH_GAP);
+    actor.player.root.position.copy(body);
+    actor.player.face(piece.position.x, piece.position.z, 1);
+    actor.speed = Math.min(1, ((k - last) * length) / 0.03 + 0.2);
+    last = k;
+    for (const m of marks) {
+      if (!m.done && k >= m.at) {
+        m.done = true;
+        const victim = pieces.get(m.sq);
+        if (victim) {
+          pieces.delete(m.sq);
+          knock(victim, dir);
+        }
+      }
+    }
+    if (t >= 1) piece.rotation.set(0, 0, 0);
+  });
+}
+
+/**
+ * Play a move. With animations on, the player walks to the corner behind the
+ * piece, leans in and pushes it across, round the piece again at each turn of
+ * a capture, then heads home while the game goes on. With them off, the
+ * piece slides on its own.
+ */
+async function animateMove(actor: Actor, move: Move): Promise<void> {
+  const path = pathOf(move.uci);
+  const tookSquares = (move.took ?? []).map(squareOf);
+  const piece = pieces.get(path[0]);
+  if (!piece || path.length < 2) return;
+  pieces.delete(path[0]);
+  const legs = legsOf(path, tookSquares);
+  if (walkOn) {
+    for (const leg of legs) {
+      actor.push = 0;
+      const stand = behind(leg.from, leg.to, TILE);
+      await walk(actor, stand.x, stand.z);
+      // Square up to the piece and step in close, leaning into it.
+      const s = spot(leg.from);
+      const lean = new THREE.Vector3(s.x, 0, s.z).add(new THREE.Vector3(stand.x - s.x, 0, stand.z - s.z).setLength(PUSH_GAP));
+      const from = actor.player.root.position.clone();
+      actor.push = 1;
+      await tween(160, (t) => {
+        actor.player.root.position.lerpVectors(from, lean, t);
+        actor.player.face(s.x, s.z, 1);
+      });
+      await pushLeg(actor, piece, leg.from, leg.to, leg.hits);
+      actor.speed = 0;
+    }
+    actor.push = 0;
+  } else {
+    for (const leg of legs) {
+      const a = spot(leg.from);
+      const b = spot(leg.to);
+      const start = new THREE.Vector3(a.x, 0, a.z);
+      const end = new THREE.Vector3(b.x, 0, b.z);
+      const dir = end.clone().sub(start).normalize();
+      sounds.play('slide', 0.7, GLIDE_MS / 1000);
+      const marks = leg.hits.map((sq) => ({ at: hitAt(leg.from, leg.to, sq, TILE, RADIUS * 2 * 0.95), sq, done: false }));
+      await tween(GLIDE_MS, (t) => {
+        const k = glide(t);
+        piece.position.lerpVectors(start, end, k);
+        for (const m of marks) {
+          if (!m.done && k >= m.at) {
+            m.done = true;
+            const victim = pieces.get(m.sq);
+            if (victim) {
+              pieces.delete(m.sq);
+              knock(victim, dir);
+            }
+          }
+        }
+      });
+    }
+  }
+  const to = path[path.length - 1];
+  const { x, z } = spot(to);
+  piece.position.set(x, 0, z);
+  piece.rotation.set(0, 0, 0);
+  piece.userData.square = to;
+  // Anything the line was meant to take and has not hit yet.
+  for (const sq of tookSquares) {
+    const victim = pieces.get(sq);
+    if (victim) {
+      pieces.delete(sq);
+      knock(victim, new THREE.Vector3(Math.sign(x) || 1, 0, 0));
+    }
+  }
+  pieces.set(to, piece);
+  if (move.crowned) await crownOnBoard(piece);
+  else sounds.play('place', 0.6);
+  actor.player.react(move.took?.length ? 'cheer' : 'hop');
+  if (walkOn) {
+    const moveNo = (homeWalks.get(actor) ?? 0) + 1;
+    homeWalks.set(actor, moveNo);
+    void wait(move.took?.length ? 1200 : 500).then(() => {
+      if (homeWalks.get(actor) === moveNo) void walk(actor, actor.home.x, actor.home.z);
+    });
+  }
+}
+
+// ---- the loop -----------------------------------------------------------------------
+
+const clock = new THREE.Clock();
+let framesDrawn = 0;
+/** Advance everything by `dt` seconds and draw a frame. */
+function tick(dt: number): void {
+  for (const [actor, goal] of walking) {
+    const left = goal.length - goal.travelled;
+    if (left < 0.02) {
+      walking.delete(actor);
+      actor.speed = 0;
+      goal.done();
+      continue;
+    }
+    const stopping = Math.sqrt(2 * WALK_ACCEL * left);
+    goal.speed = Math.min(WALK_SPEED, stopping, goal.speed + WALK_ACCEL * dt);
+    goal.travelled = Math.min(goal.length, goal.travelled + Math.max(goal.speed, 0.3) * dt);
+    const at = goal.path.getPointAt(goal.travelled / goal.length);
+    const ahead = goal.path.getPointAt(Math.min(1, (goal.travelled + 0.3) / goal.length));
+    const walked = (stride.get(actor) ?? 0) + at.distanceTo(actor.player.root.position);
+    if (walked > 0.55) sounds.play('step');
+    stride.set(actor, walked > 0.55 ? 0 : walked);
+    actor.player.root.position.set(at.x, 0, at.z);
+    actor.speed = goal.speed / WALK_SPEED;
+    if (ahead.distanceToSquared(at) > 1e-6) actor.player.face(ahead.x, ahead.z, dt);
+  }
+  for (const actor of Object.values(actors)) {
+    if (!walking.has(actor) && actor.speed === 0 && actor.push === 0) actor.player.face(0, 0, dt * 0.5);
+    actor.player.update(dt, actor.speed, 0, 0, actor.push);
+  }
+  moveFlyers(dt);
+  controls.update();
+  renderer.render(scene, camera);
+  if (++framesDrawn === 2) document.getElementById('boot')?.remove();
+}
+function frameLoop(): void {
+  tick(Math.min(clock.getDelta(), 0.25));
+  requestAnimationFrame(frameLoop);
+}
+
+function resize(): void {
+  const { clientWidth: w, clientHeight: h } = canvas.parentElement!;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  fitCamera();
+}
+window.addEventListener('resize', resize);
+
+// ---- the game -------------------------------------------------------------------
+
+const status = document.querySelector<HTMLElement>('#status')!;
+const history = document.querySelector<HTMLElement>('#moves')!;
+let state: GameState | null = null;
+let busy = false;
+let selected: number | null = null;
+const marks: THREE.Mesh[] = [];
+
+const markMat = new THREE.MeshBasicMaterial({ color: css('--accent', '#d6d7dc'), transparent: true, opacity: 0.55 });
+function clearMarks(): void {
+  marks.forEach((m) => scene.remove(m));
+  marks.length = 0;
+}
+function mark(square: number, size: number): void {
+  const ring = new THREE.Mesh(new THREE.RingGeometry(size * 0.7, size, 32), markMat);
+  const { x, z } = spot(square);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(x, 0.01, z);
+  marks.push(ring);
+  scene.add(ring);
+}
+
+function showStatus(): void {
+  if (!state) return;
+  const yourTurn = state.white_to_move !== state.her_white;
+  status.textContent = state.result
+    ? text(state.result)
+    : busy
+      ? '…'
+      : yourTurn
+        ? text(state.must_take ? 'Your move: you must take' : 'Your move')
+        : text('Thinking…');
+  history.textContent = state.moves.slice(-6).map((m) => m.san).join('  ');
+}
+
+const replay = new Replay<Move>({
+  animate: async (move) => {
+    if (move.by === 'her') await wait(THINK_MS[0] + Math.random() * (THINK_MS[1] - THINK_MS[0]));
+    await animateMove(move.by === 'her' ? actors.her : actors.you, move);
+  },
+  setBoard,
+});
+
+async function apply(next: GameState, ticket = replay.ticket()): Promise<void> {
+  if (next.error && !next.squares) return;
+  const fresh = !state || next.her_white !== state.her_white;
+  const ended = !!next.result && state?.result !== next.result;
+  state = next;
+  if (typeof next.walk === 'boolean' && next.walk !== walkOn) {
+    walkOn = next.walk;
+    showWalk();
+  }
+  if (typeof next.sound === 'boolean' && next.sound !== sounds.on) {
+    sounds.on = next.sound;
+    showSound();
+  }
+  if (fresh) placeHomes(next.her_white);
+  const shown = replay.apply({ moves: next.moves, squares: next.squares, fresh }, ticket);
+  busy = replay.busy;
+  showStatus();
+  await shown;
+  busy = replay.busy;
+  if (ended && !fresh && state === next) celebrate(next.result);
+  showStatus();
+}
+
+function celebrate(result: string): void {
+  if (result === 'draw') {
+    actors.her.player.react('hop');
+    actors.you.player.react('hop');
+    return;
+  }
+  const herWin = result.startsWith('she won');
+  sounds.play(herWin ? 'lose' : 'win');
+  (herWin ? actors.her : actors.you).player.react('cheer');
+  (herWin ? actors.you : actors.her).player.react('sad');
+}
+
+async function refresh(): Promise<void> {
+  try {
+    const ticket = replay.ticket();
+    await apply((await window.aiko.call({ op: 'state' })) as unknown as GameState, ticket);
+  } catch {
+    // Core away: try again on the next tick.
+  }
+}
+
+const pointer = new THREE.Vector2();
+const ray = new THREE.Raycaster();
+canvas.addEventListener('pointerup', (event) => {
+  if (!state || busy || state.result || state.white_to_move === state.her_white) return;
+  const box = canvas.getBoundingClientRect();
+  pointer.set(((event.clientX - box.left) / box.width) * 2 - 1, -((event.clientY - box.top) / box.height) * 2 + 1);
+  ray.setFromCamera(pointer, camera);
+  const hit = ray.intersectObjects([...pieces.values(), ...tiles], true)[0];
+  if (!hit) return;
+  let node: THREE.Object3D | null = hit.object;
+  while (node && node.userData.square === undefined) node = node.parent;
+  if (!node) return;
+  const square = node.userData.square as number;
+  const starts = (m: string, sq: number) => pathOf(m)[0] === sq;
+  if (selected !== null) {
+    const from = selected;
+    // Lines from the chosen piece that end on the tapped square; the longest capture if several.
+    const options = state.legal.filter((m) => starts(m, from) && pathOf(m).at(-1) === square);
+    const uci = options.sort((a, b) => pathOf(b).length - pathOf(a).length)[0];
+    clearMarks();
+    selected = null;
+    if (uci) {
+      const ticket = replay.ticket();
+      void window.aiko.call({ op: 'move', uci }).then((next) => apply(next as unknown as GameState, ticket));
+      return;
+    }
+    if (from === square) return;
+  }
+  const mine = state.legal.filter((m) => starts(m, square));
+  if (!mine.length) return;
+  selected = square;
+  mark(square, 0.6);
+  for (const m of mine) mark(pathOf(m).at(-1)!, 0.36);
+});
+
+const walkButton = document.querySelector<HTMLButtonElement>('[data-walk]')!;
+function showWalk(): void {
+  walkButton.textContent = text(walkOn ? 'Animations: on' : 'Animations: off');
+  walkButton.setAttribute('aria-pressed', String(walkOn));
+}
+walkButton.addEventListener('click', () => {
+  walkOn = !walkOn;
+  showWalk();
+  void window.aiko.call({ op: 'settings', walk: walkOn });
+});
+showWalk();
+
+const soundButton = document.querySelector<HTMLButtonElement>('[data-sound]')!;
+function showSound(): void {
+  soundButton.textContent = text(sounds.on ? 'Sound: on' : 'Sound: off');
+  soundButton.setAttribute('aria-pressed', String(sounds.on));
+}
+soundButton.addEventListener('click', () => {
+  sounds.on = !sounds.on;
+  showSound();
+  sounds.unlock();
+  if (sounds.on) sounds.play('place');
+  void window.aiko.call({ op: 'settings', sound: sounds.on });
+});
+showSound();
+window.addEventListener('pointerdown', () => sounds.unlock());
+
+for (const button of document.querySelectorAll<HTMLButtonElement>('[data-new]')) {
+  button.textContent = text(button.dataset.new === 'white' ? 'New game: I play white' : 'New game: I play black');
+  button.addEventListener('click', () => {
+    if (busy) return;
+    clearMarks();
+    selected = null;
+    const ticket = replay.ticket();
+    void window.aiko.call({ op: 'new', person_plays: button.dataset.new }).then((next) => {
+      state = null;
+      return apply(next as unknown as GameState, ticket);
+    });
+  });
+}
+
+placeHomes(true);
+resize();
+frameLoop();
+void refresh();
+setInterval(() => void refresh(), POLL_MS);

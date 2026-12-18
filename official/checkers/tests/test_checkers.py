@@ -1,0 +1,318 @@
+"""The checkers plugin: Russian draughts rules, her replies, the 3D board's state."""
+
+import asyncio
+import importlib.util
+import json
+import random
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1] / "server"
+
+
+def _load():
+    sys.path.insert(0, str(ROOT))
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "checkers_game",
+            ROOT / "checkers_game" / "__init__.py",
+            submodule_search_locations=[str(ROOT / "checkers_game")],
+        )
+        module = importlib.util.module_from_spec(spec)
+        sys.modules["checkers_game"] = module
+        spec.loader.exec_module(module)
+        return module
+    finally:
+        sys.path.remove(str(ROOT))
+
+
+checkers = _load()
+engine = sys.modules["checkers_game.engine"]
+sq = engine.square
+
+
+def _board(pieces: dict[str, str], white_to_move: bool = True):
+    board = engine.Board()
+    for name, piece in pieces.items():
+        board.squares[sq(name)] = piece
+    board.white_to_move = white_to_move
+    return board
+
+
+def _texts(board):
+    return sorted(m.text for m in board.legal_moves())
+
+
+def _perft(board, depth):
+    if depth == 0:
+        return 1
+    total = 0
+    for move in board.legal_moves():
+        after = board.copy()
+        after.apply(move)
+        total += _perft(after, depth - 1)
+    return total
+
+
+def test_move_generation_matches_the_known_counts():
+    # Russian draughts from the start position: 7, 49, 302, 1469, 7482.
+    assert [_perft(engine.Board.start(), d) for d in (1, 2, 3, 4, 5)] == [7, 49, 302, 1469, 7482]
+
+
+def test_the_start_position_and_white_moving_first():
+    board = engine.Board.start()
+    assert board.white_to_move
+    assert sum(1 for p in board.squares if p == "w") == 12
+    assert sum(1 for p in board.squares if p == "b") == 12
+    assert board.squares[sq("a1")] == "w" and board.squares[sq("h8")] == "b"
+    assert all(engine.is_dark(i) for i, p in enumerate(board.squares) if p)
+
+
+def test_taking_is_compulsory():
+    board = _board({"c3": "w", "d4": "b", "g3": "w"})
+    assert _texts(board) == ["c3:e5"]
+
+
+def test_a_man_takes_backwards_too():
+    board = _board({"e5": "w", "d4": "b"})
+    assert _texts(board) == ["e5:c3"]
+
+
+def test_a_capture_goes_on_to_its_end_and_any_line_may_be_chosen():
+    # Two lines from c3: one takes two pieces, the other one; both are allowed
+    # (Russian rules: no need to take the most), but each goes to its end.
+    board = _board({"c3": "w", "d4": "b", "f6": "b", "b4": "b"})
+    assert _texts(board) == ["c3:a5", "c3:e5:g7"]
+
+
+def test_a_man_crowned_mid_capture_carries_on_as_a_king():
+    # f6 takes e7 and lands on d8, the last row: a king now, it takes c7 along
+    # the long d8-a5 line and may land on b6 or a5.
+    board = _board({"f6": "w", "e7": "b", "c7": "b"})
+    moves = {m.text: m for m in board.legal_moves()}
+    assert sorted(moves) == ["f6:d8:a5", "f6:d8:b6"]
+    move = moves["f6:d8:b6"]
+    assert move.crowned and len(move.taken) == 2
+    board.apply(move)
+    assert board.squares[sq("b6")] == "W"
+    assert board.squares[sq("e7")] == board.squares[sq("c7")] == ""
+
+
+def test_a_king_flies_and_lands_anywhere_beyond_a_piece():
+    board = _board({"a1": "W", "e5": "b"})
+    assert _texts(board) == ["a1:f6", "a1:g7", "a1:h8"]
+
+
+def test_a_king_must_land_where_the_capture_goes_on():
+    # Taking c3 from a1, the king could land on d4 ... h8, but only from e5 can
+    # it go on to take f4, so it must land there.
+    board = _board({"a1": "W", "c3": "b", "f4": "b"})
+    assert _texts(board) == ["a1:e5:g3", "a1:e5:h2"]
+
+
+def test_no_piece_is_jumped_twice_and_taken_pieces_stay_till_the_end():
+    # A king running round a ring of four pieces takes each once.
+    board = _board({"d2": "W", "e3": "b", "e5": "b", "c5": "b", "c3": "b"})
+    for move in board.legal_moves():
+        assert len(set(move.taken)) == len(move.taken)
+    longest = max(board.legal_moves(), key=lambda m: len(m.taken))
+    assert len(longest.taken) == 4
+
+
+def test_a_man_on_the_last_row_becomes_a_king():
+    board = _board({"c7": "w", "a1": "b"})
+    move = board.parse("c7-d8")
+    assert move.crowned
+    board.play(move)
+    assert board.squares[sq("d8")] == "W"
+
+
+def test_the_notation_people_say_is_understood():
+    board = engine.Board.start()
+    for said, text in (("c3-d4", "c3-d4"), ("f6 g5", "f6-g5"), ("g3 h4", "g3-h4")):
+        move = board.parse(said)
+        assert move is not None, said
+        assert board.play(move) == text
+    # Only a destination: understood when one move goes there.
+    assert board.parse("e5").text == "d6-e5"
+    assert board.parse("a7") is None
+    assert board.parse("hello") is None
+
+
+def test_no_moves_left_loses_and_repetition_draws():
+    board = _board({"a1": "w", "b2": "b", "c3": "b"})
+    assert board.legal_moves() == [] and board.outcome() == "no moves"
+    board = _board({"a1": "W", "g1": "B"})
+    board.seen[board._key()] = 1
+    for text in ("a1-b2", "g1-h2", "b2-a1", "h2-g1") * 2:
+        board.play(board.parse(text))
+    assert board.outcome() == "draw"
+
+
+def test_she_answers_every_move_and_refuses_an_illegal_one():
+    checkers._rng.seed(1)
+    started = checkers.new_game("black", "easy")
+    assert started["her_move"] and started["you_play"] == "black"
+    wrong = checkers.move("a1-b2")
+    assert wrong["error"].startswith("not a legal move") and wrong["legal_moves"]
+    rng = random.Random(2)
+    for _ in range(20):
+        board = checkers._state["board"]
+        if checkers._state["result"]:
+            break
+        mine = rng.choice(board.legal_moves())
+        reply = checkers.move(mine.text)
+        assert "error" not in reply
+        assert reply["her_move"] or reply["result"]
+
+
+def test_an_illegal_move_says_taking_is_compulsory():
+    checkers.new_game("white")
+    checkers._state["board"] = _board({"c3": "w", "d4": "b", "g3": "w", "h8": "b"})
+    wrong = checkers.move("g3-h4")
+    assert "taking is compulsory" in wrong["error"] and wrong["legal_moves"] == "c3:e5"
+
+
+def test_her_engine_takes_the_longer_line_when_it_is_better():
+    # Black's c5 can take d4 alone, or b4 and then b2 (two pieces).
+    board = _board({"d4": "w", "b4": "w", "b2": "w", "c5": "b", "h8": "b"}, False)
+    assert sorted(m.text for m in board.legal_moves()) == ["c5:a3:c1", "c5:e3"]
+    move = engine.best_move(board, "normal", random.Random(0))
+    assert len(move.taken) == 2
+
+
+def test_she_wins_when_the_person_has_no_moves():
+    checkers.new_game("white")
+    checkers._state["board"] = _board({"a1": "w", "c3": "b", "b4": "b", "h8": "b"}, True)
+    checkers._state["her_white"] = False
+    # White's only man a1 can step to b2; then she takes it.
+    reply = checkers.move("a1-b2")
+    assert reply["her_move"] == "c3:a1" and reply["result"] == "she won"
+    assert checkers.move("a1-b2")["error"] == "the game is over"
+
+
+def test_the_board_app_shows_the_game_and_who_moved():
+    checkers._rng.seed(2)
+    state = asyncio.run(checkers.app_call({"op": "new", "person_plays": "white"}))
+    assert state["squares"][sq("a1")] == "w" and state["squares"][sq("h8")] == "b"
+    assert state["moves"] == [] and "c3-d4" in state["legal"] and state["must_take"] is False
+    state = asyncio.run(checkers.app_call({"op": "move", "uci": "c3-d4"}))
+    assert state["moves"][0] == {"uci": "c3-d4", "san": "c3-d4", "by": "you"}
+    assert state["moves"][1]["by"] == "her" and state["white_to_move"]
+    bad = asyncio.run(checkers.app_call({"op": "move", "uci": "a1-h8"}))
+    assert bad["error"].startswith("not a legal move") and len(bad["moves"]) == 2
+
+
+def test_a_capture_and_a_crowning_are_marked_on_the_move():
+    checkers.new_game("white")
+    checkers._state["board"] = _board({"f6": "w", "e7": "b", "c7": "b", "a7": "b", "h2": "b"})
+    checkers.move("f6:d8:b6")
+    assert checkers._state["moves"][0] == {
+        "uci": "f6:d8:b6", "san": "f6:d8:b6", "by": "you", "took": ["e7", "c7"], "crowned": True,
+    }
+
+
+def test_her_turn_offers_no_moves_to_the_person():
+    checkers.new_game("black")
+    state = asyncio.run(checkers.app_call({"op": "state"}))
+    assert len(state["moves"]) == 1 and state["legal"]
+    checkers._state["result"] = "draw"
+    assert asyncio.run(checkers.app_call({"op": "state"}))["legal"] == []
+
+
+def test_she_always_reacts_to_a_capture_or_a_new_king():
+    quiet = random.Random(0)
+    quiet.random = lambda: 0.99  # never chats about an ordinary move
+    text, speak = checkers.board_news(
+        [{"uci": "c3:e5:g3", "san": "c3:e5:g3", "by": "you", "took": ["d4", "f4"]}], "", quiet
+    )
+    assert speak and "taking 2 pieces in one go" in text
+    text, speak = checkers.board_news(
+        [{"uci": "c7-d8", "san": "c7-d8", "by": "her", "crowned": True}], "", quiet
+    )
+    assert speak and text.startswith("On the 3D draughts board: You played c7-d8, and the piece became a king.")
+    _, speak = checkers.board_news([], "the person won", quiet)
+    assert speak
+
+
+def test_she_only_sometimes_talks_about_an_ordinary_move():
+    ordinary = [{"uci": "c3-d4", "san": "c3-d4", "by": "you"}, {"uci": "f6-g5", "san": "f6-g5", "by": "her"}]
+    always = random.Random(0)
+    always.random = lambda: 0.0
+    never = random.Random(0)
+    never.random = lambda: 0.99
+    assert checkers.board_news(ordinary, "", always)[1] is True
+    text, speak = checkers.board_news(ordinary, "", never)
+    assert speak is False and "no need to answer" in text
+
+
+def test_the_board_remembers_animations_and_sound(tmp_path, monkeypatch):
+    class Ctx:
+        data_dir = tmp_path
+
+    monkeypatch.setattr(checkers, "_ctx", Ctx())
+    state = asyncio.run(checkers.app_call({"op": "settings", "walk": False, "sound": False}))
+    assert state["walk"] is False and state["sound"] is False
+    assert json.loads((tmp_path / "settings.json").read_text()) == {"walk": False, "sound": False}
+    checkers._settings.update(walk=True, sound=True)
+    checkers._load_settings()
+    assert checkers._settings == {"walk": False, "sound": False}
+    asyncio.run(checkers.app_call({"op": "settings", "walk": True, "sound": True}))
+
+
+def test_her_board_lines_skip_the_directors_debounce(monkeypatch):
+    sent = []
+
+    class Ctx:
+        async def publish(self, text, **kwargs):
+            sent.append(kwargs)
+
+    monkeypatch.setattr(checkers, "_ctx", Ctx())
+    asyncio.run(checkers._tell_her("A piece taken.", speak=True))
+    assert sent[0]["paced"] is True and sent[0]["requires_reply"] is True
+
+
+def test_the_built_board_page_ships_with_the_plugin():
+    page = (ROOT / "checkers_game" / "board.html").read_text("utf-8")
+    assert "/*BUNDLE*/" not in page and "aiko.call" in page.replace(" ", "")
+
+
+class _Ctx:
+    """Records what the plugin registers; `old` plays a Core before SDK 1.16."""
+
+    def __init__(self, old=False):
+        self.old = old
+        self.apps = {}
+        self.tools = []
+
+    def __getattr__(self, name):
+        return lambda *args, **kwargs: None
+
+    def add_tool(self, tool):
+        self.tools.append(tool.__name__)
+
+    def add_app(self, app_id, title, page, call, **kwargs):
+        if self.old and kwargs:
+            raise TypeError("unexpected keyword argument 'places'")
+        self.apps[app_id] = (title, kwargs.get("places"))
+
+
+def test_every_place_she_can_point_at_is_marked_in_the_page():
+    page = (ROOT.parent / "page" / "index.html").read_text("utf-8")
+    for name, words in checkers.PLACES.items():
+        assert f'data-aiko="{name}"' in page
+        assert set(words) == {"en", "uk", "ru"}
+
+
+def test_the_board_registers_its_tools_and_app_also_on_an_older_core(monkeypatch, tmp_path):
+    page = tmp_path / "board.html"
+    page.write_text("<p>board</p>", "utf-8")
+    monkeypatch.setattr(checkers, "PAGE", page)
+    monkeypatch.setattr(checkers, "_load_settings", lambda: None)
+    new = _Ctx()
+    checkers.register(new)
+    assert new.tools == ["checkers_new_game", "checkers_move", "checkers_board", "checkers_resign"]
+    assert new.apps == {"board": (checkers.TITLE, checkers.PLACES)}
+    old = _Ctx(old=True)
+    checkers.register(old)
+    assert old.apps == {"board": (checkers.TITLE, None)}
