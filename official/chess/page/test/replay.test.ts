@@ -61,7 +61,7 @@ test('a new game resets the board at once', async () => {
   assert.deepEqual(boards, ['start', 'after e4', 'new']);
 });
 
-// Bug (aisuka M197, 2026-12-18): on the first open of Apps -> Chess on the
+// Bug (aisuka M198, 2026-12-18): on the first open of Apps -> Chess on the
 // emulator, taps reached the board but no move was sent for minutes; "New
 // game" and turning animations off did nothing, reopening fixed it. A move's
 // animation that never settled (a walk waiting for frames that did not come)

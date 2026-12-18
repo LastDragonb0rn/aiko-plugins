@@ -1,4 +1,4 @@
-// Bug (aisuka M197): the board's frame loop asked for the next frame at the
+// Bug (aisuka M198): the board's frame loop asked for the next frame at the
 // end of the frame, so one frame that threw stopped it for good, and every
 // move waited for frames that never came. Run: npm test
 import assert from 'node:assert/strict';

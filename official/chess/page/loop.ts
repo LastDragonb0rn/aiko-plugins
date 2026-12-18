@@ -1,7 +1,7 @@
 // The board's frame loop. Every walk, carry and glide on the board moves
 // with the frames, so a frame that throws must not stop the loop: once it
 // stopped, every move waited for frames that never came and the board took
-// no taps (aisuka M197). Kept free of three.js so it can be tested on its own.
+// no taps (aisuka M198). Kept free of three.js so it can be tested on its own.
 
 /** Run `step` on every frame from now on, even after a frame that throws. */
 export function everyFrame(

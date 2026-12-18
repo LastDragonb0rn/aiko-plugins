@@ -72,7 +72,7 @@ const PUSH_GAP = 0.86;
 const GLIDE_MS = 520;
 /** How long she thinks before her move, in ms. */
 const THINK_MS = [600, 1800];
-/** The longest one move may take on the board, ms; past it the move is cut short and the board set (aisuka M197). */
+/** The longest one move may take on the board, ms; past it the move is cut short and the board set (aisuka M198). */
 const MOVE_LIMIT_MS = 20000;
 /** Extra time a walk or a slide gets past its own length before it ends by itself, ms. */
 const SLACK_MS = 1500;
@@ -234,7 +234,7 @@ function newPiece(code: string): THREE.Group {
   return piece;
 }
 
-/** Counts the times the board was set: a move still being pushed from before stops there (M197). */
+/** Counts the times the board was set: a move still being pushed from before stops there (M198). */
 let boardEpoch = 0;
 
 function setBoard(squares: string[]): void {
@@ -318,7 +318,7 @@ function walk(actor: Actor, x: number, z: number): Promise<void> {
     const goal: Walk = { path, length, travelled: 0, speed: actor.speed * WALK_SPEED, done };
     walking.set(actor, goal);
     // The walk moves with the frames; when they do not come, it ends by
-    // itself on the spot, so no move waits on it for good (aisuka M197).
+    // itself on the spot, so no move waits on it for good (aisuka M198).
     setTimeout(() => {
       if (walking.get(actor) !== goal) return;
       walking.delete(actor);
@@ -354,7 +354,7 @@ function tween(ms: number, step: (t: number) => void): Promise<void> {
       }
     };
     requestAnimationFrame(frame);
-    // No frames (aisuka M197): it ends anyway.
+    // No frames (aisuka M198): it ends anyway.
     setTimeout(() => {
       if (over) return;
       over = true;
@@ -607,7 +607,7 @@ function tick(dt: number): void {
   renderer.render(scene, camera);
   if (++framesDrawn === 2) document.getElementById('boot')?.remove();
 }
-/** One frame that throws must not stop the board (aisuka M197). */
+/** One frame that throws must not stop the board (aisuka M198). */
 function startFrames(): void {
   everyFrame(() => tick(Math.min(clock.getDelta(), 0.25)));
 }

@@ -74,7 +74,7 @@ const THINK_MS = [600, 1800];
 /**
  * The longest one move may take on the board, ms (castling walks two
  * pieces); past it the move is cut short and the board set, so the board
- * never stops taking taps (M197).
+ * never stops taking taps (M198).
  */
 const MOVE_LIMIT_MS = 20000;
 /** Extra time a walk or a carry gets past its own length before it ends by itself, ms. */
@@ -242,7 +242,7 @@ function fitCamera(): void {
 // ---- pieces ---------------------------------------------------------------------
 
 const pieces = new Map<number, THREE.Group>();
-/** Counts the times the board was set: a move still being carried from before stops there (M197). */
+/** Counts the times the board was set: a move still being carried from before stops there (M198). */
 let boardEpoch = 0;
 /** Pieces being taken: off the map, still standing until struck. */
 const beingTaken = new Set<THREE.Group>();
@@ -341,7 +341,7 @@ function walk(actor: Actor, x: number, z: number): Promise<void> {
     const goal: Walk = { path, length, travelled: 0, speed: actor.speed * WALK_SPEED, done };
     walking.set(actor, goal);
     // The walk moves with the frames; when they do not come, it ends by
-    // itself on the spot, so no move waits on it for good (M197).
+    // itself on the spot, so no move waits on it for good (M198).
     setTimeout(() => {
       if (walking.get(actor) !== goal) return;
       walking.delete(actor);
@@ -382,7 +382,7 @@ function carryTo(piece: THREE.Object3D, end: THREE.Vector3, ms: number, arc: num
       }
     };
     requestAnimationFrame(step);
-    // No frames (M197): the piece lands anyway.
+    // No frames (M198): the piece lands anyway.
     setTimeout(() => {
       if (over) return;
       over = true;
@@ -516,7 +516,7 @@ function glide(piece: THREE.Group, to: number): Promise<void> {
       }
     };
     requestAnimationFrame(step);
-    // No frames (M197): the piece lands anyway.
+    // No frames (M198): the piece lands anyway.
     setTimeout(() => {
       if (over) return;
       over = true;
@@ -914,7 +914,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-new]'))
 // sat inside the board, and a pawn filled the screen for seconds (M67).
 placeHomes(true);
 resize();
-// One frame that throws must not stop the board (M197).
+// One frame that throws must not stop the board (M198).
 everyFrame(drawFrame);
 void refresh();
 setInterval(() => void refresh(), POLL_MS);

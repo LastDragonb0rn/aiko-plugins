@@ -20,7 +20,7 @@ export interface ReplayHooks<M> {
    * not settled by then is cut short (`cutShort`), so
    * a walk or a frame that never comes cannot hold the board forever (the
    * moves still queued are not animated, the board is set at once): on
-   * the first open of the app, taps did nothing for minutes (aisuka M197).
+   * the first open of the app, taps did nothing for minutes (aisuka M198).
    */
   limitMs?: number;
   /** A move was cut short: stop what is still moving; the board is set next. */
