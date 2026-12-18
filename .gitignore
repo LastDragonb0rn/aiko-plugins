@@ -6,3 +6,5 @@ node_modules/
 dist/
 # Built from official/chess/page by its build step, never committed.
 official/chess/server/chess_game/board.html
+# Built from official/checkers/page by its build step, never committed.
+official/checkers/server/checkers_game/board.html

@@ -1,0 +1,21 @@
+{
+  "schema": "aiko.registry.plugin/1",
+  "id": "checkers",
+  "name": {
+    "en": "Checkers",
+    "uk": "Шашки",
+    "ru": "Шашки"
+  },
+  "description": {
+    "en": "Play draughts with {her|him} on a 3D board where two little players push the pieces across like sledges, or by voice: say your move, {she|he} answers with {hers|his}.",
+    "uk": "Грайте з {нею|ним} в шашки на 3D-дошці, де двоє маленьких гравців штовхають шашки, як санчата, або голосом: ви кажете свій хід, {вона|він} відповідає своїм.",
+    "ru": "Играйте с {ней|ним} в шашки на 3D-доске, где двое маленьких игроков толкают шашки, как санки, или голосом: вы говорите свой ход, {она|он} отвечает своим."
+  },
+  "author": "Aiko",
+  "license": "MIT",
+  "category": "games",
+  "source": {
+    "repo": "LastDragonb0rn/aiko-plugins"
+  },
+  "homepage": "https://github.com/LastDragonb0rn/aiko-plugins/tree/main/official/checkers"
+}

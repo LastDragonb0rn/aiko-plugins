@@ -17,7 +17,7 @@ class FakeAudio {
     const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {} });
     return {
       gain: param(), frequency: param(), Q: param(), playbackRate: param(), detune: param(),
-      type: '', buffer: null as unknown,
+      type: '', buffer: null as unknown, loop: false,
       connect: (n: unknown) => n,
       start: () => { this.started += 1; },
       stop: () => undefined,
@@ -31,7 +31,7 @@ class FakeAudio {
   resume() { this.resumed += 1; this.state = 'running'; return Promise.resolve(); }
 }
 
-const KINDS: SoundKind[] = ['lift', 'place', 'shatter', 'step', 'check', 'win', 'lose'];
+const KINDS: SoundKind[] = ['lift', 'place', 'shatter', 'step', 'check', 'win', 'lose', 'slide', 'bump', 'crown'];
 
 test('every sound plays something once sound is on', () => {
   const audio = new FakeAudio();

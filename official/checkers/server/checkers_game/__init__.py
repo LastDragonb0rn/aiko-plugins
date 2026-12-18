@@ -1,0 +1,336 @@
+"""Draughts (Russian checkers) with her, by voice or on a 3D board.
+
+The person says a move; the model passes it to `checkers_move` as it heard
+it (`c3-d4`, `c3 d4`, `c3:e5:g3`), the engine checks it, plays hers, and
+hands back the board so she can talk about the game. One game at a time,
+kept in memory. A "Checkers" tile shows whose move it is.
+
+The "Checkers" app shows the same game on a 3D board inside the Aiko app,
+where two little players push the pieces across the board like sledges:
+the page is `board.html`, built from `official/checkers/page`. A move made
+on the board is told to her so she can talk about it.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import inspect
+import json
+import random
+from pathlib import Path
+
+from aiko.sdk import PluginContext, Sensor
+from pipecat.services.llm_service import FunctionCallParams
+
+from .engine import Board, best_move, name_of
+
+PAGE = Path(__file__).with_name("board.html")
+
+_state: dict = {"board": None, "her_white": False, "level": "normal", "result": "", "moves": []}
+_ctx: PluginContext | None = None
+_rng = random.Random()
+
+
+def _summary(board: Board) -> dict:
+    her_white = _state["her_white"]
+    left = board.count()
+    return {
+        "board": board.text(white_bottom=not her_white),
+        "board_note": "w = white man, W = white king, b = black man, B = black king, '.' = empty",
+        "you_play": "black" if her_white else "white",
+        "she_plays": "white" if her_white else "black",
+        "moves": " ".join(board.history[-12:]),
+        "white_left": left["w"] + left["W"],
+        "black_left": left["b"] + left["B"],
+        "result": _state["result"],
+    }
+
+
+def _entry(move, by: str) -> dict:
+    """One move as the board shows it: the squares it stands on, what it took, a crowning."""
+    entry = {"uci": move.text, "san": move.text, "by": by}
+    if move.taken:
+        entry["took"] = [name_of(sq) for sq in move.taken]
+    if move.crowned:
+        entry["crowned"] = True
+    return entry
+
+
+def _finish(board: Board) -> None:
+    outcome = board.outcome()
+    if outcome == "no moves":
+        # The side to move has nothing left to play: the one who moved last won.
+        winner_white = not board.white_to_move
+        _state["result"] = "she won" if winner_white == _state["her_white"] else "the person won"
+    elif outcome:
+        _state["result"] = "draw"
+
+
+def _her_turn(board: Board) -> str:
+    if _state["result"] or board.white_to_move != _state["her_white"]:
+        return ""
+    chosen = best_move(board, _state["level"], _rng)
+    played = board.play(chosen)
+    _state["moves"].append(_entry(chosen, "her"))
+    _finish(board)
+    return played
+
+
+def new_game(person_plays: str = "white", level: str = "normal") -> dict:
+    """Start a game; returns her first move when she has white (white moves first)."""
+    board = Board.start()
+    _state.update(board=board, her_white=person_plays.lower() == "black", result="", moves=[])
+    _state["level"] = level if level in ("easy", "normal", "hard") else "normal"
+    her = _her_turn(board)
+    return {**_summary(board), "her_move": her}
+
+
+def move(text: str) -> dict:
+    """The person's move, then hers."""
+    board: Board | None = _state["board"]
+    if board is None:
+        return {"error": "no game: start one with checkers_new_game"}
+    if _state["result"]:
+        return {"error": "the game is over", **_summary(board)}
+    if board.white_to_move == _state["her_white"]:
+        return {"error": "it is her move", **_summary(board)}
+    chosen = board.parse(text)
+    if chosen is None:
+        legal = sorted(m.text for m in board.legal_moves())
+        must = board.legal_moves()[0].taken if board.legal_moves() else ()
+        return {
+            "error": f"not a legal move: {text}" + (" (taking is compulsory)" if must else ""),
+            "legal_moves": " ".join(legal),
+            **_summary(board),
+        }
+    yours = board.play(chosen)
+    _state["moves"].append(_entry(chosen, "you"))
+    _finish(board)
+    her = _her_turn(board)
+    return {"your_move": yours, "her_move": her, **_summary(board)}
+
+
+def board_state() -> dict:
+    """What the 3D board shows: every square, whose move, the moves and who made them."""
+    board: Board | None = _state["board"]
+    if board is None:
+        board = Board.start()
+        _state.update(board=board, her_white=False, result="", moves=[])
+    person_moves = board.white_to_move != _state["her_white"] and not _state["result"]
+    legal = board.legal_moves() if person_moves else []
+    return {
+        "squares": list(board.squares),
+        "her_white": _state["her_white"],
+        "white_to_move": board.white_to_move,
+        "moves": list(_state["moves"]),
+        "legal": sorted(m.text for m in legal),
+        "must_take": bool(legal and legal[0].taken),
+        "result": _state["result"],
+        "walk": _settings["walk"],
+        "sound": _settings["sound"],
+    }
+
+
+# How often she says something about an ordinary move: a person playing
+# talks now and then, not after every move.
+CHAT_CHANCE = 0.5
+# Seconds the board takes to show the moves with animations on, so she speaks
+# about a move once it has been seen.
+SHOW_S = {True: 5.0, False: 1.5}
+
+_settings: dict = {"walk": True, "sound": True}
+_telling: set = set()  # news on its way to her, kept alive until sent
+
+
+def _settings_file():
+    return _ctx.data_dir / "settings.json" if _ctx is not None else None
+
+
+def _load_settings() -> None:
+    path = _settings_file()
+    try:
+        if path is not None and path.exists():
+            _settings.update(json.loads(path.read_text("utf-8")))
+    except (OSError, ValueError):
+        pass
+
+
+def _save_settings() -> None:
+    path = _settings_file()
+    if path is None:
+        return
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(_settings), "utf-8")
+    except OSError:
+        pass
+
+
+async def _tell_her(text: str, *, speak: bool = True, delay_s: float = 0.0) -> None:
+    """Let her see what happened on the board; quiet when no conversation runs.
+
+    `speak` False adds it to what she knows without asking for a reply.
+    """
+    if _ctx is None:
+        return
+    if delay_s:
+        await asyncio.sleep(delay_s)
+    # The board picks its own moments, so the Director's debounce must not drop them (SDK 1.9).
+    takes = inspect.signature(_ctx.publish).parameters
+    newer = "paced" in takes or any(p.kind is p.VAR_KEYWORD for p in takes.values())
+    paced = {"paced": True} if newer else {}
+    try:
+        await _ctx.publish(text, kind="board", ttl_s=60, requires_reply=speak, **paced)
+    except RuntimeError:
+        pass
+
+
+def board_news(moves: list[dict], result: str, rng: random.Random = _rng) -> tuple[str, bool]:
+    """What she is told about the latest moves, and whether to answer out loud.
+
+    She always reacts to a piece taken, a new king or the end of the game;
+    about a quiet move she says something one time in two, like a person
+    at the board.
+    """
+    lines = []
+    worth = bool(result)
+    for m in moves:
+        who = "The person" if m["by"] == "you" else "You"
+        line = f"{who} played {m['san']}"
+        took = m.get("took") or []
+        if took:
+            line += ", taking " + ("a piece" if len(took) == 1 else f"{len(took)} pieces in one go")
+            worth = True
+        if m.get("crowned"):
+            line += ", and the piece became a king"
+            worth = True
+        lines.append(line + ".")
+    if result:
+        lines.append(f"The game is over: {result}.")
+    speak = worth or rng.random() < CHAT_CHANCE
+    ask = (
+        " React the way you would at a real board, in your own character, in one short line."
+        if speak
+        else " Just keep it in mind; no need to answer."
+    )
+    return "On the 3D draughts board: " + " ".join(lines) + ask, speak
+
+
+async def app_call(request: dict) -> dict:
+    """The 3D board's requests: {"op": "state" | "move" | "new" | "settings", ...}."""
+    op = request.get("op")
+    if op == "settings":
+        for key in ("walk", "sound"):
+            if isinstance(request.get(key), bool):
+                _settings[key] = request[key]
+                _save_settings()
+        return board_state()
+    if op == "new":
+        new_game(str(request.get("person_plays") or "white"), _state["level"])
+        await _tell_her(
+            "The person started a new game of draughts with you on the 3D board. Say something short to start."
+        )
+        return board_state()
+    if op == "move":
+        uci = str(request.get("uci") or "")
+        before = len(_state["moves"])
+        done = await asyncio.to_thread(move, uci)
+        if "error" in done:
+            return {**board_state(), "error": done["error"]}
+        text, speak = board_news(_state["moves"][before:], done["result"])
+        task = asyncio.get_running_loop().create_task(
+            _tell_her(text, speak=speak, delay_s=SHOW_S[bool(_settings["walk"])])
+        )
+        _telling.add(task)
+        task.add_done_callback(_telling.discard)
+        return board_state()
+    return board_state()
+
+
+class BoardWatch(Sensor):
+    """Keeps the plugin able to tell her about board moves while a conversation runs."""
+
+    name = "checkers board"
+
+    async def run(self, ctx: PluginContext) -> None:
+        await asyncio.Event().wait()
+
+
+async def checkers_new_game(
+    params: FunctionCallParams, person_plays: str = "white", level: str = "normal"
+):
+    """Start a new game of draughts (checkers) with the person; any game in progress is dropped.
+
+    Args:
+        person_plays: "white" or "black", the side the person takes; white moves first.
+        level: "easy", "normal" or "hard": how well she plays.
+    """
+    await params.result_callback(new_game(person_plays, level))
+
+
+async def checkers_move(params: FunctionCallParams, move_text: str):
+    """Play the person's draughts move, then make hers; returns both and the board.
+
+    Args:
+        move_text: The person's move as squares, e.g. "c3-d4", or a capture "c3:e5", or a chain "c3:e5:g3". Taking is compulsory.
+    """
+    await params.result_callback(move(move_text))
+
+
+async def checkers_board(params: FunctionCallParams):
+    """Show the current draughts game: the board, the recent moves, the result if over."""
+    board = _state["board"]
+    await params.result_callback(_summary(board) if board else {"error": "no game in progress"})
+
+
+async def checkers_resign(params: FunctionCallParams):
+    """The person resigns the draughts game."""
+    board = _state["board"]
+    if board is None or _state["result"]:
+        await params.result_callback({"error": "no game in progress"})
+        return
+    _state["result"] = "she won (the person resigned)"
+    await params.result_callback(_summary(board))
+
+
+async def checkers_tile() -> dict:
+    """The "Checkers" tile: whose move, and the last moves."""
+    board = _state["board"]
+    if board is None:
+        return {"value": "—", "caption": ""}
+    if _state["result"]:
+        value = _state["result"]
+    else:
+        value = "her move" if board.white_to_move == _state["her_white"] else "your move"
+    return {"value": value, "caption": " ".join(board.history[-6:])}
+
+
+TITLE = {"en": "Checkers", "uk": "Шашки", "ru": "Шашки"}
+
+# The page's buttons she may point at, each marked `data-aiko` in page/index.html.
+PLACES = {
+    "new_white": {"en": "New game as white", "uk": "Нова партія білими", "ru": "Новая партия белыми"},
+    "new_black": {"en": "New game as black", "uk": "Нова партія чорними", "ru": "Новая партия чёрными"},
+    "sound": {"en": "Sound", "uk": "Звук", "ru": "Звук"},
+    "animations": {"en": "Animations", "uk": "Анімації", "ru": "Анимации"},
+}
+
+
+def register(ctx: PluginContext) -> None:
+    """Entry point named in plugin.toml."""
+    global _ctx
+    _ctx = ctx
+    _load_settings()
+    ctx.add_tool(checkers_new_game)
+    ctx.add_tool(checkers_move)
+    ctx.add_tool(checkers_board)
+    ctx.add_tool(checkers_resign)
+    ctx.add_widget("game", TITLE, checkers_tile)
+    ctx.add_sensor(BoardWatch())
+    if PAGE.exists():
+        page = PAGE.read_text("utf-8")
+        try:
+            # SDK 1.16: spots of the page she may point at ("where do I start a new game?").
+            ctx.add_app("board", TITLE, page, app_call, places=PLACES)
+        except TypeError:
+            ctx.add_app("board", TITLE, page, app_call)
