@@ -52,6 +52,7 @@ export function newShot(before: TableState | null, after: TableState): Record<st
 /** What the friend's companion hears at home when the battle ends. */
 export function homeNews(before: TableState | null, after: TableState, seat: string): Record<string, unknown> | null {
   if (!seat || after.view.winner === undefined || after.view.winner < 0 || (before && before.view.winner >= 0)) return null;
+  if (sideOf(after, seat) < 0) return null;
   const won = after.view.winner === sideOf(after, seat);
   return { op: 'news', event: 'game', outcome: won ? 'your side won' : 'your side lost' };
 }

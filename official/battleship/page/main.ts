@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { Player } from '../../chess/page/player';
 import { Sounds } from '../../chess/page/sounds';
 import { TableClient, type Aiko } from '../../_table/client.ts';
-import { figureFor } from '../../_table/figures.ts';
+import { figureFor, placeLabel } from '../../_table/figures.ts';
 import type { Seat, TableState } from '../../_table/seats.ts';
 import { myTurn } from '../../_table/seats.ts';
 import { SIZE, canFire, cellAt, cellName, homeNews, letters, mySide, newShot, sideOf } from './logic.ts';
@@ -27,8 +27,6 @@ const lang = aiko.lang === 'uk' || aiko.lang === 'ru' ? aiko.lang : 'en';
 const TILE = 0.2;
 const SEA = SIZE * TILE;
 const GAP = 0.55;
-// Lowest a seat's name may sit, in px: below the status line and the sound button.
-const LABEL_TOP = 96;
 const sounds = new Sounds();
 let soundOn = localStorage.getItem('aiko.battleship.sound') !== 'off';
 
@@ -482,8 +480,7 @@ function frame(): void {
     projected.copy(figure.at).setY(0.95).project(camera);
     const x = ((projected.x + 1) / 2) * window.innerWidth;
     const y = ((1 - projected.y) / 2) * window.innerHeight;
-    figure.label.style.left = `${Math.min(window.innerWidth - 70, Math.max(70, x))}px`;
-    figure.label.style.top = `${Math.max(LABEL_TOP, y)}px`;
+    placeLabel(figure.label, x, y);
   }
   renderer.render(scene, camera);
   requestAnimationFrame(frame);

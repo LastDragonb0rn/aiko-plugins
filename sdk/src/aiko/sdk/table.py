@@ -161,3 +161,19 @@ class Table:
 
     def view(self) -> list[dict]:
         return [s.view() for s in self.seats]
+
+
+def two_sides(seats: list[Seat]) -> list[list[str]]:
+    """Seats split into sides for a game of two sides (SDK 1.22).
+
+    Each person with the companion they brought is one side; the owner
+    sitting alone with her plays against her. More than two people give
+    more than two sides, which a two-sided game refuses to start.
+    """
+    groups: dict[str, list[str]] = {}
+    for s in seats:
+        groups.setdefault(s.by, []).append(s.id)
+    teams = list(groups.values())
+    if len(teams) == 1 and len(teams[0]) == 2:
+        return [[teams[0][0]], [teams[0][1]]]
+    return teams

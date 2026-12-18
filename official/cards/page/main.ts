@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { Player } from '../../chess/page/player';
 import { Sounds } from '../../chess/page/sounds';
 import { TableClient, type Aiko } from '../../_table/client.ts';
-import { figureFor } from '../../_table/figures.ts';
+import { figureFor, placeLabel } from '../../_table/figures.ts';
 import {
   aroundMe,
   cardFace,
@@ -38,8 +38,6 @@ declare global {
 
 const GAME = (document.body.dataset.game === 'durak' ? 'durak' : 'poker') as 'poker' | 'durak';
 const FLY_MS = 380;
-// Lowest a seat's name may sit, in px: below the status line and the sound button.
-const LABEL_TOP = 110;
 const aiko = window.aiko;
 const sounds = new Sounds();
 const client = new TableClient(aiko, { key: 'cards', text, show: (state, before) => show(state, before), news: homeNews });
@@ -439,11 +437,9 @@ function frame(): void {
   for (const figure of figures.values()) {
     figure.player.update(dt, 0, 0, 0);
     projected.copy(figure.at).setY(1.05).project(camera);
-    // Far seats sit near the top edge: keep their names on screen, under the status line.
     const x = ((projected.x + 1) / 2) * window.innerWidth;
     const y = ((1 - projected.y) / 2) * window.innerHeight;
-    figure.label.style.left = `${Math.min(window.innerWidth - 70, Math.max(70, x))}px`;
-    figure.label.style.top = `${Math.max(LABEL_TOP, y)}px`;
+    placeLabel(figure.label, x, y);
   }
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
