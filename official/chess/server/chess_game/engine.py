@@ -8,6 +8,7 @@ beating anyone strong.
 
 from __future__ import annotations
 
+import math
 import random
 import re
 from dataclasses import dataclass, field
@@ -392,3 +393,31 @@ def best_move(board: Board, level: str = "normal", rng: random.Random | None = N
     if best is None:
         raise ValueError("no legal moves")
     return best[1]
+
+
+# How far the bar looks ahead: her "normal" depth, fast enough after every move.
+BAR_DEPTH = 2
+# Lichess's curve from centipawns to the chance of winning (lichess.org/page/accuracy).
+_WIN_SLOPE = 0.00368208
+
+
+def white_share(board: Board, depth: int = BAR_DEPTH) -> int:
+    """White's chance of winning, 0-100, for the "who is winning" bar.
+
+    A short search from the side to move, turned to white's point of view,
+    then the Lichess curve: equal is 50, a knight up is about 77, mate is 100
+    or 0. A drawn finish is 50.
+    """
+    moves = board.legal_moves()
+    if not moves:
+        if not board.in_check():
+            return 50
+        return 0 if board.white_to_move else 100
+    score = _search(board, depth, -MATE * 2, MATE * 2)
+    if not board.white_to_move:
+        score = -score
+    if abs(score) >= MATE:
+        return 100 if score > 0 else 0
+    score = max(-2000, min(2000, score))
+    share = 50 + 50 * (2 / (1 + math.exp(-_WIN_SLOPE * score)) - 1)
+    return max(1, min(99, round(share)))

@@ -21,6 +21,7 @@ import { Sounds } from './sounds';
 import { boardPlayers } from './player';
 import type { Player } from './player';
 import { text } from './words';
+import { showBar } from './winbar';
 
 declare global {
   interface Window {
@@ -53,6 +54,9 @@ interface GameState {
   legal: string[];
   result: string;
   error?: string;
+  /** Whether the "who is winning" bar is on, and white's chance of winning (0-100). */
+  bar?: boolean;
+  white_share?: number | null;
 }
 
 const POLL_MS = 1500;
@@ -638,6 +642,11 @@ async function apply(next: GameState, ticket = replay.ticket()): Promise<void> {
     walkOn = next.walk;
     showWalk();
   }
+  if (typeof next.bar === 'boolean' && next.bar !== barOn) {
+    barOn = next.bar;
+    showBarButton();
+    if (!barOn) drawBar(next);
+  }
   if (typeof next.sound === 'boolean' && next.sound !== sounds.on) {
     sounds.on = next.sound;
     showSound();
@@ -648,6 +657,8 @@ async function apply(next: GameState, ticket = replay.ticket()): Promise<void> {
   showStatus();
   await shown;
   busy = replay.busy;
+  // After the moves are shown, so the bar never gives a move away early.
+  if (state === next) drawBar(next);
   if (ended && !fresh && state === next) celebrate(next.result);
   else if (next.check && !fresh && state === next && next.moves.length !== checkShown) sounds.play('check');
   if (next.check) checkShown = next.moves.length;
@@ -738,6 +749,37 @@ soundButton.addEventListener('click', () => {
 showSound();
 // Audio may start only after a tap.
 window.addEventListener('pointerdown', () => sounds.unlock());
+
+/** Whether the "who is winning" bar is shown (the plugin keeps the choice). */
+let barOn = true;
+const barView = {
+  bar: document.getElementById('winbar')!,
+  fill: document.querySelector<HTMLElement>('#winbar .white')!,
+  label: document.getElementById('winlabel')!,
+};
+function drawBar(game: GameState): void {
+  const share = barOn ? game.white_share : null;
+  const white = typeof share === 'number' ? share : 50;
+  showBar(barView, share, !game.her_white, text('White {white}%, black {black}%', { white: String(white), black: String(100 - white) }));
+}
+const barButton = document.querySelector<HTMLButtonElement>('[data-bar]')!;
+function showBarButton(): void {
+  barButton.textContent = text(barOn ? 'Who is winning: on' : 'Who is winning: off');
+  barButton.setAttribute('aria-pressed', String(barOn));
+}
+barButton.addEventListener('click', () => {
+  barOn = !barOn;
+  showBarButton();
+  if (state) drawBar(state);
+  void window.aiko.call({ op: 'settings', bar: barOn }).then((next) => {
+    const game = next as unknown as GameState;
+    if (state && typeof game.white_share !== 'undefined') {
+      state = { ...state, white_share: game.white_share, bar: game.bar };
+      drawBar(state);
+    }
+  });
+});
+showBarButton();
 
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-new]')) {
   button.textContent = text(button.dataset.new === 'white' ? 'New game: I play white' : 'New game: I play black');

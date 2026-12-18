@@ -297,3 +297,64 @@ def test_the_board_offers_its_places_and_still_loads_on_an_older_core(monkeypatc
     old = _Ctx(old=True)
     chess.register(old)
     assert old.apps == {"board": None}
+
+
+# ---- who is winning (the bar beside the board, roadmap 6.5.4) -------------------------
+
+
+def _board_from(placement, white_to_move=True):
+    board = engine.Board()
+    for name, piece in placement.items():
+        board.squares[engine.square(name)] = piece
+    board.white_to_move = white_to_move
+    board.castling = ""
+    return board
+
+
+def test_the_bar_is_even_at_the_start_and_leans_to_the_side_with_more():
+    assert 45 <= engine.white_share(engine.Board.start()) <= 55
+    queen_up = _board_from({"e1": "K", "e8": "k", "d1": "Q", "a2": "P", "h7": "p"})
+    assert engine.white_share(queen_up) >= 90
+    assert engine.white_share(_board_from({"e1": "K", "e8": "k", "d8": "q"})) <= 10
+
+
+def test_the_bar_is_full_on_mate_and_half_on_stalemate():
+    # Fool's mate: white is mated.
+    board = engine.Board.start()
+    for san in ("f3", "e5", "g4", "Qh4#"):
+        board.play(board.parse(san))
+    assert engine.white_share(board) == 0
+    stalemate = _board_from({"a8": "k", "b6": "Q", "c7": "K"}, white_to_move=False)
+    assert engine.white_share(stalemate) == 50
+
+
+def test_the_board_and_she_get_the_same_numbers():
+    chess.new_game("white")
+    state = chess.board_state()
+    assert state["bar"] is True and 40 <= state["white_share"] <= 60
+    summary = chess._summary(chess._state["board"])
+    assert "your chances" in summary["standing"]
+
+
+def test_the_bar_can_be_turned_off(monkeypatch):
+    monkeypatch.setattr(chess, "_ctx", None)
+    chess.new_game("white")
+    asyncio_run(chess.app_call({"op": "settings", "bar": False}))
+    try:
+        assert chess.board_state()["white_share"] is None
+    finally:
+        asyncio_run(chess.app_call({"op": "settings", "bar": True}))
+
+
+def test_a_big_swing_is_worth_a_word():
+    moves = [{"san": "Nf3", "by": "you"}]
+    text, speak = chess.board_news(moves, "", rng=random.Random(1), swing=(50, 85))
+    assert "turned for you" in text and "50% to 85%" in text and speak
+    text, _ = chess.board_news(moves, "", rng=random.Random(1), swing=(50, 60))
+    assert "turned" not in text
+
+
+def asyncio_run(coro):
+    import asyncio
+
+    return asyncio.run(coro)
