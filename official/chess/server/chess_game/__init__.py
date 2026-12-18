@@ -308,6 +308,15 @@ async def chess_tile() -> dict:
     return {"value": value, "caption": " ".join(board.history[-6:])}
 
 
+# The page's buttons she may point at, each marked `data-aiko` in page/index.html.
+PLACES = {
+    "new_white": {"en": "New game as white", "uk": "Нова партія білими", "ru": "Новая партия белыми"},
+    "new_black": {"en": "New game as black", "uk": "Нова партія чорними", "ru": "Новая партия чёрными"},
+    "sound": {"en": "Sound", "uk": "Звук", "ru": "Звук"},
+    "animations": {"en": "Animations", "uk": "Анімації", "ru": "Анимации"},
+}
+
+
 def register(ctx: PluginContext) -> None:
     """Entry point named in plugin.toml."""
     global _ctx
@@ -320,9 +329,10 @@ def register(ctx: PluginContext) -> None:
     ctx.add_widget("game", {"en": "Chess", "uk": "Шахи", "ru": "Шахматы"}, chess_tile)
     ctx.add_sensor(BoardWatch())
     if PAGE.exists():
-        ctx.add_app(
-            "board",
-            {"en": "Chess", "uk": "Шахи", "ru": "Шахматы"},
-            PAGE.read_text("utf-8"),
-            app_call,
-        )
+        title = {"en": "Chess", "uk": "Шахи", "ru": "Шахматы"}
+        page = PAGE.read_text("utf-8")
+        try:
+            # SDK 1.16: spots of the page she may point at ("where do I start a new game?").
+            ctx.add_app("board", title, page, app_call, places=PLACES)
+        except TypeError:
+            ctx.add_app("board", title, page, app_call)

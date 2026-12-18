@@ -261,3 +261,39 @@ def test_she_speaks_up_on_any_capture_and_on_half_the_quiet_moves():
     coin = random.Random(0)
     coin.random = lambda: 0.45
     assert chess.board_news([{"uci": "e2e4", "san": "e4", "by": "you"}], "", coin)[1] is True
+
+
+class _Ctx:
+    """Records what the plugin registers; `old` plays a Core before SDK 1.16."""
+
+    def __init__(self, old=False):
+        self.old = old
+        self.apps = {}
+
+    def __getattr__(self, name):
+        return lambda *args, **kwargs: None
+
+    def add_app(self, app_id, title, page, call, **kwargs):
+        if self.old and kwargs:
+            raise TypeError("unexpected keyword argument 'places'")
+        self.apps[app_id] = kwargs.get("places")
+
+
+def test_every_place_she_can_point_at_is_marked_in_the_page():
+    page = (ROOT.parent / "page" / "index.html").read_text("utf-8")
+    for name, words in chess.PLACES.items():
+        assert f'data-aiko="{name}"' in page
+        assert set(words) == {"en", "uk", "ru"}
+
+
+def test_the_board_offers_its_places_and_still_loads_on_an_older_core(monkeypatch, tmp_path):
+    page = tmp_path / "board.html"
+    page.write_text("<p>board</p>", "utf-8")
+    monkeypatch.setattr(chess, "PAGE", page)
+    monkeypatch.setattr(chess, "_load_settings", lambda: None)
+    new = _Ctx()
+    chess.register(new)
+    assert new.apps == {"board": chess.PLACES}
+    old = _Ctx(old=True)
+    chess.register(old)
+    assert old.apps == {"board": None}
