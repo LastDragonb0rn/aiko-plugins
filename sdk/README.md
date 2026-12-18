@@ -21,8 +21,8 @@ def register(ctx: PluginContext) -> None:
     ctx.add_tool(roll)
 ```
 
-Version 1.17 of the plugin API: a plugin declares the versions it was
-written for in `plugin.toml` (`aiko_api = ">=1.17,<2.0"`). How a plugin
+Version 1.18 of the plugin API: a plugin declares the versions it was
+written for in `plugin.toml` (`aiko_api = ">=1.18,<2.0"`). How a plugin
 is laid out, packed and listed in the store: this repository's README and
 `official/` for worked examples.
 

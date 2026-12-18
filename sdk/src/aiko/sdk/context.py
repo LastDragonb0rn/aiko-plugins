@@ -717,6 +717,38 @@ class PluginContext:
             raise RuntimeError("no scheduler here: the plugin is not running inside Core") from None
         return await jobs.start(self.plugin_id, self.jobs[name], data, max(0.0, delay_s))
 
+    # ---- SDK 1.18 -----------------------------------------------------------
+
+    async def think(self, request: str, *, as_her: bool = False) -> str:
+        """Ask her brain for a small text task, in the background (SDK 1.18).
+
+        Needs `brain = ["think"]` under `[permissions]`. For work that needs
+        words but no conversation, such as a summary written while nobody
+        listens (best from a `heavy` job). Each request is a call of its own,
+        never in a conversation's context; it waits while anyone is talking
+        and runs one at a time with other plugins' requests. A plugin gets 30
+        an hour; a request is at most 32,000 characters, the answer at most
+        4,000.
+
+        Args:
+            request: What to do, with the text it needs.
+            as_her: Answer as her character (her persona's instruction);
+                otherwise a plain assistant does the task.
+
+        Returns:
+            The answer's text.
+        """
+        if "think" not in self.permissions.get("brain", []):
+            raise PermissionError(
+                f"Plugin '{self.plugin_id}' must declare brain = [\"think\"] "
+                "under [permissions] in plugin.toml"
+            )
+        try:
+            from companion.pluginhost import thinking
+        except ImportError:
+            raise RuntimeError("no brain here: the plugin is not running inside Core") from None
+        return await thinking.think(self.plugin_id, request, as_her=as_her)
+
     def on_unload(self, listener: UnloadListener) -> None:
         """Be told when this copy of the plugin is replaced or turned off.
 
