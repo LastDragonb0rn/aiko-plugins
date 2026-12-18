@@ -20,6 +20,8 @@ jobs:
       - uses: astral-sh/setup-uv@v7
       - run: uv run pytest -q
       - run: uv run aiko-registry validate
+      - name: The starter plugin passes its own tests with the public SDK only
+        run: uv run --no-project --with ./sdk --with pytest pytest -q template/tests
       - run: uv run aiko-registry index --serial 0 -o /tmp/index.json
       - name: Check the bytes behind changed listings
         env:

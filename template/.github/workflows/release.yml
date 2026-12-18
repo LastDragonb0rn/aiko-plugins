@@ -1,0 +1,13 @@
+# Push a tag v<version> (the version in plugin.toml) to release the plugin;
+# then list it with `aiko-registry ingest` (docs/WRITING.md, step 6).
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+jobs:
+  release:
+    uses: LastDragonb0rn/aiko-plugins/.github/workflows/plugin-release.yml@main

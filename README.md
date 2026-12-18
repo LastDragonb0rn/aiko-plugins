@@ -14,11 +14,13 @@ plugins/<id>/plugin.json             what the plugin is (names in en/uk/ru, lice
 plugins/<id>/versions/<version>.json one release: tag, commit, url, sha256, size, permissions
 revocations.json                     versions Core must stop offering and turn off
 official/<id>/                       sources of Aiko's own plugins
-sdk/                                 the plugin API as a pip package (aiko-sdk), generated from Aiko's source
+sdk/                                 the plugin API as a pip package (aiko-sdk on PyPI), generated from Aiko's source
+template/                            a starter plugin to copy
+docs/WRITING.md                      the guide: write a plugin, test it, put it in the store
 policy/                              reserved ids, licences, size limit, official publishers
 keys/index-keys.json                 public keys that sign the index
 aiko_registry/                       the tools: pack, validate, ingest, verify, index
-.github/workflows/                   release (shared), official release, check, publish
+.github/workflows/                   release (shared), official release, check, publish, sdk release
 ```
 
 ## The index Core reads
@@ -62,6 +64,10 @@ kept on the `signed` branch (`v1/index.json`), so it can also be read from git:
   installed.
 
 ## Listing a plugin
+
+New to plugins? Start with [Write a plugin](docs/WRITING.md) and the
+starter [`template/`](template); `pip install aiko-sdk` is all you need to
+write and test one.
 
 1. **Put the plugin in a public GitHub repository**: `plugin.toml` at the root
    (or in a folder), the layout from Aiko's `docs/PLUGINS.md`. A licence from

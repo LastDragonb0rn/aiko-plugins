@@ -1,0 +1,12 @@
+# Only for writing and testing the plugin; Aiko itself reads plugin.toml.
+[project]
+name = "my-plugin"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = []
+
+[dependency-groups]
+dev = ["aiko-sdk>=1.18", "pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

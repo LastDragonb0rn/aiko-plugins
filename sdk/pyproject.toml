@@ -11,6 +11,11 @@ dependencies = [
     "loguru",
 ]
 
+[project.urls]
+Guide = "https://github.com/LastDragonb0rn/aiko-plugins/blob/main/docs/WRITING.md"
+Reference = "https://github.com/LastDragonb0rn/aiko-plugins/blob/main/sdk/PLUGINS.md"
+Source = "https://github.com/LastDragonb0rn/aiko-plugins/tree/main/sdk"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

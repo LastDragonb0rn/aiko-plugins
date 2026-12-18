@@ -1,0 +1,640 @@
+<!-- Generated from LastDragonb0rn/aisuka docs/PLUGINS.md by scripts/export_sdk.py. Do not edit. -->
+
+# Plugins
+
+A plugin adds to Aiko without touching the core: a sensor that feeds her
+events, a processor in the voice pipeline, a tool she can call. This page is
+for people writing one: the reference to every part of the SDK. To start,
+follow the step-by-step guide
+[Write a plugin](https://github.com/LastDragonb0rn/aiko-plugins/blob/main/docs/WRITING.md)
+and copy its `template/`.
+
+What exists today: the SDK, the loader, the settings and profiles it reads,
+the `.aiko` package format, the store and the plugin pages in the app, and
+service providers: a plugin can be her voice, her ears or her search engine.
+
+## Where plugins live
+
+| Directory | What goes there |
+|---|---|
+| `server/plugins/` | Plugins that ship with the project (`chime`, the example) |
+| `~/.aiko/plugins/` | Plugins you install. `$AIKO_HOME` moves the whole `~/.aiko` |
+
+One plugin per subdirectory. A plugin is found when its directory has a
+`plugin.toml`, and loaded only when it is enabled in the settings.
+
+## Layout
+
+```
+my-plugin/
+├── plugin.toml
+└── server/
+    └── my_plugin/
+        └── __init__.py      # defines register(ctx), and optionally Config
+└── client/                  # optional: a part of the hub, see "The client part"
+    └── index.js
+```
+
+## The manifest
+
+```toml
+[plugin]
+id = "twitch-chat"              # lowercase letters, digits, dashes
+name = "Twitch chat"
+version = "1.0.0"
+author = "nazar"
+description = "Reads Twitch chat to her."
+aiko_api = ">=1.0,<2.0"       # the SDK versions this was written for
+kind = "code"                   # or "declarative": data only, no entry.server
+experimental = false            # true: the app labels it "Experimental" (SDK 1.7)
+
+[entry]
+server = "twitch_chat:register" # module:function, inside server/
+client = "client/index.js"      # optional, an ES module the hub imports
+device = "twitch_pc:register"   # optional, inside device/: runs on the app's PC (SDK 1.7)
+
+[permissions]                   # shown before it is enabled; not enforced yet
+network = ["irc.chat.twitch.tv"]
+events = ["publish"]
+
+[dependencies]
+plugins = []                    # ids of plugins that must load first
+python = ["humanize==4.11.0"]   # Python packages from PyPI, each pinned, the whole set
+```
+
+**Sandbox.** With `sandbox: true` in the plugin's settings (`aiko.yaml` /
+`~/.aiko`), the plugin runs in a Python process of its own
+(`companion/pluginhost/sandbox/`): it can import `aiko.sdk` and its own
+packages, never `companion`, and Core talks to it in JSON lines over the
+process's stdin and stdout. Core registers stand-ins for what it brought: tools
+(same names, parameters and descriptions), sensors and their `ctx.publish`
+events, board widgets, command steps and triggers (`ctx.fire_trigger` asks
+Core), buttons, apps, the status line, and settings (the plugin's own model
+checks a change; `live` ones reach `on_settings_changed`). A call that fails
+or a process that stopped comes back as an error. The process gets none of
+Core's environment variables (no tokens or keys), only `AIKO_HOME` for
+`ctx.data_dir`; what it prints goes to Core's log. Pipeline stages, voices,
+ears, mood models, chat sources, web search and image providers run inside
+her pipeline or hand Core objects, so they cannot be sandboxed: such a plugin
+fails its load with "a sandboxed plugin cannot bring ...". `ctx.screen`,
+`ctx.gpu` and `ctx.device` are not available in the sandbox yet (roadmap
+6.2.3).
+
+Limits (`sandbox/guard.py`, Python audit hooks, before the plugin's code
+runs): it may connect only to the hosts in its manifest's `[permissions]
+network` (`host` or `*.example.com`), and listen on none; read only Python
+code (the standard library, installed packages, `aiko.sdk`, its own folder)
+and its data folder, never the rest of Core's folder (`.env`); write,
+rename and delete only in `ctx.data_dir` (its temporary files go to
+`ctx.data_dir/.tmp`); start no other program and load no native library
+through `ctypes`; and use at most 2 GB of memory (a POSIX limit, or a
+Windows job object that also stops child processes and ends the plugin with
+Core). Audit hooks do not stop compiled code, which is why the registry
+refuses `native-code` plugins.
+
+**Python packages.** `[dependencies] python` lists every package the plugin
+needs that Core does not ship, its own dependencies included, each pinned
+`name==version` (nothing is resolved). Core takes each as a wheel from PyPI,
+checks the SHA-256 PyPI lists, and unpacks it into
+`~/.aiko/plugin-deps/<id>/<version>/` before the plugin loads; nothing is
+built and no install script runs, so a package without a wheel for the
+machine fails the plugin with a clear error. That folder goes on the end of
+`sys.path`: where Core has the same package, Core's copy is imported. An
+update removes the folders of older versions. The store marks such a plugin
+"Installs Python packages" (`companion/pluginhost/pydeps.py`).
+
+A manifest with mistakes is reported with all of them at once.
+
+## The code
+
+A plugin imports from `aiko.sdk` only. `companion.*` is the implementation
+and changes without notice.
+
+The SDK is also its own package, `aiko-sdk`, so a plugin can be written and
+tested without Aiko:
+
+```
+pip install aiko-sdk
+```
+
+That copy is generated from `server/aiko/` by `scripts/export_sdk.py`
+(`python scripts/export_sdk.py ../aiko-plugins/sdk`, `--check` to see if it
+is stale) and published on PyPI by aiko-plugins' `sdk-release.yml` when
+its version changes; this page goes with it as `sdk/PLUGINS.md`. Nothing under `server/aiko/` may import `companion` at module
+level; a call that needs Core says so (`RuntimeError: ... not running inside
+Core`). `server/tests/test_sdk_standalone.py` runs the SDK with the core
+blocked.
+
+```python
+from pydantic import Field
+
+from aiko.sdk import PluginConfig, PluginContext, Priority, Sensor, Slot, live
+
+
+class Config(PluginConfig):
+    channel: str                                  # applied on restart
+    min_gap_s: float = live(Field(20.0, ge=1.0))  # applied while she runs
+
+
+class TwitchChatSensor(Sensor):
+    async def run(self, ctx: PluginContext) -> None:
+        async for msg in read_chat(ctx.config.channel):
+            await ctx.publish(f"{msg.author}: {msg.text}", kind="message",
+                              priority=Priority.LOW, ttl_s=30)
+
+
+def register(ctx: PluginContext) -> None:
+    ctx.add_sensor(TwitchChatSensor())
+    ctx.add_stage(ProfanityFilter, slot=Slot.BEFORE_TTS)
+    ctx.add_tool(read_last_donation)
+    ctx.on_settings_changed(lambda config: ...)
+```
+
+What `register` can add:
+
+- **`add_sensor(sensor)`**: a `Sensor` whose `run(ctx)` runs once, from the
+  first conversation until the last one ends, and reports with
+  `ctx.publish(...)`; each event goes to the newest live conversation, also
+  from a plugin installed or updated while that conversation runs. Events
+  go to the Director, so they obey the same rules as built-in ones about
+  interrupting her and about staying fresh. A plugin that already picks its
+  own moments to make her speak passes `paced=True` (SDK 1.9) and skips the
+  Director's per-source debounce and per-minute budget.
+  A sensor with `always = True` (SDK 1.14) runs from the plugin's load
+  until it unloads, conversation or not: a watcher for when the owner steps
+  away. With no conversation `ctx.publish` raises `RuntimeError`; use
+  **`await ctx.tell_owner(text)`**, which speaks in a running conversation
+  and otherwise writes the owner a private message in Discord or Telegram
+  (short plain text in her language, one per minute per plugin, False when
+  nobody could be told). The text goes out as written, with nothing in
+  front, so write it as her line. A live check holds these messages
+  (`POST /api/hub/plugin-messages/hold` with `minutes`): logged, never sent.
+- **The character's gender** (SDK 1.15): the owner may switch to a male
+  character (Jarvis), and Russian and Ukrainian mark gender in the past
+  tense and on short adjectives. Write a line about the character once,
+  with `{female|male}` choices, female first: `"ты {сама|сам} нажа{ла|л}"`,
+  `"{она|он} загадывает"`. Core resolves them for the active character in
+  `ctx.publish` and `ctx.tell_owner` text, in a game's title and pitch
+  (`add_game`), and in the plugin's name and description in the store and
+  in Settings → Plugins (`"{She|He} rolls dice"`), each time the text is
+  used, so a profile switch needs no reload. For any other text, `aiko.sdk.gendered(text)` resolves the
+  choices and `aiko.sdk.character_gender()` says `"female"` or `"male"`
+  (`"female"` outside Core and in the sandbox, which cannot see Core: a
+  sandboxed plugin leaves the choices in what it sends, and Core resolves
+  them). aiko-plugins' tests fail on a gendered word in a plugin's string
+  that is not such a choice (case D119).
+- **`add_stage(factory, slot=..., priority=0)`**: a Pipecat `FrameProcessor`,
+  built fresh for every session by calling `factory()`, inserted at a named
+  slot. Higher priority goes first within a slot.
+- **`add_tool(function)`**: a tool with the same contract as a built-in one:
+  async, first parameter `params`, the docstring is what the model reads. A
+  built-in tool of the same name wins.
+- **`add_voiceprint_backend(name, factory)`**: another way of telling voices
+  apart. `factory()` returns an `aiko.sdk.VoiceprintBackend`: a `model`
+  name and one method, `embed(audio, sample_rate, num_channels)`, raw 16-bit
+  PCM in and a unit-length vector (or None) out. It is called from a worker
+  thread, so it may block. The user picks it by setting `identity_backend` to
+  `name`. Enrolment, matching, the minimum turn length and filing memory by
+  person stay in the core. Voices are stored under `model`, so changing what
+  the vectors mean means changing `model` too.
+- **`add_mood_model(name, factory)`**: another way for her mood to move.
+  `factory(profile)` gets the persona's `aiko.sdk.MoodProfile` and returns
+  an `aiko.sdk.MoodModel`: events in (`observe`), a valence/arousal state
+  and per-person affinity out, plus a JSON `snapshot`/`restore`. The user
+  picks it by setting `mood_backend` to `name`. Saving it, the line the model
+  reads, the avatar and the hub stay in the core; see `docs/MOOD.md`.
+- **`add_chat_source(name, factory)`**: no longer used. It offered a
+  live-stream chat to read (SDK 1.3); Core stopped reading stream chat on
+  2026-12-15 (no streams), so a source registered now is never started and
+  the load logs a warning. The call stays so older plugins still load.
+- **`add_tts_provider(name, factory)`**: another voice for her (SDK 1.4).
+  `factory(voice, speed)` returns a Pipecat `TTSService`; the user picks it by
+  setting `tts_provider` to `name`. Sentence splitting, stress, emotion tags
+  and interruptions stay in the core. A name no loaded plugin offers falls
+  back to the usual voice, with a warning in the log.
+- **`add_stt_provider(name, factory)`**: other ears (SDK 1.4). `factory()`
+  returns a Pipecat `STTService` that hears Russian; picked by setting
+  `stt_engine` to `name`. VAD, turn-taking and voice prints stay in the core.
+- **`add_web_search(name, search)`**: another engine behind her `web_search`
+  tool (SDK 1.4). `await search(query, max_results)` returns a list of
+  `{"title", "url", "snippet"}`; picked by setting `web_search_backend` to
+  `name`. Only http(s) links are kept, and the results reach her with the
+  same "strangers' words" note as the built-in search.
+- **`add_widget(id, title, read, size="s")`**: a tile for the app's "Today"
+  board (SDK 1.5). `await read()` returns any of `value` (big text),
+  `caption` and `lines` (up to 8); the app polls it about once a minute and
+  draws it in the board's own look. `title` is a string or
+  `{"en", "uk", "ru"}`. The person adds it from "Add a widget"; Core cuts
+  what a tile cannot hold.
+- **`add_command_step(name, label, run, hint="")`**: a kind of step for the
+  owner's commands (SDK 1.5), saved as `<plugin id>.<name>`. `run(value)`
+  gets the value with `{time}` and the rest filled in, runs in a worker
+  thread, and returns what was done; an exception stops the command and is
+  reported like a built-in step's.
+- **`add_trigger(name, label)`** and **`await fire_trigger(name)`**: something
+  that starts the owner's commands (SDK 1.5). The command editor offers it as
+  "Also starts when"; `fire_trigger` runs every enabled command set to it and
+  returns their results.
+- **`add_image_provider(name, draw)`**: another way for her to draw pictures
+  (SDK 1.6). `await draw(prompt, width, height)` returns PNG, JPEG or WebP
+  bytes; the prompt is English. Picked by setting `image_provider` to
+  `name`; with `auto` (the default) the first plugin provider wins over the
+  built-in Pollinations. Saving to her folder, showing it in the app and
+  sending it in chat stay in the core.
+- **`on_settings_changed(listener)`**: called with the new `Config` when a
+  `live` setting changes.
+
+SDK 1.7 adds what a plugin needs to act on the PC you sit at and to rent a
+GPU, and a card in the app:
+
+- **`ctx.screen.look()`**: a screenshot of the PC with the desktop app (or of
+  Core's own screen), as a `Shot` (`jpeg`, `width`, `height`), or None with
+  `ctx.screen.blind` saying why (no PC lent, the screen kept private).
+  Needs `screen = ["look"]` under `[permissions]`.
+- **`ctx.screen.click(x, y)`** (SDK 1.13): left-click the point at fractions
+  (x, y) of the last picture, within 15 s of it. Her hands do it (roadmap
+  A1): logged, shown on the badge, refused while her hands are stopped or an
+  off-limits program is in front; False with `blind` saying why. Needs
+  `screen = ["look", "click"]`; the store says «Clicks on the screen».
+- **`ctx.device`**: the plugin's part on the PC with the desktop app (below).
+  `await ctx.device.send(data)` (raises `DeviceUnavailable` when that PC is
+  not there), `on_message(listener)`, `on_connection(listener)`,
+  `connected`, `pc_name`, `status`. Needs `entry.device`.
+- **`ctx.gpu`**: Runpod pods on the person's own key (`GpuPods`: `create`,
+  `get`, `exec`, `terminate`, `proxy_url`, `available()`, and `defaults`:
+  the cloud, the volume mount, a folder of the plugin's own on it, and the
+  heartbeat/watchdog her voice pods use). Needs `gpu = ["runpod"]`.
+- **`set_status(text, progress=None, error=False)`**: one line on the
+  plugin's card in the app, with an optional bar (0..1). `text` is a string
+  or `{"en", "uk", "ru"}`.
+- **`add_button(name, label, run)`**: a button on the card; `await run()`
+  returns the line the app shows after the press.
+- **`ctx.data_dir`**: `~/.aiko/plugin-data/<id>/`, kept across updates.
+- **`on_unload(listener)`**: called when Core unloads the plugin (turned
+  off, removed, reloaded).
+- **`aiko.sdk.is_owner(params)`**: whether the person behind a tool call is
+  the owner (`CHAT_OWNERS`, or the owner's app); for tools that must not be
+  anyone's.
+
+Calling `screen`, `gpu` or `device` without its permission raises
+`PermissionError`, so a plugin cannot reach for more than the app showed.
+
+SDK 1.8 lets a plugin bring an app of its own into the Aiko app:
+
+- **`add_app(app_id, title, page, call)`**: `page` is one self-contained
+  HTML page; the app lists it under **Apps** (a grid button in the top bar,
+  shown only when some plugin has an app) and shows it full screen in a
+  sandboxed frame. The page reaches nothing but its plugin: `await
+  aiko.call({...})` goes to `await call(request)` on Core (`POST
+  /api/hub/plugins/apps/<plugin>.<id>/call`, 64 KB each way, 10 s), and
+  `aiko.lang` is `en`, `uk` or `ru`, and `aiko.character` is `{body, orb}`:
+  whether the active character has a body (Jarvis has only his orb) and
+  the orb's colour. The theme's colours are on `:root` as
+  `--ground`, `--panel`, `--line`, `--text`, `--muted`, `--accent`, `--ok`,
+  `--danger`. To let her see what happens there, the plugin publishes it
+  (a `Sensor` keeps `ctx.publish` working while a conversation runs).
+- **Places she can point at** (SDK 1.16): `add_app(..., places={"new_game":
+  {"en": "New game", "ru": "Новая партия"}})`, and the same name on the
+  element in the page, `<button data-aiko="new_game">`. Asked where to
+  start a new game, she opens the app and that element glows softly for a
+  few seconds with her words beside it; a touch puts it out. Pointing never
+  presses anything.
+
+- **Jobs** (SDK 1.17): `ctx.add_job(name, run, daily="04:00")` (or
+  `every_s=3600`, `days=[0, 1, 2, 3, 4]`) puts `await run({})` on Core's
+  one job scheduler: it survives restarts, shows in the app's job list and
+  is taken off when the plugin is turned off or removed. A job with no
+  clock runs only when `await ctx.start_job(name, {"book": "x"},
+  delay_s=0)` asks, in the background, with that data (JSON, 4 KB at most);
+  it returns the job's number. `heavy=True` waits while she is talking or
+  answering and runs one at a time with Core's other heavy jobs, so long
+  work never slows her conversation. `run` returns a short line on how it
+  went; an error marks the run failed. Works in the sandbox too.
+
+- **Her brain for a text task** (SDK 1.18, `[permissions] brain =
+  ["think"]`): `await ctx.think("Sum up what was heard: ...")` returns the
+  answer of a one-shot call of its own, never in a conversation's context
+  (`as_her=True` answers as her character, otherwise a plain assistant). It
+  waits while anyone is talking, runs one at a time, and a plugin gets 30
+  requests an hour (32,000 characters in, 4,000 out). Best from a `heavy`
+  job. Works in the sandbox too.
+
+A page with code of its own keeps its source in the plugin's `page/` folder,
+with a `package.json` whose `build` script writes the one built HTML file
+into `server/` (the registry's release workflow runs it before packing). The
+chess plugin's 3D board (`official/chess/page` in the plugin registry,
+three.js) is the example: her mini self (or Jarvis's orb) and the person's
+walk to a piece, carry it over their heads and set it down, cheer after a
+capture, and an "Animations" switch makes pieces hop across instead. She is
+told every move, but asked to speak only about checks, big captures, the end
+of a game and now and then an ordinary move.
+
+SDK 1.10 is for voice party games she hosts (roadmap E18):
+
+- **`add_game(game_id, title, pitch, *, min_players=1, max_players=8)`**:
+  the game joins Core's built-in `party_games` tool, which she calls when
+  someone says "let's play something"; she offers the installed games by
+  title and pitch and starts the chosen one with the plugin's own tools
+  (rules, turns, score and the winner live in the plugin). With any game
+  installed, "voice games" joins the list of things she says she can do.
+- **`speaker(params)`** in a tool gives a `Speaker(key, name, sure)`: who
+  said it, told by voice or by account in a Discord voice channel, the
+  owner in the app. A game keys scores by `key`; when `sure` is False it
+  asks who answered. Sandboxed plugins get it too: Core sends it with the
+  call.
+
+SDK 1.11 lets a tool make her read a long text aloud (roadmap E20):
+`return read_aloud(text, key=..., start=..., title=...)` from
+`aiko.sdk` as the tool's result (`continue_reading()` and `stop_reading()`
+likewise). Core reads it a few sentences at a time after her reply, stops
+when anyone talks (the cut-off piece is read again on "continue"), and
+keeps the place per `key` in `~/.aiko/reading.json` (`place(key)` reads it
+back). The text never enters
+her context; she only learns that reading started. Works in the sandbox.
+
+SDK 1.12 lets a plugin bring characters and notes (roadmap E22):
+
+- **`ctx.characters`** (`[permissions] characters = ["add"]`):
+  `add(id, name=..., instruction=..., greeting=..., aliases=..., gender=...,
+  source=...)` writes a persona of the person's own built on Aiko's
+  (`~/.aiko/persona/<id>.yaml` with `extends: aiko`: every technical prompt
+  stays hers, only who she is changes) and a profile `<id>` that picks it.
+  Adding the same id again updates it; `remove(id)` and `list()` reach only
+  the plugin's own characters, never a bundled one or one the person wrote.
+  The character has no body until an avatar is added for it.
+- **`ctx.notes`** (`[permissions] memory = ["notes"]`): `add(text,
+  keywords)` adds a keyword note (E10) she is reminded of when a keyword
+  comes up; `remove(id)` only the plugin's own.
+
+Both work inside Core only, not in the sandbox.
+
+The pipeline's skeleton belongs to the core. Plugins get these slots, in
+pipeline order:
+
+| Slot | Sees |
+|---|---|
+| `AFTER_INPUT` | raw audio from the transport |
+| `AFTER_STT` | transcriptions, before they join the context |
+| `BEFORE_LLM` | the aggregated context |
+| `AFTER_LLM` | the model's text, before emotion tags are taken out |
+| `BEFORE_TTS` | the text about to be spoken |
+| `AFTER_OUTPUT` | what was played, before the turn is recorded |
+
+A plugin that fails anywhere (bad manifest, wrong API version, import error,
+invalid settings, an exception in `register`) is marked failed with the
+reason, and everything else loads without it.
+
+## Settings and profiles
+
+Three YAML files, all safe to edit by hand:
+
+| File | Holds | Written by the app |
+|---|---|---|
+| `server/aiko.yaml` | the defaults | never |
+| `~/.aiko/profiles/<name>.yaml` | what one profile changes | yes, and comments in it are lost |
+| `~/.aiko/preferences.yaml` | which profile is active | yes |
+
+Each has the same shape:
+
+```yaml
+settings:               # core settings by field name, see companion/config.py
+  llm_base_url: http://192.168.1.20:1234/v1
+plugins:
+  twitch-chat:
+    enabled: true
+    channel: nazar
+```
+
+From strongest to weakest: environment variables and `.env`, the active
+profile, `aiko.yaml`, the defaults in code. Secrets belong in `.env`, not in
+a profile you might share.
+
+A plugin setting marked `live(...)` takes effect at once. Any other setting,
+core or plugin, is saved straight away and used from the next session: press
+"Apply now" in the hub (it reloads settings and plugins and reconnects), or
+restart the bot.
+
+## Trying the example
+
+`server/plugins/chime` is a small working plugin: a sensor that tells her when
+another stretch of time has passed, a tool that says when the next one is due,
+and a setting that changes live. Turn it on in your profile:
+
+```yaml
+# ~/.aiko/profiles/default.yaml
+plugins:
+  chime:
+    enabled: true
+    every_minutes: 30
+```
+
+and look for `Plugins: chime (loaded)` when the bot starts.
+
+## The hub
+
+The hub was a panel in the old web client, deleted on 2026-12-15; the same
+`/api/hub` routes now serve the app's Settings (Plugins, profiles, the
+store). From it you can:
+
+- see every plugin found, whether it loaded, and why not;
+- turn a plugin on or off, and change its settings, each labelled "applies at
+  once" or "applies on reconnect";
+- install a `.aiko` file, after a preview of who signed it, what it asks
+  for, and whether it carries code; it is installed turned off;
+- export a plugin as a `.aiko` file, signed with your key;
+- create, copy, switch and delete profiles, and change core settings (secrets
+  are never shown or written there);
+- open the panels plugins add (see below).
+
+It talks to the bot's own server under `/api/hub`. Because that API installs
+code, not everyone may call it:
+
+- **On the machine the bot runs on, the hub opens without a token**, in the
+  a browser at `http://localhost:5173`. The server
+  lets a request in when it comes over loopback, is addressed to `localhost`,
+  `127.0.0.1` or `[::1]`, and comes from one of the app's own origins: the
+  Vite dev server (`:5173`, or `:4173` for `vite preview`), the desktop shell
+  (`tauri://localhost`, `http://tauri.localhost`), or the bot's own server.
+  Other web pages open in the same browser can send requests to `localhost`
+  too, but they carry their own `Origin` and are refused; so is a
+  DNS-rebinding page, whose `Host` is its own name.
+- **From anywhere else it needs the token**: a client on another machine, or
+  anything that reaches the bot through a proxy. The bot writes the token to
+  `~/.aiko/hub-token` when it starts; paste its contents once when the hub
+  asks.
+
+If you serve the client from an origin not listed above (Vite moved to
+`:5174` because `:5173` was busy, say), add it to `AIKO_HUB_ORIGINS`,
+comma-separated: `AIKO_HUB_ORIGINS=http://localhost:5174`.
+
+## The .aiko package
+
+A `.aiko` file is a zip of the plugin directory plus a `SIGNATURE` file: an
+Ed25519 signature over the hash of every file in it. Pack and check one with:
+
+```bash
+cd server
+uv run python -m companion.pluginhost pack plugins/chime          # chime-1.0.0.aiko
+uv run python -m companion.pluginhost inspect chime-1.0.0.aiko  # who signed it, what it asks for
+uv run python -m companion.pluginhost key                         # your public key
+```
+
+The first `pack` makes your key in `~/.aiko/signing_key`. A package is
+**trusted** when its key is in `~/.aiko/trusted_keys/` (one `*.pub` file
+each, the text `key` prints), **unknown key** when it is signed by someone
+else, **unsigned**, or **invalid** when a file was changed after signing. An
+invalid package is refused; the other three install, with the trust shown
+first. Unpacking refuses absolute paths, `..`, links, and archives that are
+too large.
+
+## The store
+
+The app's Settings has a **Plugins** page with two tabs: **Store**, ready
+plugins as a grid of cards with a search box, shelves (Games, Fun, Useful,
+Controls the PC, Other, each with its count), "Verified only" and an order
+(most liked first, or by name); and **Installed**, the plugins this Core has
+(on and off, their settings, remove) and a plugin from a link.
+
+- **The store** is the plugin registry, the public repository
+  [LastDragonb0rn/aiko-plugins](https://github.com/LastDragonb0rn/aiko-plugins).
+  It hosts no plugin bytes: each listed version names a package on a GitHub
+  release of the plugin's own repository and pins its SHA-256 and size. Every
+  package is built and attested by the registry's shared release workflow.
+  The registry's generated index is signed (Ed25519) and served at
+  `https://lastdragonb0rn.github.io/aiko-plugins/v1/index.json`
+  (`PLUGIN_CATALOG_URL`).
+- **What Core checks** (`companion/pluginhost/store.py`): the index carries a
+  signature by a key in `REGISTRY_KEYS`; its `serial` is not older than one
+  already accepted (`~/.aiko/plugin-registry.json` keeps the last good
+  index); a package has the listed size and hash. Of each plugin it offers
+  the newest release whose `aiko_api` its SDK satisfies. Offline, it uses the
+  last good index, then the copy it ships with (`server/catalog/index.json`
+  and its packages; `PLUGIN_CATALOG_URL=off` goes straight there).
+- **Shelves**: each listing's `category` in its `plugin.json` (`games`,
+  `fun`, `useful`, `pc`, `other`; none or anything else is `other`), passed
+  through the index and `GET plugins/store`.
+- **Revoked versions** (the registry's `revocations.json`) are not offered,
+  and the loader refuses to run one that is installed ("withdrawn from the
+  plugin store: <reason>"). Core reads the index at start and every 6 hours,
+  so a revocation arrives without the store being opened.
+- **Labels**: a shield on each store plugin. *Verified* (green): official, or
+  a reviewed version. *Not reviewed* (yellow): nobody from Aiko has read this
+  version. *Risky* (red): not reviewed, and it has a PC part or the
+  registry's code scan found something (`findings`: `runs-programs`,
+  `dynamic-code`, `native-code`, `undeclared-network`). Chips show what it can
+  do (its PC part, screen, RunPod, internet, each finding). A yellow or red
+  plugin installs only after the person ticks "I install this plugin at my
+  own risk…"; an experimental plugin or one with a PC part also asks once
+  (saying yes in the desktop app turns on "Let her use this PC"). An update
+  that asks for more than the installed version had (`new_permissions` in
+  `GET plugins/store`) is confirmed again. A fresh install turns the plugin
+  on; an update keeps it on or off as the owner left it (case D117).
+- **Ratings**: each listed plugin has one discussion on the registry (its
+  Announcements category). A vote is a 👍 or 👎 on it, a review a comment; the
+  app's "Rate" opens it in the browser, so GitHub handles the sign-in and
+  Core sends nothing. Every 6 hours the registry counts the votes (without
+  the plugin owner's own, bots, accounts younger than 30 days; Aiko's
+  developers, the registry's `maintainers`, always count, and their 👍 sets
+  `endorsed`, shown as "Approved by Aiko's developer" on a community plugin) into
+  `v1/ratings.json` beside the index, signed by the same keys under the
+  context `aiko.registry.ratings/1`. Core reads it with the store
+  (`Catalog.ratings()`) and adds `rating` to each `GET plugins/store` entry:
+  `up`, `down`, `votes`, `percent` (null below 5 votes, shown as "Few
+  ratings yet"), `comments`, `downloads` (approximate: the release counter)
+  `url` and `endorsed`. A missing or badly signed file means no rating lines, never an
+  error.
+- **A link** is any https address of a `.aiko` file. Core downloads it and
+  the app shows who signed it and what it asks for; pressing Install installs
+  those same bytes (Core checks the hash it showed) and turns it on.
+- **Remove** deletes a plugin from `~/.aiko/plugins/` with its settings.
+  Plugins that ship with Aiko can only be turned off.
+
+Routes, all under `/api/hub` and behind the hub token: `GET plugins/store`,
+`POST plugins/store/{id}/install`, `POST plugins/link/inspect`,
+`POST plugins/link/install`, `DELETE plugins/{id}`,
+`POST plugins/{id}/buttons/{name}`. `GET plugins` gives each plugin's
+`experimental`, `live` (its status line), `buttons` and `device` (whether its
+PC part is connected, and that part's line).
+
+### Putting a plugin in the store
+
+The registry's README has the steps: a public repository, a release made by
+the shared workflow (`plugin-release.yml`), then a pull request to the
+registry with the listing `aiko-registry ingest` writes (names and
+descriptions in English, Ukrainian and Russian). Aiko's own plugins live in
+the registry's `official/` folder: bump `version` in a plugin's `plugin.toml`
+there and merge, and the registry releases and lists it by itself. Their
+tests run from this checkout:
+`cd server && PYTHONPATH=. uv run pytest <aiko-plugins>/official`.
+
+The copy Core ships with is refreshed with
+`cd server && uv run python -m companion.pluginhost catalog` (downloads the
+signed index and its packages into `server/catalog/`, checked); `catalog
+--check` and `tests/test_plugin_store.py` fail when that copy is not signed
+or a package does not match it.
+
+## The client part
+
+> Nothing shows a client part since the web client was deleted (2026-12-15).
+> A plugin that wants a screen in the app adds a plugin app instead (SDK 1.8).
+> The route below still serves the file, for older hubs.
+
+A plugin with `entry.client` gets a piece of the hub. The file is an ES module
+served by the bot (for loaded plugins only) and imported by the client; it
+exports `activate(host)`:
+
+```js
+export function activate(host) {
+  host.addPanel({
+    id: "status",
+    title: "Twitch chat",
+    mount(el) {
+      el.textContent = "Connected.";
+      return () => {};            // optional: called when the panel closes
+    },
+  });
+}
+```
+
+Panels show under the hub's "Panels" tab. Plain DOM is enough; bundle anything
+else into the one file.
+
+## The part on the app's PC
+
+A plugin with `entry.device` has a `device/` folder: Python that runs on the
+PC with the desktop app, not in Core. The app runs a helper there (Settings →
+This PC → "Let her use this PC"; the screen agent, `companion.vision.agent`)
+that keeps one connection to Core. Over it Core sends each enabled plugin's
+`device/` folder as a zip with its SHA-256; the helper checks the hash,
+keeps a copy under `~/.aiko/device-plugins/<id>/`, imports the module and
+calls `register(ctx)` with an `aiko.device.DeviceContext`:
+
+- `on_message(listener)` and `await send(data)`: talk to the plugin's server
+  part (`ctx.device` there);
+- `await status(text, progress=None, error=False)`: the PC line on the card;
+- `data_dir`: a folder of its own on that PC, for downloads;
+- `show_window(executable)`: a window her screen may show while the person
+  keeps other windows private;
+- `on_disconnect(listener)` and `on_unload(listener)`: Core went away, or the
+  plugin was turned off. Stop whatever acts on the PC there.
+
+The PC part may use only the standard library and what the helper ships
+with (mss, pillow, numpy, websockets, loguru); heavier things it downloads
+itself into `data_dir`, with `status` showing the progress. A part that
+fails to load is reported on the card and the helper goes on. Run the
+helper by hand with `python -m companion.vision.agent --hub <address>`;
+`--no-plugins` keeps it to the screen.
+
+Messages, as JSON over the helper's connection: `plugins` (Core's list of id,
+version, sha256), `plugin-get` and `plugin-code` (the zip), `plugin-loaded`,
+`plugin` (data both ways), `plugin-status`
+(`companion/pluginhost/devices.py` has the details).
+
+The game body (`docs/GAME_BODY.md`) is the first plugin built this way.
+
+## Safety
+
+A code plugin is ordinary Python running inside the bot, with everything the
+bot can reach: the microphone, the screen, memory, voice prints, your files.
+Installing one is installing a program. Read it first, or get it from someone
+you trust. Declarative plugins carry no code and are safe to share.
