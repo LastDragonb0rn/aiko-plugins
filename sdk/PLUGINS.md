@@ -155,7 +155,12 @@ What `register` can add:
 - **`add_sensor(sensor)`**: a `Sensor` whose `run(ctx)` runs once, from the
   first conversation until the last one ends, and reports with
   `ctx.publish(...)`; each event goes to the newest live conversation, also
-  from a plugin installed or updated while that conversation runs. Events
+  from a plugin installed or updated while that conversation runs. A plugin
+  with an app is heard in the conversation of the device that last used its
+  page (the chess board on the tablet is talked about on the tablet), and a
+  test call (`?remember=0`) hears plugins only when no real conversation
+  runs. With a wake word on, an event still gets her reply while lines not
+  meant for her wait for her name. Events
   go to the Director, so they obey the same rules as built-in ones about
   interrupting her and about staying fresh. A plugin that already picks its
   own moments to make her speak passes `paced=True` (SDK 1.9) and skips the
@@ -289,7 +294,11 @@ SDK 1.8 lets a plugin bring an app of its own into the Aiko app:
   /api/hub/plugins/apps/<plugin>.<id>/call`, 64 KB each way, 10 s), and
   `aiko.lang` is `en`, `uk` or `ru`, and `aiko.character` is `{body, orb}`:
   whether the active character has a body (Jarvis has only his orb) and
-  the orb's colour. The theme's colours are on `:root` as
+  the orb's colour. `await aiko.avatar()` gives the active character's
+  VRM file (an ArrayBuffer, the one the main screen shows), or null when
+  she has no body or none is set; an app older than this has no
+  `aiko.avatar`, so check for it first. The chess and checkers boards wear
+  it as her little player. The theme's colours are on `:root` as
   `--ground`, `--panel`, `--line`, `--text`, `--muted`, `--accent`, `--ok`,
   `--danger`. To let her see what happens there, the plugin publishes it
   (a `Sensor` keeps `ctx.publish` working while a conversation runs).

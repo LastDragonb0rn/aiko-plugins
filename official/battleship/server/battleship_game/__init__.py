@@ -5,7 +5,7 @@ the sides: the owner against her when they sit alone, otherwise each person
 with the companion they brought is one side (the owner and her against a
 friend and theirs, or one person against another). Teammates take the
 side's shots in turn. The table and the companions' moves are
-`aiko.sdk.TableGame` (SDK 1.21); this file holds only the rules.
+`aiko.sdk.TableGame` (SDK 1.21, sides by `two_sides`, 1.22); this file holds only the rules.
 """
 
 from __future__ import annotations
@@ -15,8 +15,8 @@ import random
 from pathlib import Path
 from typing import Any
 
-from aiko.sdk import PluginContext, Sensor, TableGame
-from aiko.sdk.table import HER, Seat
+from aiko.sdk import PluginContext, Sensor, TableGame, two_sides
+from aiko.sdk.table import HER
 
 from .bot import cell_name, fire_move
 from .fleet import Battle
@@ -32,17 +32,6 @@ PLACES = {
 _ctx: PluginContext | None = None
 
 
-def sides_of(seats: list[Seat]) -> list[list[str]]:
-    """Each person with their companion is a side; the owner alone with her plays against her."""
-    groups: dict[str, list[str]] = {}
-    for s in seats:
-        groups.setdefault(s.by, []).append(s.id)
-    teams = list(groups.values())
-    if len(teams) == 1 and len(teams[0]) == 2:
-        return [[teams[0][0]], [teams[0][1]]]
-    return teams
-
-
 class Battleship(TableGame):
     name = "Battleship"
     min_seats = 2
@@ -55,12 +44,12 @@ class Battleship(TableGame):
         self.told: tuple = ()
 
     def can_start(self, seats):
-        if len(sides_of(seats)) != 2:
+        if len(two_sides(seats)) != 2:
             return "Battleship is two sides: two people, or you and your companion"
         return super().can_start(seats)
 
     def new_game(self, seats):
-        self.battle = Battle(sides_of(seats), self.rng)
+        self.battle = Battle(two_sides(seats), self.rng)
         self.told = ()
 
     def waiting(self):
