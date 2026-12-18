@@ -14,3 +14,5 @@ official/cards/server/cards_game/table.html
 official/battleship/server/battleship_game/sea.html
 # Built from official/backgammon/page by its build step, never committed.
 official/backgammon/server/backgammon_game/board.html
+# Built from official/reversi/page by its build step, never committed.
+official/reversi/server/reversi_game/board.html

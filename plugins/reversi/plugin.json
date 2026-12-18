@@ -1,0 +1,22 @@
+{
+  "schema": "aiko.registry.plugin/1",
+  "id": "reversi",
+  "name": {
+    "en": "Reversi",
+    "uk": "Реверсі",
+    "ru": "Реверси"
+  },
+  "description": {
+    "en": "Reversi on a 3D board: you against {her|him}, or your side against a friend's, who joins from their own Aiko app over the home network or Hamachi, with or without their companion. Tap a lit cell; the trapped discs turn over.",
+    "uk": "Реверсі на 3D-дошці: ви проти {неї|нього} або ваша сторона проти сторони друга, який приєднується зі свого застосунку Aiko через домашню мережу або Hamachi, з компаньйоном чи без. Торкніться підсвіченої клітинки, і затиснуті фішки перевернуться.",
+    "ru": "Реверси на 3D-доске: вы против {неё|него} или ваша сторона против стороны друга, который подключается из своего приложения Aiko через домашнюю сеть или Hamachi, с компаньоном или без. Коснитесь подсвеченной клетки, и зажатые фишки перевернутся."
+  },
+  "author": "Aiko",
+  "license": "MIT",
+  "category": "games",
+  "multiplayer": true,
+  "source": {
+    "repo": "LastDragonb0rn/aiko-plugins"
+  },
+  "homepage": "https://github.com/LastDragonb0rn/aiko-plugins/tree/main/official/reversi"
+}
