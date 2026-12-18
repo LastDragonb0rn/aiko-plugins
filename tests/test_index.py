@@ -38,3 +38,13 @@ def test_category_reaches_the_index_and_defaults_to_other(registry):
     write(registry / "plugins/coin/versions/1.0.0.json", version_file("coin", "1.0.0"))
     shelves = {p["id"]: p["category"] for p in build(registry, serial=1)["plugins"]}
     assert shelves == {"dice-pro": "fun", "coin": "other"}
+
+
+def test_multiplayer_games_are_marked_in_the_index(registry):
+    # NZ 2026-12-18: games friends and their companions can join get a badge.
+    write(registry / "plugins/poker/plugin.json", plugin_file("poker", multiplayer=True))
+    write(registry / "plugins/poker/versions/1.0.0.json", version_file("poker", "1.0.0"))
+    write(registry / "plugins/coin/plugin.json", plugin_file("coin"))
+    write(registry / "plugins/coin/versions/1.0.0.json", version_file("coin", "1.0.0"))
+    marks = {p["id"]: p.get("multiplayer") for p in build(registry, serial=1)["plugins"]}
+    assert marks == {"poker": True, "coin": None}

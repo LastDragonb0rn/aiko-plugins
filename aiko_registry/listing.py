@@ -120,6 +120,8 @@ def plugin_problems(root: Path, listing: Listing, policy: Policy) -> list[str]:
         out.append(f"{where}: author is required")
     if p.get("category", "other") not in CATEGORIES:
         out.append(f"{where}: category must be one of {', '.join(CATEGORIES)}")
+    if "multiplayer" in p and not isinstance(p["multiplayer"], bool):
+        out.append(f"{where}: multiplayer must be true or false")
     out += _texts_problems(p.get("name"), f"{where}: name")
     out += _texts_problems(p.get("description"), f"{where}: description")
     return out

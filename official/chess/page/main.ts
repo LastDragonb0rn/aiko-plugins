@@ -18,7 +18,8 @@ import { lightPlan } from './lights';
 import { addLights } from './lamps';
 import { Replay } from './replay';
 import { Sounds } from './sounds';
-import { Player } from './player';
+import { boardPlayers } from './player';
+import type { Player } from './player';
 import { text } from './words';
 
 declare global {
@@ -28,6 +29,8 @@ declare global {
       lang: string;
       /** The active character: no body means an orb (Jarvis). */
       character?: { body: boolean; orb: string };
+      /** Her own VRM, to wear on the board (D140); missing in an older app. */
+      avatar?: () => Promise<ArrayBuffer | null>;
     };
   }
 }
@@ -177,12 +180,8 @@ const squareOf = (name: string) => name.charCodeAt(0) - 97 + (Number(name[1]) - 
 
 // ---- players ------------------------------------------------------------------
 
-// Her mini self, or a floating orb for a character with no body.
-const character = window.aiko.character ?? { body: true, orb: '' };
-const her = character.body ? new Player('aiko') : new Player({ orb: character.orb || '#4aa3ff' });
-const you = new Player({ skin: '#e9c7ad', hair: '#2b2622', top: '#5b6b86', bottom: '#2c2c33', tails: false });
-her.root.scale.setScalar(1.9);
-you.root.scale.setScalar(1.9);
+// Her mini self (her own VRM once it has come), or a floating orb for a character with no body.
+const { her, you } = boardPlayers(window.aiko);
 scene.add(her.root, you.root);
 
 interface Actor {

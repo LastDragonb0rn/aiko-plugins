@@ -69,3 +69,9 @@ def test_category_is_one_of_the_shelves(registry):
     write(registry / "plugins/dice-pro/plugin.json", plugin_file("dice-pro", category="weapons"))
     write(registry / "plugins/dice-pro/versions/1.0.0.json", version_file("dice-pro", "1.0.0"))
     assert any("category must be one of" in p for p in problems(registry))
+
+
+def test_multiplayer_is_true_or_false(registry):
+    write(registry / "plugins/dice-pro/plugin.json", plugin_file("dice-pro", multiplayer="yes"))
+    write(registry / "plugins/dice-pro/versions/1.0.0.json", version_file("dice-pro", "1.0.0"))
+    assert any("multiplayer must be true or false" in p for p in problems(registry))

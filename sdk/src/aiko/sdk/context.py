@@ -92,6 +92,8 @@ class PluginApp:
     call: "AppCall"
     # Spots inside the page she may point at (SDK 1.16): name -> its words.
     places: dict[str, dict[str, str]] = field(default_factory=dict)
+    # Friends who joined to play may open it too (SDK 1.19).
+    guests: bool = False
 
 
 @dataclass(frozen=True)
@@ -582,6 +584,7 @@ class PluginContext:
         page: str,
         call: AppCall,
         places: "dict[str, str | dict[str, str]] | None" = None,
+        guests: bool = False,
     ) -> None:
         """Offer an app the person opens inside the Aiko app (SDK 1.8).
 
@@ -603,6 +606,15 @@ class PluginContext:
                 Mark each in the page with `data-aiko="<name>"`; when she
                 points at it, it glows softly for a few seconds. Nothing is
                 pressed for the person.
+            guests: Friends who joined from their own Aiko app over the home
+                network or Hamachi may open it too (SDK 1.19): a table for
+                several players. Every request carries `request["from"]`,
+                set by Core and never by the page: `{"id", "name", "owner"}`,
+                `id` "owner" for the owner's own devices and "guest:<n>" for
+                a friend. A friend's page may also ask the same plugin on the
+                friend's own Core with `aiko.home(...)`, so their companion
+                can take a seat (`request["from"]["owner"]` is then True
+                there: the friend is that Core's owner).
         """
         if not _LOCAL_ID.match(app_id):
             raise ValueError(f"'{app_id}' cannot name an app")
@@ -613,7 +625,7 @@ class PluginContext:
             if not _LOCAL_ID.match(name):
                 raise ValueError(f"'{name}' cannot name a place")
             spots[name] = _texts(words)
-        self.apps[app_id] = PluginApp(app_id, _texts(title), page, call, spots)
+        self.apps[app_id] = PluginApp(app_id, _texts(title), page, call, spots, bool(guests))
 
     # ---- SDK 1.10 -----------------------------------------------------------
 

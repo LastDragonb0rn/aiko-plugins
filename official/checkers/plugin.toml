@@ -3,7 +3,7 @@
 [plugin]
 id = "checkers"
 name = "Checkers"
-version = "1.0.1"
+version = "1.1.1"
 author = "aiko"
 description = "Play draughts (Russian checkers) with her: on a 3D board where two little players push the pieces across like sledges, or by voice. She plays her moves and talks about the game."
 aiko_api = ">=1.8,<2.0"

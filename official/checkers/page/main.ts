@@ -20,7 +20,8 @@ import { lightPlan } from '../../chess/page/lights';
 import { addLights } from '../../chess/page/lamps';
 import { Replay } from '../../chess/page/replay';
 import { Sounds } from '../../chess/page/sounds';
-import { Player } from '../../chess/page/player';
+import { boardPlayers } from '../../chess/page/player';
+import type { Player } from '../../chess/page/player';
 import { makeDisc, crownPiece, RADIUS, HEIGHT } from './discs';
 import { pathOf, legsOf, behind, hitAt, glide, lostCounts, spot as spotAt, squareOf } from './push';
 import { text } from './words';
@@ -32,6 +33,8 @@ declare global {
       lang: string;
       /** The active character: no body means an orb (Jarvis). */
       character?: { body: boolean; orb: string };
+      /** Her own VRM, to wear on the board (D140); missing in an older app. */
+      avatar?: () => Promise<ArrayBuffer | null>;
     };
   }
 }
@@ -177,11 +180,8 @@ const looks = (white: boolean): [THREE.Material, THREE.Material] => (white ? [iv
 
 // ---- players ------------------------------------------------------------------
 
-const character = window.aiko.character ?? { body: true, orb: '' };
-const her = character.body ? new Player('aiko') : new Player({ orb: character.orb || '#4aa3ff' });
-const you = new Player({ skin: '#e9c7ad', hair: '#2b2622', top: '#5b6b86', bottom: '#2c2c33', tails: false });
-her.root.scale.setScalar(1.9);
-you.root.scale.setScalar(1.9);
+// Her mini self (her own VRM once it has come), or a floating orb for a character with no body.
+const { her, you } = boardPlayers(window.aiko);
 scene.add(her.root, you.root);
 
 interface Actor {
