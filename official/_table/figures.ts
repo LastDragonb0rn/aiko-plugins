@@ -8,7 +8,7 @@ const FRIEND: Look = { ...PERSON, skin: '#efd2bb', hair: '#6b4a2f', hairEnd: '#6
 
 /**
  * A figure for this seat. The companion on this device wears her own VRM
- * when the app hands it over (`aiko.avatar()`, D140); until then, with no
+ * when the app hands it over (`aiko.avatar()`, D147); until then, with no
  * VRM or in an older app, and for a friend's companion, she is the built
  * figure; a character with no body is an orb.
  */
