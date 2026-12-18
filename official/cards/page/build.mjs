@@ -4,10 +4,10 @@
 //
 //   npm ci && npm run build
 //
-// The little players, the camera fit, the sounds, the walking lanes and the
-// move queue are the chess board's own (`official/chess/page`), imported from
-// there so every board stays one design. `three` always resolves to this
-// page's copy, so a file from the chess folder never pulls in a second one.
+// The little players and the sounds are the chess board's own
+// (`official/chess/page`); the lobby, the table protocol and a friend's
+// companion are the shared `official/_table` code. `three` always resolves
+// to this page's copy, so a file from another folder never pulls in a second.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

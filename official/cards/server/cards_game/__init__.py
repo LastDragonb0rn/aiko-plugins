@@ -19,13 +19,12 @@ Chips are play chips: nothing here is worth money.
 from __future__ import annotations
 
 import asyncio
-import inspect
 import random
 from pathlib import Path
 from typing import Any
 
-from aiko.sdk import PluginContext, Sensor, Table
-from aiko.sdk.table import HER, caller_id, companion_of
+from aiko.sdk import PluginContext, Sensor, TableGame
+from aiko.sdk.table import HER
 
 from .bots import durak_move, holdem_move
 from .durak import Durak
@@ -37,39 +36,9 @@ TITLES = {
     "poker": {"en": "Poker", "uk": "Покер", "ru": "Покер"},
     "durak": {"en": "Durak", "uk": "Дурень", "ru": "Дурак"},
 }
-MAX_SEATS = {"poker": 8, "durak": 6}
-# How often she comments on an ordinary move of her own; big moments always.
-CHAT_CHANCE = 0.35
+REACT = "React the way you would at a real card table, in your own character, in one short line; never say what cards you hold."
 
 _ctx: PluginContext | None = None
-_rng = random.Random()
-_telling: set = set()
-
-
-async def _tell(text: str, speak: bool) -> None:
-    """Let the companion on this Core know; quiet when no conversation runs."""
-    if _ctx is None:
-        return
-    takes = inspect.signature(_ctx.publish).parameters
-    paced = {"paced": True} if "paced" in takes or any(p.kind is p.VAR_KEYWORD for p in takes.values()) else {}
-    ask = (
-        " React the way you would at a real card table, in your own character, in one short line; never say what cards you hold."
-        if speak
-        else " Just keep it in mind; no need to answer."
-    )
-    try:
-        await _ctx.publish(text + ask, kind="cards", ttl_s=60, requires_reply=speak, **paced)
-    except RuntimeError:
-        pass
-
-
-def _tell_later(text: str, speak: bool) -> None:
-    try:
-        task = asyncio.get_running_loop().create_task(_tell(text, speak))
-    except RuntimeError:
-        return
-    _telling.add(task)
-    task.add_done_callback(_telling.discard)
 
 
 def describe_move(game: str, move: dict) -> str:
@@ -89,221 +58,129 @@ def describe_move(game: str, move: dict) -> str:
     }.get(action, action)
 
 
-class Room:
-    """One table: its seats and the game being played at it."""
+class Poker(TableGame):
+    """Texas hold'em at one table; a new hand is dealt with the page's "deal"."""
 
-    def __init__(self, game: str, rng: random.Random | None = None) -> None:
-        self.game = game
-        self.rng = rng or _rng
-        self.table = Table(max_seats=MAX_SEATS[game])
-        self.engine: Holdem | Durak | None = None
-        self.version = 0
+    name = "poker"
+    max_seats = 8
+    react_hint = REACT
+
+    def __init__(self, rng: random.Random | None = None, ctx: Any = None) -> None:
+        super().__init__(rng, ctx)
+        self.engine: Holdem | None = None
         self.last_hand = 0
 
-    # -- the engine --
+    def new_game(self, seats):
+        self.engine = Holdem([s.id for s in seats], self.rng)
+        self.engine.deal()
 
-    def _waiting(self) -> list[str]:
-        if self.engine is None:
-            return []
-        if isinstance(self.engine, Holdem):
-            seat = self.engine.to_act()
-            return [seat] if seat else []
-        return self.engine.waiting_for()
+    def waiting(self):
+        seat = self.engine.to_act() if self.engine else ""
+        return [seat] if seat else []
 
-    def _legal(self, seat: str) -> dict:
-        if self.engine is None:
-            return {}
-        return self.engine.legal(seat)
+    def legal(self, seat):
+        return self.engine.legal(seat) if self.engine else {}
 
-    def _apply(self, seat: str, move: dict) -> None:
+    def play(self, seat, move):
         assert self.engine is not None
-        if isinstance(self.engine, Holdem):
-            self.engine.act(seat, str(move.get("action", "")), int(move.get("amount") or 0))
-        else:
-            self.engine.act(seat, str(move.get("action", "")), str(move.get("card") or ""), int(move.get("target", -1)))
-        self.version += 1
+        self.engine.act(seat, str(move.get("action", "")), int(move.get("amount") or 0))
 
-    def _her_moves(self) -> list[dict]:
-        """Play her seat for as long as the game waits on her."""
-        done: list[dict] = []
-        for _ in range(40):
-            if self.engine is None or HER not in self._waiting():
-                break
-            legal = self._legal(HER)
-            if not legal:
-                break
-            view = self.engine.view({HER})
-            move = holdem_move(view, HER, legal, self.rng) if self.game == "poker" else durak_move(view, HER, legal, self.rng)
-            if not move:
-                break
-            try:
-                self._apply(HER, move)
-            except ValueError:
-                break
-            done.append(move)
-        return done
+    def view(self, mine):
+        return self.engine.view(mine) if self.engine else {}
 
-    # -- what a caller sees --
+    def finished(self):
+        return self.engine is None or bool(self.engine.winner)
 
-    def state(self, request: dict) -> dict:
-        mine = self.table.mine(request)
-        view = self.engine.view(mine) if self.engine is not None else {}
-        waiting = self._waiting()
-        return {
-            "game": self.game,
-            "version": self.version,
-            "me": caller_id(request),
-            "mine": sorted(mine),
-            "seats": self.table.view(),
-            "playing": self.engine is not None and not self._finished(),
-            "view": view,
-            "waiting": waiting,
-            "legal": {s: self._legal(s) for s in mine if self._legal(s)},
-        }
+    def bot_move(self, view, seat, legal):
+        return holdem_move(view, seat, legal, self.rng)
 
-    def _finished(self) -> bool:
-        if self.engine is None:
-            return True
-        if isinstance(self.engine, Holdem):
-            return bool(self.engine.winner)
-        return self.engine.over
+    def describe(self, move):
+        return describe_move("poker", move)
 
-    # -- requests --
-
-    async def call(self, request: dict) -> dict:
-        op = request.get("op")
-        if op == "hello":
-            # Asked at home by a friend's page: who the companion on this Core is.
-            return {"companion": companion_of(request)}
-        if op == "decide":
-            return await self._decide(request)
-        if op == "news":
-            self._news_at_home(request)
-            return {"ok": True}
-        if op == "sit":
-            if self.engine is not None and not self._finished():
-                return {**self.state(request), "error": "a game is on; wait for it to end"}
-            wanted = request.get("companion")
-            if caller_id(request) == "owner":
-                companion = companion_of(request) if wanted else None
-                if wanted and not companion:
-                    companion = {"name": "Aiko"}
-            else:
-                companion = wanted if isinstance(wanted, dict) else None
-            self.table.sit(request, name=str(request.get("name") or ""), companion=companion)
-            self.version += 1
-        elif op == "leave":
-            if self.engine is not None and not self._finished():
-                return {**self.state(request), "error": "a game is on; wait for it to end"}
-            self.table.leave(request)
-            self.version += 1
-        elif op == "start":
-            return await self._start(request)
-        elif op == "deal":
-            if isinstance(self.engine, Holdem) and not self.engine.in_progress and not self.engine.winner:
-                self.engine.deal()
-                self.version += 1
-                await self._after(self.engine)
-        elif op == "act":
-            seat = str(request.get("seat") or "")
-            if not self.table.controls(request, seat):
-                return {**self.state(request), "error": "not your seat"}
-            if self.engine is None:
-                return {**self.state(request), "error": "no game"}
-            try:
-                self._apply(seat, request)
-            except ValueError as e:
-                return {**self.state(request), "error": str(e)}
-            await self._after(self.engine)
-        return self.state(request)
-
-    async def _start(self, request: dict) -> dict:
-        if caller_id(request) not in self.table.ids():
-            return {**self.state(request), "error": "sit down first"}
-        if self.engine is not None and not self._finished():
-            return {**self.state(request), "error": "a game is on"}
-        seats = self.table.ids()
-        if self.game == "durak" and not 2 <= len(seats) <= 6:
-            return {**self.state(request), "error": "durak is for two to six players"}
-        if len(seats) < 2:
-            return {**self.state(request), "error": "two players at least"}
-        self.engine = Holdem(seats, self.rng) if self.game == "poker" else Durak(seats, self.rng)
-        if isinstance(self.engine, Holdem):
+    def extra(self, op, request):
+        if op != "deal":
+            return None
+        if self.engine is not None and not self.engine.in_progress and not self.engine.winner:
             self.engine.deal()
-        self.version += 1
-        if HER in seats:
-            names = ", ".join(s.name for s in self.table.seats if s.id != HER)
-            _tell_later(f"A game of {self.game} starts at the owner's table with you and {names}.", True)
-        await self._after(self.engine)
+            self.changed()
         return self.state(request)
 
-    async def _after(self, engine: Holdem | Durak) -> None:
-        """Her moves, then news for her about what happened."""
-        moves = await asyncio.to_thread(self._her_moves)
-        her = self.table.seat(HER)
-        if her is None:
-            return
-        big = False
-        lines = [f"You {describe_move(self.game, m)}." for m in moves]
-        if isinstance(engine, Holdem) and engine.street == "showdown" and engine.hand_no != self.last_hand:
-            self.last_hand = engine.hand_no
-            won = engine.last_result.get("won", {})
-            names = {s.id: s.name for s in self.table.seats}
-            winners = ", ".join(f"{'you' if s == HER else names.get(s, s)} ({n} chips)" for s, n in won.items())
-            lines.append(f"The hand is over; the pot went to {winners}.")
-            big = HER in won or any(n >= 200 for n in won.values())
-            if engine.winner:
-                lines.append(f"The game is over: {'you' if engine.winner == HER else names.get(engine.winner)} won every chip.")
-                big = True
-        if isinstance(engine, Durak) and engine.over:
-            names = {s.id: s.name for s in self.table.seats}
-            loser = engine.durak
-            lines.append(
-                "The game is over: " + ("you are the durak (the fool)." if loser == HER else f"{names.get(loser, 'nobody')} is the durak.")
-            )
+    def news(self):
+        engine = self.engine
+        if engine is None or engine.street != "showdown" or engine.hand_no == self.last_hand:
+            return [], False
+        self.last_hand = engine.hand_no
+        won = engine.last_result.get("won", {})
+        names = {s.id: s.name for s in self.table.seats}
+        winners = ", ".join(f"{'you' if s == HER else names.get(s, s)} ({n} chips)" for s, n in won.items())
+        lines = [f"The hand is over; the pot went to {winners}."]
+        big = HER in won or any(n >= 200 for n in won.values())
+        if engine.winner:
+            lines.append(f"The game is over: {'you' if engine.winner == HER else names.get(engine.winner)} won every chip.")
             big = True
-        if lines:
-            _tell_later("At the card table: " + " ".join(lines), big or (bool(moves) and self.rng.random() < CHAT_CHANCE))
-
-    async def _decide(self, request: dict) -> dict:
-        """At home, for a friend's page: the move this Core's companion makes at a friend's table."""
-        view = request.get("view") if isinstance(request.get("view"), dict) else {}
-        legal = request.get("legal") if isinstance(request.get("legal"), dict) else {}
-        seat = str(request.get("seat") or "")
-        if not view or not legal or not seat:
-            return {"error": "nothing to decide"}
-        try:
-            if self.game == "poker":
-                move = await asyncio.to_thread(holdem_move, view, seat, legal, self.rng)
-            else:
-                move = durak_move(view, seat, legal, self.rng)
-        except (KeyError, StopIteration, TypeError, ValueError):
-            return {"error": "could not read the table"}
-        if move:
-            host = str(request.get("host") or "a friend")
-            _tell_later(
-                f"You are playing {self.game} at {host}'s table from the owner's app. You {describe_move(self.game, move)}.",
-                self.rng.random() < CHAT_CHANCE,
-            )
-        return {"move": move}
-
-    def _news_at_home(self, request: dict) -> None:
-        """A friend's page tells the companion at home how a hand or a game ended."""
-        host = str(request.get("host") or "a friend")[:40]
-        event = request.get("event")
-        if event == "hand":
-            won = int(request.get("won") or 0)
-            text = f"At {host}'s {self.game} table the hand is over; you " + (f"won {won} chips." if won else "won nothing.")
-            _tell_later(text, won > 0)
-        elif event == "game":
-            text = f"The {self.game} game at {host}'s table is over: " + str(request.get("outcome") or "")[:120]
-            _tell_later(text, True)
+        return lines, big
 
 
-ROOMS: dict[str, Room] = {}
+class DurakGame(TableGame):
+    """Podkidnoy durak for two to six."""
+
+    name = "durak"
+    max_seats = 6
+    react_hint = REACT
+
+    def __init__(self, rng: random.Random | None = None, ctx: Any = None) -> None:
+        super().__init__(rng, ctx)
+        self.engine: Durak | None = None
+        self.told_end = False
+
+    def new_game(self, seats):
+        self.engine = Durak([s.id for s in seats], self.rng)
+        self.told_end = False
+
+    def waiting(self):
+        return self.engine.waiting_for() if self.engine else []
+
+    def legal(self, seat):
+        return self.engine.legal(seat) if self.engine else {}
+
+    def play(self, seat, move):
+        assert self.engine is not None
+        self.engine.act(seat, str(move.get("action", "")), str(move.get("card") or ""), int(move.get("target", -1)))
+
+    def view(self, mine):
+        return self.engine.view(mine) if self.engine else {}
+
+    def finished(self):
+        return self.engine is None or self.engine.over
+
+    def bot_move(self, view, seat, legal):
+        return durak_move(view, seat, legal, self.rng)
+
+    def describe(self, move):
+        return describe_move("durak", move)
+
+    def news(self):
+        if self.engine is None or not self.engine.over or self.told_end:
+            return [], False
+        self.told_end = True
+        names = {s.id: s.name for s in self.table.seats}
+        loser = self.engine.durak
+        end = "you are the durak (the fool)." if loser == HER else f"{names.get(loser, 'nobody')} is the durak."
+        return [f"The game is over: {end}"], True
 
 
-def room(game: str) -> Room:
+GAMES: dict[str, type[TableGame]] = {"poker": Poker, "durak": DurakGame}
+
+
+def Room(game: str, rng: random.Random | None = None) -> TableGame:  # noqa: N802 - a factory named like the class it was
+    """A table of this game, telling the companion here through the plugin's context."""
+    return GAMES[game](rng, _ctx)
+
+
+ROOMS: dict[str, TableGame] = {}
+
+
+def room(game: str) -> TableGame:
     if game not in ROOMS:
         ROOMS[game] = Room(game)
     return ROOMS[game]
