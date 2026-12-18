@@ -21,8 +21,8 @@
 <script>
   const T = {
     en: { h: 'Books', hint: 'Ask her: "read me {book}". Put EPUB, FB2 or TXT files in:', empty: 'No books yet.', at: '{p}% · {c}' },
-    uk: { h: 'Книжки', hint: 'Попроси її: «почитай мені {book}». Клади файли EPUB, FB2 чи TXT у:', empty: 'Книжок ще немає.', at: '{p}% · {c}' },
-    ru: { h: 'Книги', hint: 'Попроси её: «почитай мне {book}». Клади файлы EPUB, FB2 или TXT в:', empty: 'Книг пока нет.', at: '{p}% · {c}' },
+    uk: { h: 'Книжки', hint: 'Попросіть її: «почитай мені {book}». Кладіть файли EPUB, FB2 чи TXT у:', empty: 'Книжок ще немає.', at: '{p}% · {c}' },
+    ru: { h: 'Книги', hint: 'Попросите её: «почитай мне {book}». Кладите файлы EPUB, FB2 или TXT в:', empty: 'Книг пока нет.', at: '{p}% · {c}' },
   };
   const t = T[(window.aiko && aiko.lang) || 'en'] || T.en;
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
