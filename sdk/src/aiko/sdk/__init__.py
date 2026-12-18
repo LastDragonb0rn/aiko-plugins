@@ -30,6 +30,8 @@ The manifest names an entry point, a function that receives a
         speaker(params).key                             # 1.10: who said it, in a tool
         return read_aloud(text, key="books:x")          # 1.11: she reads it aloud
         gendered("ты {сама|сам} нажа{ла|л}")             # 1.15: in the character's gender
+        ctx.add_job("tidy", tidy, daily="04:00")       # 1.17: on Core's job scheduler
+        await ctx.start_job("summary", {"book": "x"})   # 1.17: once, in the background
 
 See `docs/PLUGINS.md` for the manifest format and a worked example.
 """
@@ -52,7 +54,7 @@ from .voices import VoiceprintBackend
 
 # Bumped on any change a plugin could notice. A plugin states the range it
 # was written against in its manifest (`aiko_api = ">=1.0,<2.0"`).
-API_VERSION = "1.16"
+API_VERSION = "1.17"
 
 __all__ = [
     "API_VERSION",

@@ -1,6 +1,7 @@
 # Generated from LastDragonb0rn/aisuka server/aiko by scripts/export_sdk.py. Do not edit.
 """What a plugin's `register(ctx)` receives."""
 
+import json
 import re
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
@@ -124,6 +125,34 @@ class PluginStatus:
     texts: dict[str, str] = field(default_factory=dict)
 
 
+# Does a plugin's job (SDK 1.17): given the data it was started with ({} for a
+# job on a clock), returns a short line on how it went, or None.
+JobRun = Callable[[dict[str, Any]], Awaitable["str | None"]]
+
+ALL_DAYS = (0, 1, 2, 3, 4, 5, 6)
+#: The shortest repeat a plugin job may ask for.
+MIN_EVERY_S = 60.0
+#: The most data a started job may carry, as JSON.
+JOB_DATA_BYTES = 4096
+_CLOCK = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+@dataclass(frozen=True)
+class PluginJob:
+    """Work a plugin hands to Core's one job scheduler (SDK 1.17)."""
+
+    name: str
+    run: JobRun
+    every_s: float = 0.0
+    daily: str = ""
+    days: tuple[int, ...] = ALL_DAYS
+    heavy: bool = False
+
+    @property
+    def repeats(self) -> bool:
+        return bool(self.every_s or self.daily)
+
+
 @dataclass(frozen=True)
 class PluginCommandStep:
     """A kind of step a plugin adds to the owner's commands."""
@@ -217,6 +246,7 @@ class PluginContext:
     buttons: dict[str, PluginButton] = field(default_factory=dict)
     apps: dict[str, PluginApp] = field(default_factory=dict)
     games: dict[str, PluginGame] = field(default_factory=dict)
+    jobs: dict[str, PluginJob] = field(default_factory=dict)
     status: PluginStatus = field(default_factory=PluginStatus)
     unload_listeners: list[UnloadListener] = field(default_factory=list)
     # What the plugin declared in its manifest's `[permissions]`.
@@ -617,6 +647,75 @@ class PluginContext:
         self.games[game_id] = PluginGame(
             game_id, _texts(title), _texts(pitch), min_players, max_players
         )
+
+    # ---- SDK 1.17 -----------------------------------------------------------
+
+    def add_job(
+        self,
+        name: str,
+        run: JobRun,
+        *,
+        every_s: float = 0.0,
+        daily: str = "",
+        days: "tuple[int, ...] | list[int] | None" = None,
+        heavy: bool = False,
+    ) -> None:
+        """Give Core's job scheduler work of this plugin (SDK 1.17).
+
+        With `every_s` or `daily` the job runs on that clock for as long as the
+        plugin is installed and on; the schedule survives restarts, and a time
+        missed while Core was off runs once when it is back. Without either, it
+        runs only when `start_job(name, data)` asks, in the background.
+
+        A job never slows her conversation: a `heavy` one (much CPU, a long
+        download, a model) waits while she is talking or answering and runs
+        one at a time with Core's other heavy jobs. `run(data)` gets what
+        `start_job` passed ({} on a clock) and returns a short line on how it
+        went, shown in the app's job list; an error marks the run failed (a
+        job on a clock tries again at its next time).
+
+        Args:
+            name: Lowercase letters, digits and `_`, unique in the plugin.
+            run: `await run(data)` does the work.
+            every_s: Repeat every this many seconds (at least 60).
+            daily: Or run every day at "HH:MM", Core's local time.
+            days: With `daily`, the weekdays (0 = Monday ... 6); every day if None.
+            heavy: Wait for a pause in the talk, one heavy job at a time.
+        """
+        if not _LOCAL_ID.match(name):
+            raise ValueError(f"'{name}' cannot name a job")
+        if every_s and daily:
+            raise ValueError("a job runs on every_s or daily, not both")
+        if every_s and every_s < MIN_EVERY_S:
+            raise ValueError(f"a job repeats every {MIN_EVERY_S:.0f} s at most often")
+        if daily and not _CLOCK.match(daily):
+            raise ValueError(f"'{daily}' is not a time like 09:30")
+        chosen = tuple(sorted(set(days))) if days is not None else ALL_DAYS
+        if not chosen or any(d not in ALL_DAYS for d in chosen):
+            raise ValueError("days are 0 (Monday) to 6 (Sunday)")
+        self.jobs[name] = PluginJob(name, run, float(every_s or 0), daily, chosen, bool(heavy))
+
+    async def start_job(
+        self, name: str, data: "dict[str, Any] | None" = None, *, delay_s: float = 0.0
+    ) -> int:
+        """Run this plugin's job `name` once in the background (SDK 1.17).
+
+        It is kept in Core's jobs, so it still runs after a restart. `data`
+        (JSON, at most 4 KB) reaches `run(data)`.
+
+        Returns:
+            The job's number in Core's job list.
+        """
+        if name not in self.jobs:
+            raise ValueError(f"'{name}' is not a job of this plugin; add_job it first")
+        data = dict(data or {})
+        if len(json.dumps(data, ensure_ascii=False)) > JOB_DATA_BYTES:
+            raise ValueError(f"a job's data is at most {JOB_DATA_BYTES} bytes as JSON")
+        try:
+            from companion.pluginhost import jobs
+        except ImportError:
+            raise RuntimeError("no scheduler here: the plugin is not running inside Core") from None
+        return await jobs.start(self.plugin_id, self.jobs[name], data, max(0.0, delay_s))
 
     def on_unload(self, listener: UnloadListener) -> None:
         """Be told when this copy of the plugin is replaced or turned off.
