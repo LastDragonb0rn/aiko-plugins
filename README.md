@@ -204,3 +204,10 @@ and pitch, and in the plugin's name and description in the store;
 `aiko.sdk.gendered(text)` does it for anything else. `tests/test_plugin_gender.py`
 checks the official plugins and every listing with a Russian and Ukrainian
 dictionary (pymorphy3) and fails on a bare gendered word or feminine pronoun.
+
+**Speaking to the user.** The app says «ви» / «вы» to the user, so a
+listing's Ukrainian and Russian name and description, and the words on a
+plugin's own page, do too: «Поки ви відійшли», «Кладіть файли у:». What the
+user says to her stays in «quotes» («почитай мені…»), and a prompt to the
+character may say «ты» to it. `tests/test_formal_address.py` fails on «ти» /
+«ты», its forms and singular imperatives in listings and official pages.

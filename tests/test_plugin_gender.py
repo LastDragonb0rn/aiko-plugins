@@ -42,8 +42,6 @@ ABOUT_THINGS: set[tuple[str, str]] = {
     ("auto-accept", "нашёлся"),  # the match
     ("auto-accept", "найден"),
     ("auto-accept", "принят"),
-    ("auto-accept", "отошёл"),  # the owner, who stepped away
-    ("auto-accept", "відійшов"),
 }
 
 # Feminine pronouns that are not about the character: (plugin, word).
