@@ -524,7 +524,7 @@ export class Player {
 export interface BoardCharacter {
   /** The active character: no body means an orb (Jarvis). */
   character?: { body: boolean; orb: string };
-  /** The character's own VRM, from an app new enough to hand it over (D140). */
+  /** The character's own VRM, from an app new enough to hand it over (D147). */
   avatar?: () => Promise<ArrayBuffer | null>;
 }
 

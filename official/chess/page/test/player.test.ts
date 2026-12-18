@@ -1,4 +1,4 @@
-// Her own VRM on the board (Aiko case D140): a board asks the app for the
+// Her own VRM on the board (Aiko case D147): a board asks the app for the
 // character's VRM and she wears it; until then, without one, or with an app
 // too old to hand it over, her built figure plays; Jarvis stays an orb.
 import assert from 'node:assert/strict';
