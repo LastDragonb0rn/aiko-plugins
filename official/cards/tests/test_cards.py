@@ -1,0 +1,216 @@
+"""Cards plugin: hold'em and durak engines, seats, hidden hands, her moves (case D138)."""
+
+import asyncio
+import importlib.util
+import random
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1] / "server"
+
+
+def _load():
+    sys.path.insert(0, str(ROOT))
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "cards_game", ROOT / "cards_game" / "__init__.py", submodule_search_locations=[str(ROOT / "cards_game")]
+        )
+        module = importlib.util.module_from_spec(spec)
+        sys.modules["cards_game"] = module
+        spec.loader.exec_module(module)
+        return module
+    finally:
+        sys.path.remove(str(ROOT))
+
+
+cards = _load()
+Room = cards.Room
+durak_move = sys.modules["cards_game.bots"].durak_move
+holdem_move = sys.modules["cards_game.bots"].holdem_move
+Durak = sys.modules["cards_game.durak"].Durak
+_holdem = sys.modules["cards_game.holdem"]
+Holdem, best_hand, hand_name, score5 = _holdem.Holdem, _holdem.best_hand, _holdem.hand_name, _holdem.score5
+
+OWNER = {"from": {"id": "owner", "name": "", "owner": True, "companion": {"name": "Айко", "gender": "female", "body": True}}}
+PASHA = {"from": {"id": "guest:a1", "name": "Паша", "owner": False}}
+VERA = {"name": "Вера", "gender": "female", "body": True}
+
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+# ---- hold'em ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("cards", "name"),
+    [
+        (["As", "Ks", "Qs", "Js", "Ts"], "straight flush"),
+        (["9c", "9d", "9h", "9s", "2c"], "four of a kind"),
+        (["3c", "3d", "3h", "2s", "2c"], "full house"),
+        (["2h", "7h", "9h", "Jh", "Kh"], "flush"),
+        (["Ah", "2c", "3d", "4s", "5h"], "straight"),
+        (["7c", "7d", "7h", "Ks", "2c"], "three of a kind"),
+        (["7c", "7d", "Kh", "Ks", "2c"], "two pair"),
+        (["7c", "7d", "Qh", "Ks", "2c"], "pair"),
+        (["7c", "9d", "Qh", "Ks", "2c"], "high card"),
+    ],
+)
+def test_hands_are_named(cards, name):
+    assert hand_name(score5(cards)) == name
+
+
+def test_the_wheel_is_the_lowest_straight_and_kickers_count():
+    assert score5(["Ah", "2c", "3d", "4s", "5h"]) < score5(["2h", "3c", "4d", "5s", "6h"])
+    assert score5(["Ac", "Ad", "Kh", "7s", "2c"]) > score5(["Ac", "Ad", "Qh", "7s", "2c"])
+    assert best_hand(["Ah", "Kh", "2h", "7h", "9h", "9c", "9d"])[0][0] == 5
+
+
+def test_a_hand_of_holdem_from_blinds_to_showdown_keeps_every_chip():
+    game = Holdem(["a", "b", "c"], random.Random(1))
+    game.deal()
+    total = sum(p.stack + p.put_in for p in game.players)
+    for _ in range(50):
+        seat = game.to_act()
+        if not seat:
+            break
+        legal = game.legal(seat)
+        game.act(seat, "check" if legal.get("check") else "call")
+    assert game.street == "showdown"
+    assert sum(p.stack for p in game.players) == total == 3000
+
+
+def test_side_pots_pay_the_short_all_in_only_what_it_covered():
+    game = Holdem(["a", "b", "c"], random.Random(2))
+    game.players[0].stack = 100
+    game.deal()
+    # Everyone all in: a has only 100.
+    for _ in range(10):
+        seat = game.to_act()
+        if not seat:
+            break
+        game.act(seat, "allin")
+    assert game.street == "showdown"
+    won = game.last_result["won"]
+    assert sum(won.values()) == 100 + 1000 + 1000
+    assert won.get("a", 0) <= 300
+
+
+def test_folding_gives_the_pot_to_the_last_one_in():
+    game = Holdem(["a", "b"], random.Random(3))
+    game.deal()
+    seat = game.to_act()
+    game.act(seat, "fold")
+    other = "b" if seat == "a" else "a"
+    assert game.last_result["won"] == {other: 30}
+    assert game.player(other).stack == 1010
+
+
+def test_holdem_bot_always_picks_a_legal_move():
+    rng = random.Random(4)
+    game = Holdem(["a", "b", "c", "d"], rng)
+    for _hand in range(3):
+        game.deal()
+        while game.to_act():
+            seat = game.to_act()
+            move = holdem_move(game.view({seat}), seat, game.legal(seat), rng)
+            game.act(seat, move["action"], move.get("amount", 0))
+        if game.winner:
+            break
+
+
+# ---- durak --------------------------------------------------------------------
+
+
+def test_durak_deals_six_each_and_names_trumps_by_the_bottom_card():
+    game = Durak(["a", "b", "c"], random.Random(5))
+    assert all(len(p.hand) == 6 for p in game.players)
+    assert len(game.deck) == 36 - 18
+    assert game.trump == game.trump_card[1]
+    assert game.defender == game._next_in(game.attacker)
+
+
+def test_a_card_beats_by_suit_and_trump():
+    game = Durak(["a", "b"], random.Random(6))
+    game.trump = "h"
+    assert game.beats("6s", "9s") and not game.beats("9s", "6s")
+    assert game.beats("As", "6h") and not game.beats("6h", "As")
+    assert not game.beats("6s", "9c")
+
+
+def test_bots_play_whole_games_of_durak_to_one_durak():
+    for seed in range(6):
+        rng = random.Random(seed)
+        seats = ["a", "b", "c", "d"][: 2 + seed % 3]
+        game = Durak(seats, rng)
+        for _ in range(2000):
+            if game.over:
+                break
+            moved = False
+            for seat in list(game.waiting_for()):
+                move = durak_move(game.view({seat}), seat, game.legal(seat), rng)
+                if move:
+                    game.act(seat, move["action"], move.get("card", ""), move.get("target", -1))
+                    moved = True
+                    break
+            assert moved, game.view({s for s in seats})
+        assert game.over
+        cards = len(game.discard) + sum(len(p.hand) for p in game.players)
+        assert cards == 36
+
+
+def test_taking_gives_the_defender_every_card_and_skips_their_turn():
+    game = Durak(["a", "b", "c"], random.Random(7))
+    attacker, defender = game.attacker, game.defender
+    card = game.legal(attacker)["attack"][0]
+    game.act(attacker, "attack", card)
+    game.act(defender, "take")
+    for seat in list(game.waiting_for()):
+        game.act(seat, "pass")
+    assert card in game.player(defender).hand
+    assert game.attacker == game._next_in(defender)
+
+
+# ---- the table ------------------------------------------------------------------
+
+
+def test_each_caller_sees_only_their_seats_cards():
+    room = Room("poker", random.Random(8))
+    run(room.call({**OWNER, "op": "sit", "companion": True, "name": "Назар"}))
+    run(room.call({**PASHA, "op": "sit", "companion": VERA}))
+    state = run(room.call({**PASHA, "op": "start"}))
+    seats = [s["id"] for s in state["seats"]]
+    assert seats == ["owner", "her", "guest:a1", "guest:a1:companion"]
+    players = {p["seat"]: p["cards"] for p in state["view"]["players"]}
+    assert "??" not in players["guest:a1"] and "??" not in players["guest:a1:companion"]
+    assert players["owner"] == ["??", "??"] and players["her"] == ["??", "??"]
+    mine = run(room.call({**OWNER, "op": "state"}))
+    owner_view = {p["seat"]: p["cards"] for p in mine["view"]["players"]}
+    assert "??" not in owner_view["owner"] and owner_view["her"] == ["??", "??"]
+
+
+def test_nobody_acts_for_another_seat_and_she_plays_herself():
+    room = Room("durak", random.Random(9))
+    run(room.call({**OWNER, "op": "sit", "companion": True}))
+    run(room.call({**PASHA, "op": "sit"}))
+    state = run(room.call({**OWNER, "op": "start"}))
+    assert "her" not in state["waiting"]
+    waiting = state["waiting"][0]
+    other = OWNER if waiting == "guest:a1" else PASHA
+    answer = run(room.call({**other, "op": "act", "seat": waiting, "action": "take"}))
+    assert answer["error"] == "not your seat"
+    answer = run(room.call({**OWNER, "op": "act", "seat": "her", "action": "take"}))
+    assert answer["error"] == "not your seat"
+
+
+def test_a_friends_companion_is_decided_at_home():
+    room = Room("durak", random.Random(10))
+    game = Durak(["x", "guest:a1:companion"], random.Random(10))
+    seat = game.waiting_for()[0]
+    answer = run(room.call({**OWNER, "op": "decide", "seat": seat, "view": game.view({seat}), "legal": game.legal(seat), "host": "Паша"}))
+    assert answer["move"]["action"] in ("attack", "defend", "take", "pass")
+    hello = run(room.call({**OWNER, "op": "hello"}))
+    assert hello["companion"]["name"] == "Айко"
