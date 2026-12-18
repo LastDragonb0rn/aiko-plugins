@@ -1,0 +1,14 @@
+# A starter Aiko plugin. Rename `my-plugin` / `my_plugin` everywhere, then
+# follow docs/WRITING.md in LastDragonb0rn/aiko-plugins.
+
+[plugin]
+id = "my-plugin"
+name = "My plugin"
+version = "0.1.0"
+author = "your-github-name"
+description = "Tells her a fact about a number and remembers how many she has told."
+aiko_api = ">=1.18,<2.0"
+kind = "code"
+
+[entry]
+server = "my_plugin:register"
