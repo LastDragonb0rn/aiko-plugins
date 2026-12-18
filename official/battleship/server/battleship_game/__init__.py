@@ -1,0 +1,145 @@
+"""Battleship with friends and companions: two fleets, two sides.
+
+One app, "Battleship", offered to friends (`guests=True`). Who sits decides
+the sides: the owner against her when they sit alone, otherwise each person
+with the companion they brought is one side (the owner and her against a
+friend and theirs, or one person against another). Teammates take the
+side's shots in turn. The table and the companions' moves are
+`aiko.sdk.TableGame` (SDK 1.21); this file holds only the rules.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import random
+from pathlib import Path
+from typing import Any
+
+from aiko.sdk import PluginContext, Sensor, TableGame
+from aiko.sdk.table import HER, Seat
+
+from .bot import cell_name, fire_move
+from .fleet import Battle
+
+PAGE = Path(__file__).with_name("sea.html")
+TITLE = {"en": "Battleship", "uk": "Морський бій", "ru": "Морской бой"}
+PLACES = {
+    "sit": {"en": "Sit down", "uk": "Сісти", "ru": "Сесть"},
+    "start": {"en": "Start", "uk": "Почати", "ru": "Начать"},
+    "shuffle": {"en": "Shuffle the ships", "uk": "Перемішати кораблі", "ru": "Перемешать корабли"},
+}
+
+_ctx: PluginContext | None = None
+
+
+def sides_of(seats: list[Seat]) -> list[list[str]]:
+    """Each person with their companion is a side; the owner alone with her plays against her."""
+    groups: dict[str, list[str]] = {}
+    for s in seats:
+        groups.setdefault(s.by, []).append(s.id)
+    teams = list(groups.values())
+    if len(teams) == 1 and len(teams[0]) == 2:
+        return [[teams[0][0]], [teams[0][1]]]
+    return teams
+
+
+class Battleship(TableGame):
+    name = "Battleship"
+    min_seats = 2
+    max_seats = 4
+    react_hint = "React the way you would in a game of Battleship, in your own character, in one short line; never say where your ships are."
+
+    def __init__(self, rng: random.Random | None = None, ctx: Any = None) -> None:
+        super().__init__(rng, ctx)
+        self.battle: Battle | None = None
+        self.told: tuple = ()
+
+    def can_start(self, seats):
+        if len(sides_of(seats)) != 2:
+            return "Battleship is two sides: two people, or you and your companion"
+        return super().can_start(seats)
+
+    def new_game(self, seats):
+        self.battle = Battle(sides_of(seats), self.rng)
+        self.told = ()
+
+    def waiting(self):
+        return self.battle.waiting() if self.battle else []
+
+    def legal(self, seat):
+        return self.battle.legal(seat) if self.battle else {}
+
+    def play(self, seat, move):
+        assert self.battle is not None
+        self.battle.act(seat, move, self.rng)
+
+    def view(self, mine):
+        return self.battle.view(mine) if self.battle else {}
+
+    def finished(self):
+        return self.battle is None or self.battle.over
+
+    def bot_move(self, view, seat, legal):
+        return fire_move(view, seat, legal, self.rng)
+
+    def describe(self, move):
+        if move.get("action") == "fire":
+            return f"fired at {cell_name(move['cell'])}"
+        return "set your ships" if move.get("action") == "ready" else str(move.get("action", ""))
+
+    def news(self):
+        b = self.battle
+        if b is None or not b.last:
+            return [], False
+        key = (b.last.get("seat"), tuple(b.last.get("cell", [])), b.over)
+        if key == self.told:
+            return [], False
+        self.told = key
+        her_side = b.side_of(HER)
+        names = {s.id: ("you" if s.id == HER else s.name) for s in self.table.seats}
+        last = b.last
+        lines: list[str] = []
+        big = False
+        if last["result"] == "sunk":
+            if last["side"] == her_side:
+                lines.append(f"{names.get(last['seat'], 'your side').capitalize()} sank a ship of the other side.")
+            elif her_side >= 0:
+                lines.append(f"{names.get(last['seat'], 'they')} sank one of your ships.")
+            big = True
+        if b.over:
+            won = b.winner == her_side
+            lines.append("The game is over: your side won." if won else "The game is over: your side lost.")
+            big = True
+        return lines, big
+
+
+GAME: Battleship | None = None
+
+
+def game() -> Battleship:
+    global GAME
+    if GAME is None:
+        GAME = Battleship(ctx=_ctx)
+    return GAME
+
+
+async def _call(request: dict[str, Any]) -> dict:
+    return await game().call(request)
+
+
+class SeaWatch(Sensor):
+    """Keeps the plugin able to tell her about the battle while a conversation runs."""
+
+    name = "battleship"
+
+    async def run(self, ctx: PluginContext) -> None:
+        await asyncio.Event().wait()
+
+
+def register(ctx: PluginContext) -> None:
+    """Entry point named in plugin.toml."""
+    global _ctx
+    _ctx = ctx
+    ctx.add_sensor(SeaWatch())
+    if PAGE.exists():
+        ctx.add_app("battleship", TITLE, PAGE.read_text("utf-8"), _call, places=PLACES, guests=True)

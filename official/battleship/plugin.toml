@@ -1,0 +1,13 @@
+# An official plugin of the Aiko plugin registry (LastDragonb0rn/aiko-plugins).
+
+[plugin]
+id = "battleship"
+name = "Battleship"
+version = "1.0.0"
+author = "aiko"
+description = "Battleship with friends and companions: you against her, or your side against a friend's, who joins from their own Aiko app over the home network or Hamachi, alone or with their companion."
+aiko_api = ">=1.21,<2.0"
+kind = "code"
+
+[entry]
+server = "battleship_game:register"

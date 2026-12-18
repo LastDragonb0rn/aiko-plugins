@@ -4,53 +4,9 @@
  * when the friend's companion must move, and what to tell her at home.
  */
 
-export interface Seat {
-  id: string;
-  name: string;
-  kind: 'person' | 'companion';
-  by: string;
-  body: boolean;
-  gender: string;
-}
-
-export interface TableState {
-  game: 'poker' | 'durak';
-  version: number;
-  me: string;
-  mine: string[];
-  seats: Seat[];
-  playing: boolean;
-  view: Record<string, any>;
-  waiting: string[];
-  legal: Record<string, Record<string, any>>;
-  error?: string;
-}
-
-/** The seats in play order, turned so the caller's own seat comes first (drawn nearest). */
-export function aroundMe(seats: Seat[], me: string): Seat[] {
-  const at = seats.findIndex((s) => s.id === me);
-  if (at <= 0) return seats.slice();
-  return [...seats.slice(at), ...seats.slice(0, at)];
-}
-
-/** Where each seat stands around an oval table, radians from the near side. */
-export function seatAngles(count: number): number[] {
-  return Array.from({ length: count }, (_, i) => (i / Math.max(1, count)) * Math.PI * 2);
-}
-
-/** A friend's companion that this page plays, when the game waits on her. */
-export function companionToMove(state: TableState): string {
-  if (!state.playing) return '';
-  for (const seat of state.mine) {
-    if (seat.endsWith(':companion') && state.waiting.includes(seat) && state.legal[seat]) return seat;
-  }
-  return '';
-}
-
-/** The person's own seat when the game waits on it. */
-export function myTurn(state: TableState): string {
-  return state.playing && state.waiting.includes(state.me) && state.legal[state.me] ? state.me : '';
-}
+export type { Seat, TableState } from '../../_table/seats.ts';
+export { aroundMe, companionToMove, myTurn, seatAngles } from '../../_table/seats.ts';
+import type { TableState } from '../../_table/seats.ts';
 
 export interface Button {
   action: string;

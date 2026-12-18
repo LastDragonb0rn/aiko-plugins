@@ -1,0 +1,160 @@
+/**
+ * Talking to a table (`aiko.sdk.TableGame`): calls and the poll, the lobby,
+ * and at a friend's table the companion this person brought, whose moves
+ * and news go through their own Core (`aiko.home`).
+ *
+ * The page's HTML holds the lobby: #lobby with #lobby-form (#name,
+ * #with-her-row > #with-her + #with-her-label, #sit), #start, #up, and a
+ * #status line.
+ */
+import { companionToMove, myCompanion, type TableState } from './seats';
+
+export interface Aiko {
+  call(request: Record<string, unknown>): Promise<Record<string, unknown>>;
+  home?(request: Record<string, unknown>): Promise<Record<string, unknown>>;
+  lang: string;
+  character?: { body: boolean; orb: string };
+  /** Her own VRM, to wear at the table (D147); missing in an older app. */
+  avatar?: () => Promise<ArrayBuffer | null>;
+  table?: { guest: boolean; companion: boolean };
+}
+
+export interface ClientOptions {
+  /** Where the page keeps the person's name: `aiko.<key>.name`. */
+  key: string;
+  text: (key: string, values?: Record<string, string | number>) => string;
+  /** Draw a new state; `before` is the one drawn last. */
+  show: (state: TableState, before: TableState | null) => void;
+  /** What the companion at home hears when something ends at a friend's table. */
+  news?: (before: TableState | null, after: TableState, seat: string) => Record<string, unknown> | null;
+  pollMs?: number;
+}
+
+const el = <T extends HTMLElement>(selector: string): T => document.querySelector<T>(selector)!;
+
+export class TableClient {
+  current: TableState | null = null;
+  private busy = false;
+  private deciding = false;
+  readonly guest: boolean;
+
+  constructor(
+    private readonly aiko: Aiko,
+    private readonly options: ClientOptions
+  ) {
+    this.guest = !!aiko.table?.guest;
+  }
+
+  /** The host's name, for what the companion hears at home. */
+  get host(): string {
+    return this.current?.seats.find((s) => s.id === 'owner')?.name ?? '';
+  }
+
+  async send(request: Record<string, unknown>): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      this.take((await this.aiko.call(request)) as unknown as TableState);
+    } catch (error) {
+      el('#status').textContent = String((error as Error).message ?? error);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private take(state: TableState): void {
+    const before = this.current;
+    this.current = state;
+    this.options.show(state, before);
+    if (state.error) el('#status').textContent = state.error;
+    this.drawLobby(state);
+    if (this.guest && this.aiko.table?.companion && this.aiko.home) {
+      const news = this.options.news?.(before, state, myCompanion(state));
+      if (news) void this.aiko.home({ ...news, host: this.host }).catch(() => undefined);
+      void this.playCompanion(state);
+    }
+  }
+
+  /** At a friend's table: her move comes from this device's own Core. */
+  private async playCompanion(state: TableState): Promise<void> {
+    const seat = companionToMove(state);
+    if (!seat || this.deciding || !this.aiko.home) return;
+    this.deciding = true;
+    try {
+      const decided = await this.aiko.home({ op: 'decide', seat, view: state.view, legal: state.legal[seat], host: this.host });
+      const move = decided.move as Record<string, unknown> | undefined;
+      if (move && Object.keys(move).length) await this.send({ op: 'act', seat, ...move });
+    } catch {
+      // Her Core is away; the next poll asks again.
+    } finally {
+      this.deciding = false;
+    }
+  }
+
+  async sit(): Promise<void> {
+    const name = (el<HTMLInputElement>('#name').value || '').trim();
+    localStorage.setItem(`aiko.${this.options.key}.name`, name);
+    const withHer = el<HTMLInputElement>('#with-her').checked;
+    let companion: unknown = withHer;
+    if (this.guest) {
+      companion = null;
+      if (withHer && this.aiko.home) {
+        try {
+          companion = ((await this.aiko.home({ op: 'hello' })).companion as Record<string, unknown>) ?? null;
+        } catch {
+          companion = null;
+        }
+      }
+    }
+    await this.send({ op: 'sit', name, companion });
+  }
+
+  private wireLobby(): void {
+    const { text } = this.options;
+    const name = el<HTMLInputElement>('#name');
+    name.value = localStorage.getItem(`aiko.${this.options.key}.name`) ?? '';
+    name.placeholder = text('Your name');
+    el('#with-her-label').textContent = text('With my companion');
+    // At a friend's table the person brings a companion only if they chose to in the app.
+    el('#with-her-row').hidden = this.guest && !this.aiko.table?.companion;
+    el<HTMLInputElement>('#with-her').checked = !this.guest || !!this.aiko.table?.companion;
+    el('#sit').textContent = text('Sit down');
+    el('#sit').addEventListener('click', () => void this.sit());
+    el('#start').addEventListener('click', () => void this.send({ op: 'start' }));
+    el('#up').textContent = text('Get up');
+    el('#up').addEventListener('click', () => void this.send({ op: 'leave' }));
+  }
+
+  drawLobby(state: TableState): void {
+    const { text } = this.options;
+    const seated = state.seats.some((s) => s.id === state.me);
+    el('#lobby').hidden = state.playing;
+    if (state.playing) return;
+    el('#lobby-form').hidden = seated;
+    const start = el<HTMLButtonElement>('#start');
+    start.hidden = !seated;
+    el('#up').hidden = !seated;
+    start.disabled = state.seats.length < 2;
+    start.title = state.seats.length < 2 ? text('Two players at least') : '';
+    start.textContent = text(state.version > 0 && Object.keys(state.view).length ? 'New game' : 'Start');
+  }
+
+  /** Wire the lobby and keep the table fresh, once a second. */
+  run(): void {
+    this.wireLobby();
+    const poll = async (): Promise<void> => {
+      if (!this.busy) {
+        try {
+          const state = (await this.aiko.call({ op: 'state' })) as unknown as TableState;
+          const now = this.current;
+          if (!now || state.version !== now.version || state.waiting.join() !== now.waiting.join()) this.take(state);
+          else if (this.guest) void this.playCompanion(state);
+        } catch {
+          // Core is away for a moment; the next poll tries again.
+        }
+      }
+      setTimeout(() => void poll(), this.options.pollMs ?? 1000);
+    };
+    void poll();
+  }
+}

@@ -13,13 +13,13 @@
 
 import * as THREE from 'three';
 
-import { AIKO, PERSON, Player } from '../../chess/page/player';
-import type { Look } from '../../chess/page/player';
+import { Player } from '../../chess/page/player';
 import { Sounds } from '../../chess/page/sounds';
+import { TableClient, type Aiko } from '../../_table/client.ts';
+import { figureFor } from '../../_table/figures.ts';
 import {
   aroundMe,
   cardFace,
-  companionToMove,
   durakButtons,
   durakCardMove,
   homeNews,
@@ -32,26 +32,18 @@ import { text } from './words';
 
 declare global {
   interface Window {
-    aiko: {
-      call(request: Record<string, unknown>): Promise<Record<string, unknown>>;
-      home?(request: Record<string, unknown>): Promise<Record<string, unknown>>;
-      lang: string;
-      character?: { body: boolean; orb: string };
-      /** Her own VRM, to wear at the table (D147); missing in an older app. */
-      avatar?: () => Promise<ArrayBuffer | null>;
-      table?: { guest: boolean; companion: boolean };
-    };
+    aiko: Aiko;
   }
 }
 
 const GAME = (document.body.dataset.game === 'durak' ? 'durak' : 'poker') as 'poker' | 'durak';
-const POLL_MS = 1000;
 const FLY_MS = 380;
 // Lowest a seat's name may sit, in px: below the status line and the sound button.
 const LABEL_TOP = 110;
 const aiko = window.aiko;
-const guest = !!aiko.table?.guest;
 const sounds = new Sounds();
+const client = new TableClient(aiko, { key: 'cards', text, show: (state, before) => show(state, before), news: homeNews });
+const send = (request: Record<string, unknown>) => client.send(request);
 let soundOn = localStorage.getItem('aiko.cards.sound') !== 'off';
 
 // ---- scene ------------------------------------------------------------------------
@@ -200,34 +192,14 @@ interface Figure {
 }
 const figures = new Map<string, Figure>();
 const labels = document.querySelector<HTMLDivElement>('#labels')!;
-/** A friend: the person's figure with brown hair and a purple hoodie. */
-const FRIEND: Look = { ...PERSON, skin: '#efd2bb', hair: '#6b4a2f', hairEnd: '#6b4a2f', top: '#7a5c8a', accent: '#5e4470' };
 
 function seatSpot(angle: number, scale = 1.18): THREE.Vector3 {
   // Angle 0 is the near side, where the person stands.
   return new THREE.Vector3(Math.sin(angle) * RX * scale, 0, Math.cos(angle) * RZ * scale);
 }
 
-function figureFor(seat: Seat): Player {
-  if (seat.kind === 'companion') {
-    const own = seat.id === 'her' ? aiko.character : undefined;
-    if (own && !own.body) return new Player({ orb: own.orb || '#4aa3ff' });
-    if (!seat.body) return new Player({ orb: '#4aa3ff' });
-    const figure = new Player(AIKO);
-    // This device's own companion wears her own VRM; a friend's companion is her built figure.
-    if (own && typeof aiko.avatar === 'function') {
-      aiko
-        .avatar()
-        .then((model) => (model ? figure.wear(model) : undefined))
-        .catch((error: unknown) => console.warn('Her VRM did not load; the built figure plays', error));
-    }
-    return figure;
-  }
-  return new Player(seat.id === 'owner' ? PERSON : FRIEND);
-}
-
 function layoutFigures(seats: Seat[]): void {
-  const order = aroundMe(seats, current?.me ?? '');
+  const order = aroundMe(seats, client.current?.me ?? '');
   const angles = seatAngles(order.length);
   const ids = new Set(order.map((s) => s.id));
   for (const [id, figure] of figures) {
@@ -240,7 +212,7 @@ function layoutFigures(seats: Seat[]): void {
   order.forEach((seat, i) => {
     let figure = figures.get(seat.id);
     if (!figure) {
-      const player = figureFor(seat);
+      const player = figureFor(seat, aiko);
       player.root.scale.setScalar(0.75);
       scene.add(player.root);
       const label = document.createElement('div');
@@ -260,7 +232,6 @@ function layoutFigures(seats: Seat[]): void {
 const handBox = document.querySelector<HTMLDivElement>('#hand')!;
 const actions = document.querySelector<HTMLDivElement>('#actions')!;
 const status = document.querySelector<HTMLSpanElement>('#status')!;
-const lobby = document.querySelector<HTMLDivElement>('#lobby')!;
 const soundButton = document.querySelector<HTMLButtonElement>('[data-sound]')!;
 
 function showSound(): void {
@@ -298,85 +269,14 @@ function cardButton(card: string, playable: boolean, onClick: () => void): HTMLB
   return b;
 }
 
-// ---- talking to the plugin -----------------------------------------------------------
-
-let current: TableState | null = null;
-let busy = false;
-let deciding = false;
-const homeHost = () => current?.seats.find((s) => s.id === 'owner')?.name ?? '';
-
-async function send(request: Record<string, unknown>): Promise<void> {
-  if (busy) return;
-  busy = true;
-  try {
-    const answer = (await aiko.call(request)) as unknown as TableState;
-    show(answer);
-  } catch (error) {
-    status.textContent = String((error as Error).message ?? error);
-  } finally {
-    busy = false;
-  }
-}
-
-async function sit(): Promise<void> {
-  const name = (document.querySelector<HTMLInputElement>('#name')!.value || '').trim();
-  localStorage.setItem('aiko.cards.name', name);
-  const withHer = document.querySelector<HTMLInputElement>('#with-her')!.checked;
-  let companion: unknown = withHer;
-  if (guest) {
-    companion = null;
-    if (withHer && aiko.home) {
-      try {
-        const hello = await aiko.home({ op: 'hello' });
-        companion = (hello.companion as Record<string, unknown>) ?? null;
-      } catch {
-        companion = null;
-      }
-    }
-  }
-  await send({ op: 'sit', name, companion });
-}
-
-/** At a friend's table: her move comes from this device's own Core. */
-async function playCompanion(state: TableState): Promise<void> {
-  const seat = companionToMove(state);
-  if (!seat || deciding || !aiko.home) return;
-  deciding = true;
-  try {
-    const decided = await aiko.home({
-      op: 'decide',
-      seat,
-      view: state.view,
-      legal: state.legal[seat],
-      host: homeHost(),
-    });
-    const move = decided.move as Record<string, unknown> | undefined;
-    if (move && Object.keys(move).length) await send({ op: 'act', seat, ...move });
-  } catch {
-    // Her Core is away; the next poll asks again.
-  } finally {
-    deciding = false;
-  }
-}
-
 // ---- drawing the state ---------------------------------------------------------------
 
-function show(state: TableState): void {
-  const before = current;
-  current = state;
-  if (state.error) status.textContent = state.error;
+function show(state: TableState, before: TableState | null): void {
   layoutFigures(state.seats);
   drawLabels(state);
   drawTable(state, before);
   drawHand(state);
-  drawLobby(state);
   react(before, state);
-  if (guest && aiko.table?.companion && aiko.home) {
-    const seat = state.mine.find((s) => s.endsWith(':companion')) ?? '';
-    const news = homeNews(before, state, seat);
-    if (news) void aiko.home({ ...news, host: homeHost() }).catch(() => undefined);
-    void playCompanion(state);
-  }
 }
 
 function playerView(state: TableState, seat: string): Record<string, any> | undefined {
@@ -506,20 +406,6 @@ function statusLine(state: TableState): string {
   return text('{name} is thinking…', { name: waiting }) + pot;
 }
 
-function drawLobby(state: TableState): void {
-  const seated = state.seats.some((s) => s.id === state.me);
-  lobby.hidden = state.playing;
-  if (state.playing) return;
-  const form = lobby.querySelector<HTMLDivElement>('#lobby-form')!;
-  const start = lobby.querySelector<HTMLButtonElement>('#start')!;
-  const up = lobby.querySelector<HTMLButtonElement>('#up')!;
-  form.hidden = seated;
-  start.hidden = !seated;
-  up.hidden = !seated;
-  start.disabled = state.seats.length < 2;
-  start.title = state.seats.length < 2 ? text('Two players at least') : '';
-  start.textContent = text(state.view.street || state.view.over ? 'New game' : 'Start');
-}
 
 function react(before: TableState | null, state: TableState): void {
   const v = state.view;
@@ -533,25 +419,6 @@ function react(before: TableState | null, state: TableState): void {
     if (soundOn) sounds.play(v.durak === state.me ? 'lose' : 'win', 0.7, 1);
   }
 }
-
-// ---- lobby -----------------------------------------------------------------------------
-
-document.querySelector<HTMLInputElement>('#name')!.value = localStorage.getItem('aiko.cards.name') ?? '';
-document.querySelector<HTMLInputElement>('#name')!.placeholder = text('Your name');
-document.querySelector<HTMLSpanElement>('#with-her-label')!.textContent = text('With my companion');
-const withHer = document.querySelector<HTMLLabelElement>('#with-her-row')!;
-// At a friend's table the person brings a companion only if they chose to in the app.
-withHer.hidden = guest && !aiko.table?.companion;
-document.querySelector<HTMLInputElement>('#with-her')!.checked = !guest || !!aiko.table?.companion;
-const sitButton = document.querySelector<HTMLButtonElement>('#sit')!;
-sitButton.textContent = text('Sit down');
-sitButton.addEventListener('click', () => void sit());
-document.querySelector<HTMLButtonElement>('#start')!.addEventListener('click', () => void send({ op: 'start' }));
-const upButton = document.querySelector<HTMLButtonElement>('#up')!;
-upButton.textContent = text('Get up');
-upButton.addEventListener('click', () => void send({ op: 'leave' }));
-document.querySelector<HTMLSpanElement>('#chips-note')!.textContent = GAME === 'poker' ? text('Play chips only') : '';
-document.title = text(GAME === 'poker' ? 'Poker' : 'Durak');
 
 // ---- the loop ------------------------------------------------------------------------
 
@@ -582,19 +449,9 @@ function frame(): void {
   requestAnimationFrame(frame);
 }
 
-async function poll(): Promise<void> {
-  if (!busy) {
-    try {
-      const state = (await aiko.call({ op: 'state' })) as unknown as TableState;
-      if (!current || state.version !== current.version || state.waiting.join() !== current.waiting.join()) show(state);
-      else if (guest) void playCompanion(state);
-    } catch {
-      // Core is away for a moment; the next poll tries again.
-    }
-  }
-  setTimeout(() => void poll(), POLL_MS);
-}
 
 document.querySelector('#boot')?.remove();
+document.querySelector<HTMLSpanElement>('#chips-note')!.textContent = GAME === 'poker' ? text('Play chips only') : '';
+document.title = text(GAME === 'poker' ? 'Poker' : 'Durak');
 requestAnimationFrame(frame);
-void poll();
+client.run();
