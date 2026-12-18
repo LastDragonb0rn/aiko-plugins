@@ -1,0 +1,22 @@
+{
+  "schema": "aiko.registry.plugin/1",
+  "id": "backgammon",
+  "name": {
+    "en": "Nardy (long backgammon)",
+    "uk": "Нарди",
+    "ru": "Нарды"
+  },
+  "description": {
+    "en": "Long nardy on a 3D board: you against {her|him}, or your side against a friend's, who joins from their own Aiko app over the home network or Hamachi, with or without their companion. Tap a checker, then where it goes; the dice roll by themselves.",
+    "uk": "Довгі нарди на 3D-дошці: ви проти {неї|нього} або ваша сторона проти сторони друга, який приєднується зі свого застосунку Aiko через домашню мережу або Hamachi, з компаньйоном чи без. Торкніться шашки, потім пункту, куди піти; кості кидаються самі.",
+    "ru": "Длинные нарды на 3D-доске: вы против {неё|него} или ваша сторона против стороны друга, который подключается из своего приложения Aiko через домашнюю сеть или Hamachi, с компаньоном или без. Коснитесь шашки, потом пункта, куда пойти; кости бросаются сами."
+  },
+  "author": "Aiko",
+  "license": "MIT",
+  "category": "games",
+  "multiplayer": true,
+  "source": {
+    "repo": "LastDragonb0rn/aiko-plugins"
+  },
+  "homepage": "https://github.com/LastDragonb0rn/aiko-plugins/tree/main/official/backgammon"
+}

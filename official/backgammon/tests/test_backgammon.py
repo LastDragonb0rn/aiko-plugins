@@ -1,0 +1,166 @@
+"""Nardy plugin: long nardy rules, dice, the head, no hitting, primes, bearing off, her play."""
+
+import asyncio
+import importlib.util
+import random
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1] / "server"
+
+
+def _load():
+    sys.path.insert(0, str(ROOT))
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "backgammon_game", ROOT / "backgammon_game" / "__init__.py", submodule_search_locations=[str(ROOT / "backgammon_game")]
+        )
+        module = importlib.util.module_from_spec(spec)
+        sys.modules["backgammon_game"] = module
+        spec.loader.exec_module(module)
+        return module
+    finally:
+        sys.path.remove(str(ROOT))
+
+
+bg = _load()
+nd = sys.modules["backgammon_game.nardy"]
+bot = sys.modules["backgammon_game.bot"]
+
+OWNER = {"from": {"id": "owner", "name": "", "owner": True, "companion": {"name": "Aiko", "gender": "female", "body": True}}}
+PASHA = {"from": {"id": "guest:a1", "name": "Pasha", "owner": False}}
+
+
+def call(game, who, **request):
+    return asyncio.run(game.call({**who, **request}))
+
+
+def empty() -> "nd.Position":
+    return nd.Position([[0] * 24, [0] * 24], [0, 0])
+
+
+def test_the_heads_face_each_other():
+    assert nd.board_point(0, 0) == 0 and nd.board_point(1, 0) == 12
+    assert nd.track_of(1, 11) == 23
+    pos = nd.Position()
+    assert pos.owner(0) == 0 and pos.owner(12) == 1
+
+
+def test_one_checker_leaves_the_head_and_a_big_double_first_takes_two():
+    pos = nd.Position()
+    plans = nd.sequences(pos, 0, [3, 5], 1)
+    # Only one checker may leave the head, so 3 and 5 move the same checker.
+    assert all(p[0].frm == 0 and p[1].frm == p[0].to for p in plans)
+    plans = nd.sequences(pos, 0, [6, 6, 6, 6], 2)
+    # 6-6 on the first turn: two checkers off the head to 6; 12 is the other head, shut.
+    assert max(len(p) for p in plans) == 2
+    assert {s.to for s in plans[0]} == {6}
+
+
+def test_a_point_with_the_other_sides_checker_is_shut():
+    pos = empty()
+    pos.checkers[0][0] = 14
+    pos.checkers[0][3] = 1
+    pos.checkers[1][0] = 14
+    pos.checkers[1][nd.track_of(1, 6)] = 1
+    steps = nd.single_steps(pos, 0, 3, 1)
+    assert all(nd.board_point(0, s.to) != 6 for s in steps)
+
+
+def test_the_larger_die_when_only_one_can_be_played():
+    pos = empty()
+    pos.checkers[0][0] = 15
+    # Points 1-5 and 8 shut by single checkers of theirs; only a 6 can go (to 6), then nothing.
+    for p in (1, 2, 3, 4, 5, 8):
+        pos.checkers[1][nd.track_of(1, p)] = 1
+    pos.checkers[1][0] = 9
+    plans = nd.sequences(pos, 0, [6, 2], 1)
+    assert plans and all(len(p) == 1 and p[0].die == 6 for p in plans)
+
+
+def test_six_in_a_row_needs_one_of_theirs_ahead():
+    pos = empty()
+    for t in range(1, 6):
+        pos.checkers[0][t] = 1
+    pos.checkers[0][0] = 10
+    pos.checkers[1][0] = 15  # all of theirs at their head: none ahead of a prime on 1..6
+    assert not nd.apply(pos, 0, nd.Step(0, 6, 6)).prime_ok(0)
+    pos.checkers[1][0] = 14
+    pos.checkers[1][nd.track_of(1, 9)] = 1  # one of theirs past the prime (their track 21)
+    assert nd.apply(pos, 0, nd.Step(0, 6, 6)).prime_ok(0)
+
+
+def test_bearing_off_exact_or_from_nearer_when_none_further():
+    pos = empty()
+    pos.off[0] = 10
+    pos.checkers[0][20] = 3
+    pos.checkers[0][22] = 2
+    pos.checkers[1][0] = 15
+    steps = nd.single_steps(pos, 0, 6, 0)
+    # A 6 would take a checker off 18: none there, and 20 is the furthest back, so it may go.
+    assert any(s.frm == 20 and s.to == nd.OFF for s in steps)
+    assert not any(s.frm == 22 and s.to == nd.OFF for s in steps)
+    assert any(s.frm == 22 and s.to == nd.OFF for s in nd.single_steps(pos, 0, 2, 0))
+    # Not all home: nothing comes off.
+    pos.checkers[0][10] = 1
+    pos.checkers[0][20] = 2
+    assert not any(s.to == nd.OFF for s in nd.single_steps(pos, 0, 4, 0))
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_owner_against_her_plays_to_the_end(seed):
+    game = bg.NardyGame(random.Random(seed))
+    call(game, OWNER, op="sit", name="Nazar", companion=True)
+    s = call(game, OWNER, op="start")
+    rng = random.Random(seed)
+    for _ in range(3000):
+        if not s["playing"]:
+            break
+        legal = s["legal"].get("owner")
+        assert legal, s["waiting"]
+        if legal.get("pass"):
+            s = call(game, OWNER, op="act", seat="owner", action="pass")
+        else:
+            m = rng.choice(legal["move"])
+            s = call(game, OWNER, op="act", seat="owner", action="move", at=m["at"], die=m["die"])
+        assert "error" not in s, s.get("error")
+    assert not s["playing"]
+    v = s["view"]
+    assert v["off"][v["winner"]] == 15
+    # No checker is ever lost or made: 30 on the board and off it.
+    assert sum(n for _, n in v["board"]) + sum(v["off"]) == 30
+
+
+def test_moves_only_on_ones_turn():
+    game = bg.NardyGame(random.Random(3))
+    call(game, OWNER, op="sit")
+    call(game, PASHA, op="sit")
+    s = call(game, OWNER, op="start")
+    turn = s["waiting"][0]
+    other, seat = (PASHA, "guest:a1") if turn == "owner" else (OWNER, "owner")
+    s = call(game, other, op="act", seat=seat, action="move", at=5, die=1)
+    assert s["error"] == "not your move"
+
+
+def test_her_play_beats_random_moves_more_often_than_not():
+    wins = 0
+    for seed in range(8):
+        g = nd.Nardy([["me"], ["her"]], random.Random(seed))
+        rng = random.Random(100 + seed)
+        for _ in range(3000):
+            if g.over:
+                break
+            seat = g.player()
+            legal = g.legal(seat)
+            if seat == "her":
+                move = bot.nardy_move(g.view({"her"}), "her", legal, rng)
+            elif legal.get("pass"):
+                move = {"action": "pass"}
+            else:
+                m = rng.choice(legal["move"])
+                move = {"action": "move", "at": m["at"], "die": m["die"]}
+            g.act(seat, move)
+        wins += g.winner == 1
+    assert wins >= 6

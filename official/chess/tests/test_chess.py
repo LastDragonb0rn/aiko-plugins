@@ -146,11 +146,11 @@ def test_she_always_reacts_to_a_check_or_a_big_capture():
     text, speak = chess.board_news(
         [{"uci": "d1h5", "san": "Qxf7+", "by": "you", "took": "P"}], "", quiet
     )
-    assert speak and "check" in text and "taking a pawn" in text
+    assert speak and "check" in text and "took your pawn" in text
     text, speak = chess.board_news(
         [{"uci": "a1a8", "san": "Rxa8", "by": "her", "took": "R"}], "", quiet
     )
-    assert speak and text.startswith("On the 3D chess board: You played Rxa8, taking a rook.")
+    assert speak and text.startswith("On the 3D chess board: You took the person's rook with your rook.")
     _, speak = chess.board_news([], "the person won", quiet)
     assert speak
 
@@ -297,6 +297,89 @@ def test_the_board_offers_its_places_and_still_loads_on_an_older_core(monkeypatc
     old = _Ctx(old=True)
     chess.register(old)
     assert old.apps == {"board": None}
+
+
+SQUARE = __import__("re").compile(r"\b[a-h][1-8]\b", __import__("re").IGNORECASE)
+
+
+def _quiet():
+    rng = random.Random(0)
+    rng.random = lambda: 0.99
+    return rng
+
+
+def _position(person_plays: str, sans: list[str]) -> None:
+    """A game where the person plays `person_plays`, after `sans`, the person to move."""
+    chess.new_game(person_plays)
+    board = engine.Board.start()
+    for san in sans:
+        board.play(board.parse(san))
+    chess._state.update(board=board, moves=[], result="")
+
+
+def test_she_is_told_whose_piece_was_taken_when_the_person_plays_white():
+    """NZ, 2026-12-18: "I took her knight, she thinks I gave my knight away".
+    "The person played Nxe5, taking a knight" did not say whose knight it was."""
+    _position("white", ["e4", "e5", "Nf3", "Nc6", "Nc3", "Nd4"])
+    chess.move("Nxd4")
+    text, _ = chess.board_news(chess._state["moves"], "", _quiet())
+    assert text.startswith("On the 3D chess board: The person took your knight with their knight.")
+    text, _ = chess.board_news([{"uci": "d8h4", "san": "Qxh4", "by": "her", "took": "B"}], "", _quiet())
+    assert "You took the person's bishop with your queen." in text
+
+
+def test_she_is_told_whose_piece_was_taken_when_the_person_plays_black():
+    _position("black", ["e4", "d5", "Nc3"])
+    chess.move("dxe4")
+    text, _ = chess.board_news(chess._state["moves"], "", _quiet())
+    assert text.startswith("On the 3D chess board: The person took your pawn with their pawn.")
+    text, _ = chess.board_news([{"uci": "c4f7", "san": "Bxf7+", "by": "her", "took": "P"}], "", _quiet())
+    assert "You took the person's pawn with your bishop - check." in text
+
+
+def test_no_square_names_reach_her():
+    """NZ, 2026-12-18: "she must not say coordinates like H6". She is told
+    what happened in pieces, never in squares, and asked not to name them."""
+    moves = [
+        {"uci": "g1f3", "san": "Nf3", "by": "you"},
+        {"uci": "c8h3", "san": "Bxh3", "by": "her", "took": "P"},
+        {"uci": "e1g1", "san": "O-O", "by": "you"},
+        {"uci": "e8c8", "san": "O-O-O", "by": "her"},
+        {"uci": "a7a8q", "san": "a8=Q+", "by": "you"},
+        {"uci": "d8d1", "san": "Rxd1#", "by": "her", "took": "Q"},
+    ]
+    text, _ = chess.board_news(moves, "she won", _quiet())
+    body = text.split("never name a square")[0]
+    assert not SQUARE.findall(body), body
+    assert "The person moved their knight." in text
+    assert "The person castled kingside." in text
+    assert "You castled queenside." in text
+    assert "The person moved a pawn to the last rank, and it became a queen - check." in text
+    assert "You took the person's queen with your rook - checkmate." in text
+    assert "The game is over: you won." in text
+    assert "never name a square" in text
+
+
+def test_the_voice_tools_ask_her_not_to_name_squares():
+    assert "never name a square" in chess.chess_move.__doc__
+    chess.new_game("white")
+    done = chess.move("e4")
+    assert done["your_move_words"] == "The person moved a pawn."
+    assert done["her_move_words"].startswith("You ")
+    assert not SQUARE.findall(done["her_move_words"])
+    assert "never name a square" in done["note"]
+
+
+def test_an_en_passant_capture_is_marked_on_the_move():
+    chess.new_game("white")
+    board = chess._state["board"]
+    chess._state["her_white"] = True
+    for san in ("e4", "a6", "e5", "d5"):
+        board.play(board.parse(san))
+    chess._state["her_white"] = False
+    chess._state["moves"] = []
+    chess.move("exd6")
+    assert chess._state["moves"][0]["took"] == "P"
 
 
 # ---- who is winning (the bar beside the board, roadmap 6.5.4) -------------------------

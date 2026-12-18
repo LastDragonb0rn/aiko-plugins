@@ -77,6 +77,15 @@ def _entry(uci: str, san: str, by: str, took: str) -> dict:
     return entry
 
 
+def _taken(board: Board, chosen) -> str:
+    """The piece a move takes, before it is played; en passant takes the pawn it passes."""
+    took = board.squares[chosen.end]
+    piece = board.squares[chosen.start].upper()
+    if not took and piece == "P" and (chosen.end - chosen.start) % 8 != 0:
+        took = "P"
+    return took
+
+
 def _finish(board: Board) -> None:
     outcome = board.outcome()
     if outcome == "checkmate":
@@ -91,7 +100,7 @@ def _her_turn(board: Board) -> str:
     if _state["result"] or board.white_to_move != _state["her_white"]:
         return ""
     chosen = best_move(board, _state["level"], _rng)
-    took = board.squares[chosen.end]
+    took = _taken(board, chosen)
     played = board.play(chosen)
     _state["moves"].append(_entry(chosen.uci, played, "her", took))
     _finish(board)
@@ -104,7 +113,7 @@ def new_game(person_plays: str = "white", level: str = "normal") -> dict:
     _state.update(board=board, her_white=person_plays.lower() == "black", result="", moves=[])
     _state["level"] = level if level in ("easy", "normal", "hard") else "normal"
     her = _her_turn(board)
-    return {**_summary(board), "her_move": her}
+    return {**_summary(board), "her_move": her, **_words(_state["moves"][-1:])}
 
 
 def move(text: str) -> dict:
@@ -124,12 +133,22 @@ def move(text: str) -> dict:
             "legal_moves": " ".join(legal),
             **_summary(board),
         }
-    took = board.squares[chosen.end]
+    before = len(_state["moves"])
+    took = _taken(board, chosen)
     yours = board.play(chosen)
     _state["moves"].append(_entry(chosen.uci, yours, "you", took))
     _finish(board)
     her = _her_turn(board)
-    return {"your_move": yours, "her_move": her, **_summary(board)}
+    done = {"your_move": yours, "her_move": her, **_summary(board)}
+    return {**done, **_words(_state["moves"][before:])}
+
+
+def _words(moves: list[dict]) -> dict:
+    """The moves just played, told in pieces from her side, and the ask not to name squares."""
+    words = {"note": NO_SQUARES}
+    for m in moves:
+        words["her_move_words" if m["by"] == "her" else "your_move_words"] = move_words(m)
+    return words
 
 
 def board_state() -> dict:
@@ -212,6 +231,46 @@ async def _tell_her(text: str, *, speak: bool = True, delay_s: float = 0.0) -> N
         pass
 
 
+# Asked of her wherever she talks about the game: squares are for the board,
+# not for talk (NZ, 2026-12-18: "she must not say coordinates like H6").
+NO_SQUARES = (
+    "Talk about the pieces and what happened; never name a square or use "
+    "chess notation out loud."
+)
+
+# The end of a game as she hears it: "you" is her.
+RESULT_FOR_HER = {"she won": "you won", "she won (the person resigned)": "you won, the person resigned"}
+
+
+def move_words(m: dict) -> str:
+    """One move in words, from her side of the board: "You" is her, and every
+    piece says whose it is. No squares (NZ, 2026-12-18: "I took her knight,
+    she thinks I gave my knight away"; "she must not say coordinates")."""
+    hers = m["by"] != "you"
+    who, own, other = ("You", "your", "the person's") if hers else ("The person", "their", "your")
+    san = m["san"]
+    if san.startswith("O-O"):
+        side = "queenside" if san.startswith("O-O-O") else "kingside"
+        line = f"{who} castled {side}"
+    else:
+        piece = PIECE_NAMES[san[0]] if san[0] in "KQRBN" else "pawn"
+        if m.get("took"):
+            line = f"{who} took {other} {PIECE_NAMES[m['took']]} with {own} {piece}"
+        elif "=" in san:
+            line = f"{who} moved a pawn to the last rank"
+        elif piece == "pawn":
+            line = f"{who} moved a pawn"
+        else:
+            line = f"{who} moved {own} {piece}"
+        if "=" in san:
+            line += f", and it became a {PIECE_NAMES[san.split('=')[1][0]]}"
+    if san.endswith("#"):
+        line += " - checkmate"
+    elif san.endswith("+"):
+        line += " - check"
+    return line + "."
+
+
 def board_news(
     moves: list[dict],
     result: str,
@@ -225,21 +284,8 @@ def board_news(
     before and after, in percent); about a quiet move she says something one
     time in two, like a person at the board.
     """
-    lines = []
-    worth = bool(result)
-    for m in moves:
-        who = "The person" if m["by"] == "you" else "You"
-        line = f"{who} played {m['san']}"
-        if m.get("took"):
-            line += f", taking a {PIECE_NAMES[m['took']]}"
-            worth = True
-        if m["san"].endswith("#"):
-            line += " - checkmate"
-            worth = True
-        elif m["san"].endswith("+"):
-            line += " - check"
-            worth = True
-        lines.append(line + ".")
+    lines = [move_words(m) for m in moves]
+    worth = bool(result) or any(m.get("took") or m["san"][-1:] in "+#" for m in moves)
     if swing and not result:
         before, after = swing
         if abs(after - before) >= SWING:
@@ -247,14 +293,14 @@ def board_news(
             lines.append(f"The game turned {turn}: your chances went from {before}% to {after}%.")
             worth = True
     if result:
-        lines.append(f"The game is over: {result}.")
+        lines.append(f"The game is over: {RESULT_FOR_HER.get(result, result)}.")
     speak = worth or rng.random() < CHAT_CHANCE
     ask = (
         " React the way you would at a real board, in your own character, in one short line."
         if speak
         else " Just keep it in mind; no need to answer."
     )
-    return "On the 3D chess board: " + " ".join(lines) + ask, speak
+    return "On the 3D chess board: " + " ".join(lines) + ask + " " + NO_SQUARES, speak
 
 
 PIECE_NAMES = {"P": "pawn", "N": "knight", "B": "bishop", "R": "rook", "Q": "queen", "K": "king"}
@@ -323,6 +369,10 @@ async def chess_new_game(
 
 async def chess_move(params: FunctionCallParams, move_text: str):
     """Play the person's chess move, then make hers; returns both and the board.
+
+    Say what happened in pieces ("I took your knight with my bishop"), as
+    `her_move_words` and `your_move_words` tell it; never name a square or use
+    chess notation out loud.
 
     Args:
         move_text: The person's move in algebraic notation, e.g. "e4", "Nf3", "exd5", "O-O", "e7e8q". Pieces are K Q R B N in English letters.

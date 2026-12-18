@@ -79,18 +79,6 @@ def test_teammates_take_the_sides_shots_in_turn():
     assert b.waiting() == ["her"]
 
 
-def test_sides_come_from_who_sits():
-    S = bs.Seat
-    assert bs.sides_of([S("owner", "N", "person", "owner"), S("her", "A", "companion", "owner")]) == [["owner"], ["her"]]
-    four = [
-        S("owner", "N", "person", "owner"),
-        S("her", "A", "companion", "owner"),
-        S("guest:a1", "P", "person", "guest:a1"),
-        S("guest:a1:companion", "V", "companion", "guest:a1"),
-    ]
-    assert bs.sides_of(four) == [["owner", "her"], ["guest:a1", "guest:a1:companion"]]
-
-
 def test_her_shots_hunt_a_wounded_ship_along_its_line():
     view = {
         "sides": [["owner"], ["her"]],
