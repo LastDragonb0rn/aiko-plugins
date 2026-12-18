@@ -14,10 +14,14 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 import { route } from '../../chess/page/path';
+import type { Obstacle } from '../../chess/page/path';
 import { fitBoard } from '../../chess/page/fit';
+import { lightPlan } from '../../chess/page/lights';
+import { addLights } from '../../chess/page/lamps';
 import { Replay } from '../../chess/page/replay';
 import { Sounds } from '../../chess/page/sounds';
-import { Player } from '../../chess/page/player';
+import { boardPlayers } from '../../chess/page/player';
+import type { Player } from '../../chess/page/player';
 import { makeDisc, crownPiece, RADIUS, HEIGHT } from './discs';
 import { pathOf, legsOf, behind, hitAt, glide, lostCounts, spot as spotAt, squareOf } from './push';
 import { text } from './words';
@@ -29,6 +33,8 @@ declare global {
       lang: string;
       /** The active character: no body means an orb (Jarvis). */
       character?: { body: boolean; orb: string };
+      /** Her own VRM, to wear on the board (D140); missing in an older app. */
+      avatar?: () => Promise<ArrayBuffer | null>;
     };
   }
 }
@@ -79,9 +85,12 @@ const css = (name: string, fallback: string) =>
 
 const canvas = document.querySelector<HTMLCanvasElement>('#board')!;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+/** A tablet or phone: fewer pixels and a smaller shadow map (chess lights.ts, M168). */
+const mobile = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, lightPlan('', 1, mobile).pixelRatio));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// Soft edges come from the shadow's radius (three dropped PCFSoftShadowMap).
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
 const scene = new THREE.Scene();
@@ -97,17 +106,10 @@ controls.minDistance = 6;
 controls.maxDistance = 24;
 controls.maxPolarAngle = Math.PI * 0.44;
 
-scene.add(new THREE.HemisphereLight('#f4f1ea', '#2a2a33', 1.1));
-const sun = new THREE.DirectionalLight('#fff6e8', 2.2);
-sun.position.set(-5, 12, 6);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9 });
-sun.shadow.bias = -0.0005;
-scene.add(sun);
-const rim = new THREE.DirectionalLight('#9fb4ff', 0.6);
-rim.position.set(6, 5, -8);
-scene.add(rim);
+// Lit from over the person's shoulder, a soft fill, a rim from the far side
+// to outline the players, in the theme's key (chess lights.ts, M168).
+const applyLights = addLights(scene, renderer, () => css('--ground', '#0e0f11'), mobile);
+applyLights(1);
 
 const TILE = 1.35;
 const HALF = TILE * 4;
@@ -178,11 +180,8 @@ const looks = (white: boolean): [THREE.Material, THREE.Material] => (white ? [iv
 
 // ---- players ------------------------------------------------------------------
 
-const character = window.aiko.character ?? { body: true, orb: '' };
-const her = character.body ? new Player('aiko') : new Player({ orb: character.orb || '#4aa3ff' });
-const you = new Player({ skin: '#e9c7ad', hair: '#2b2622', top: '#5b6b86', bottom: '#2c2c33', tails: false });
-her.root.scale.setScalar(1.9);
-you.root.scale.setScalar(1.9);
+// Her mini self (her own VRM once it has come), or a floating orb for a character with no body.
+const { her, you } = boardPlayers(window.aiko);
 scene.add(her.root, you.root);
 
 interface Actor {
@@ -205,6 +204,7 @@ function placeHomes(herWhite: boolean): void {
     actor.player.root.rotation.y = actor.home.z > 0 ? Math.PI : 0;
   }
   camera.position.set(2.2, 8.6, herWhite ? -11.5 : 11.5);
+  applyLights(herWhite ? -1 : 1);
   controls.target.set(0, 0, herWhite ? -1.4 : 1.4);
   fitCamera();
 }
@@ -267,10 +267,23 @@ interface Walk {
 const walking = new Map<Actor, Walk>();
 const homeWalks = new Map<Actor, number>();
 
-/** Walk to a point along the lines between the squares, never through a piece. */
+/** The piece being pushed now: off the `pieces` map, still on the board. */
+let pushing: THREE.Group | null = null;
+
+/** What a walker goes round: the pieces on the board and the taken ones beside it. */
+function obstacles(): Obstacle[] {
+  const standing: Obstacle[] = [];
+  for (const piece of [...pieces.values(), ...(pushing ? [pushing] : [])]) {
+    if (piece.parent === scene) standing.push({ x: piece.position.x, z: piece.position.z });
+  }
+  for (const piece of taken) if (piece.parent === scene) standing.push({ x: piece.position.x, z: piece.position.z, r: TILE * 0.36 });
+  return standing;
+}
+
+/** Walk to a point: straight when the way is free, round the pieces in it, never through one. */
 function walk(actor: Actor, x: number, z: number): Promise<void> {
   const p = actor.player.root.position;
-  const corners = route({ x: p.x, z: p.z }, { x, z }, TILE, HALF).map((c) => new THREE.Vector3(c.x, 0, c.z));
+  const corners = route({ x: p.x, z: p.z }, { x, z }, TILE, HALF, obstacles()).map((c) => new THREE.Vector3(c.x, 0, c.z));
   const path = new THREE.CurvePath<THREE.Vector3>();
   if (corners.length < 2) corners.push(new THREE.Vector3(x, 0, z));
   for (let i = 1; i < corners.length; i += 1) {
@@ -437,6 +450,7 @@ async function animateMove(actor: Actor, move: Move): Promise<void> {
   pieces.delete(path[0]);
   const legs = legsOf(path, tookSquares);
   if (walkOn) {
+    pushing = piece;
     for (const leg of legs) {
       actor.push = 0;
       const stand = behind(leg.from, leg.to, TILE);
@@ -453,6 +467,7 @@ async function animateMove(actor: Actor, move: Move): Promise<void> {
       await pushLeg(actor, piece, leg.from, leg.to, leg.hits);
       actor.speed = 0;
     }
+    pushing = null;
     actor.push = 0;
   } else {
     for (const leg of legs) {

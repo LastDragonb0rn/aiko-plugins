@@ -14,6 +14,8 @@ export interface Aiko {
   home?(request: Record<string, unknown>): Promise<Record<string, unknown>>;
   lang: string;
   character?: { body: boolean; orb: string };
+  /** Her own VRM, to wear at the table (D140); missing in an older app. */
+  avatar?: () => Promise<ArrayBuffer | null>;
   table?: { guest: boolean; companion: boolean };
 }
 

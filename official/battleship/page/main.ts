@@ -291,7 +291,7 @@ function layoutFigures(state: TableState): void {
   state.seats.forEach((seat: Seat, k) => {
     let figure = figures.get(seat.id);
     if (!figure) {
-      const player = figureFor(seat, aiko.character);
+      const player = figureFor(seat, aiko);
       player.root.scale.setScalar(0.7);
       scene.add(player.root);
       const label = document.createElement('div');

@@ -6,8 +6,10 @@
 //
 // The little players and the sounds are the chess board's own
 // (`official/chess/page`); the lobby, the table protocol and a friend's
-// companion are the shared `official/_table` code. `three` always resolves
-// to this page's copy, so a file from another folder never pulls in a second.
+// companion are the shared `official/_table` code. `three` and
+// `@pixiv/three-vrm` (her own VRM at the table) always resolve to this
+// page's copies, so a file from another folder never pulls in a second one
+// or needs that folder's packages installed.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,10 +18,11 @@ import { build } from 'rolldown';
 const here = dirname(fileURLToPath(import.meta.url));
 const target = join(here, '..', 'server', 'cards_game', 'table.html');
 const three = join(here, 'node_modules', 'three');
+const vrm = join(here, 'node_modules', '@pixiv', 'three-vrm');
 
 const out = await build({
   input: join(here, 'main.ts'),
-  resolve: { alias: { three } },
+  resolve: { alias: { three, '@pixiv/three-vrm': vrm } },
   output: { format: 'iife', minify: true },
   write: false,
   logLevel: 'warn',

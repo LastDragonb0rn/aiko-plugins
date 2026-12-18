@@ -16,10 +16,11 @@ import { build } from 'rolldown';
 const here = dirname(fileURLToPath(import.meta.url));
 const target = join(here, '..', 'server', 'battleship_game', 'sea.html');
 const three = join(here, 'node_modules', 'three');
+const vrm = join(here, 'node_modules', '@pixiv', 'three-vrm');
 
 const out = await build({
   input: join(here, 'main.ts'),
-  resolve: { alias: { three } },
+  resolve: { alias: { three, '@pixiv/three-vrm': vrm } },
   output: { format: 'iife', minify: true },
   write: false,
   logLevel: 'warn',

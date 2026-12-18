@@ -60,3 +60,31 @@ test('the trophies are the pieces each side has lost', () => {
   squares[63] = 'b';
   assert.deepEqual(lostCounts(squares), { white: 10, black: 11 });
 });
+
+// NZ, 2026-12-18 (aisuka case M169): the walk to a piece always went the long
+// way round along the edges of the squares. The path is chess's (`path.ts`).
+test('the pusher walks straight to the corner when the way is free, round the pieces when not', async () => {
+  const { route, distanceToLeg, CLEAR } = await import('../../../chess/page/path.ts');
+  const HALF = TILE * 4;
+  const home = { x: -1.6, z: HALF + 1.2 };
+  const corner = behind(squareOf('c3'), squareOf('d4'), TILE);
+  // An empty way: one straight leg.
+  assert.deepEqual(route(home, corner, TILE, HALF, [spot(squareOf('c3'), TILE)]), [home, corner]);
+  // The pieces of a starting position in the way: round them, never through one.
+  const start: number[] = [];
+  for (let sq = 0; sq < 24; sq += 1) if ((sq % 8) % 2 === Math.floor(sq / 8) % 2) start.push(sq);
+  const obstacles = start.map((sq) => spot(sq, TILE));
+  const points = route(home, corner, TILE, HALF, obstacles);
+  assert.deepEqual(points.at(-1), corner);
+  for (let i = 1; i < points.length; i += 1) {
+    for (const o of obstacles) assert.ok(distanceToLeg(points[i - 1], points[i], o) >= CLEAR * TILE - 1e-9);
+  }
+  // A capture's second push: from close behind the piece now on e5 to the
+  // corner on its other side, round it rather than through it.
+  const piece = spot(squareOf('e5'), TILE);
+  const next = behind(squareOf('e5'), squareOf('g3'), TILE);
+  const close = { x: piece.x - 0.3, z: piece.z + 0.3 };
+  const round = route(close, next, TILE, HALF, [piece]);
+  assert.ok(round.length > 2, 'not straight through the piece');
+  for (let i = 1; i < round.length; i += 1) assert.ok(distanceToLeg(round[i - 1], round[i], piece) >= Math.min(CLEAR * TILE, Math.hypot(0.3, 0.3)) - 1e-9);
+});
