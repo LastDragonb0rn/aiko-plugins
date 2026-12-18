@@ -1,0 +1,22 @@
+{
+  "schema": "aiko.registry.plugin/1",
+  "id": "battleship",
+  "name": {
+    "en": "Battleship",
+    "uk": "Морський бій",
+    "ru": "Морской бой"
+  },
+  "description": {
+    "en": "Battleship on two 3D seas: you against {her|him}, or your side against a friend's, who joins from their own Aiko app over the home network or Hamachi, alone or with their companion. Teammates take turns at the shots.",
+    "uk": "Морський бій на двох 3D-морях: ви проти {неї|нього} або ваша сторона проти сторони друга, який приєднується зі свого застосунку Aiko через домашню мережу або Hamachi, без компаньйона або з ним. Союзники стріляють по черзі.",
+    "ru": "Морской бой на двух 3D-морях: вы против {неё|него} или ваша сторона против стороны друга, который подключается из своего приложения Aiko через домашнюю сеть или Hamachi, без компаньона или с ним. Союзники стреляют по очереди."
+  },
+  "author": "Aiko",
+  "license": "MIT",
+  "category": "games",
+  "multiplayer": true,
+  "source": {
+    "repo": "LastDragonb0rn/aiko-plugins"
+  },
+  "homepage": "https://github.com/LastDragonb0rn/aiko-plugins/tree/main/official/battleship"
+}

@@ -1,4 +1,4 @@
-"""Cards plugin: hold'em and durak engines, seats, hidden hands, her moves (case D138)."""
+"""Cards plugin: hold'em and durak engines, seats, hidden hands, her moves (cases D143, M167)."""
 
 import asyncio
 import importlib.util
