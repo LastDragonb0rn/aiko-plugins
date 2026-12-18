@@ -1,0 +1,22 @@
+{
+  "schema": "aiko.registry.plugin/1",
+  "id": "dominoes",
+  "name": {
+    "en": "Dominoes",
+    "uk": "Доміно",
+    "ru": "Домино"
+  },
+  "description": {
+    "en": "Dominoes at a 3D table for two to four: you, {her|him}, a friend who joins from their own Aiko app over the home network or Hamachi, and the friend's companion. Each sees only their own tiles; nothing fits, take from the boneyard. Points add up from round to round.",
+    "uk": "Доміно за 3D-столом на двох-чотирьох: ви, {вона|він}, друг, який приєднується зі свого застосунку Aiko через домашню мережу або Hamachi, і компаньйон друга. Кожен бачить лише свої кісточки; нічого не підходить, беріть з базару. Очки складаються від раунду до раунду.",
+    "ru": "Домино за 3D-столом на двух-четырёх: вы, {она|он}, друг, который подключается из своего приложения Aiko через домашнюю сеть или Hamachi, и компаньон друга. Каждый видит только свои костяшки; ничего не подходит, берите с базара. Очки складываются от раунда к раунду."
+  },
+  "author": "Aiko",
+  "license": "MIT",
+  "category": "games",
+  "multiplayer": true,
+  "source": {
+    "repo": "LastDragonb0rn/aiko-plugins"
+  },
+  "homepage": "https://github.com/LastDragonb0rn/aiko-plugins/tree/main/official/dominoes"
+}

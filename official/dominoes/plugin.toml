@@ -1,0 +1,13 @@
+# An official plugin of the Aiko plugin registry (LastDragonb0rn/aiko-plugins).
+
+[plugin]
+id = "dominoes"
+name = "Dominoes"
+version = "1.0.0"
+author = "aiko"
+description = "Dominoes with friends and companions: two to four players, each with their own hidden hand; a friend joins from their own Aiko app over the home network or Hamachi."
+aiko_api = ">=1.21,<2.0"
+kind = "code"
+
+[entry]
+server = "dominoes_game:register"
