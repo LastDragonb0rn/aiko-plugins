@@ -1,0 +1,23 @@
+{
+  "schema": "aiko.registry.version/1",
+  "id": "reversi",
+  "version": "1.0.2",
+  "published_at": "2026-12-19T14:10:29Z",
+  "review": "reviewed",
+  "release": {
+    "repo": "LastDragonb0rn/aiko-plugins",
+    "tag": "reversi-v1.0.2",
+    "commit": "e5f2352a7be9bf7c3092e872f754464a230f9389"
+  },
+  "artifact": {
+    "url": "https://github.com/LastDragonb0rn/aiko-plugins/releases/download/reversi-v1.0.2/reversi-1.0.2.aiko",
+    "sha256": "867bda5f56ddeffade53abab9f08c5eb3ffe79ecd6b88f60cf3695e50e2e64eb",
+    "size": 202330
+  },
+  "aiko_api": ">=1.22,<2.0",
+  "kind": "code",
+  "experimental": false,
+  "device": false,
+  "permissions": {},
+  "findings": []
+}
