@@ -33,8 +33,8 @@ from .holdem import Holdem
 PAGE = Path(__file__).with_name("table.html")
 
 TITLES = {
-    "poker": {"en": "Poker", "uk": "Покер", "ru": "Покер"},
-    "durak": {"en": "Durak", "uk": "Дурень", "ru": "Дурак"},
+    "poker": {"en": "Poker", "uk": "Покер", "ru": "Покер", "es": "Póquer", "ja": "ポーカー"},
+    "durak": {"en": "Durak", "uk": "Дурень", "ru": "Дурак", "es": "Durak", "ja": "ドゥラク"},
 }
 REACT = "React the way you would at a real card table, in your own character, in one short line; never say what cards you hold."
 
@@ -247,8 +247,8 @@ class TableWatch(Sensor):
 
 
 PLACES = {
-    "sit": {"en": "Sit down", "uk": "Сісти за стіл", "ru": "Сесть за стол"},
-    "start": {"en": "Start", "uk": "Почати", "ru": "Начать"},
+    "sit": {"en": "Sit down", "uk": "Сісти за стіл", "ru": "Сесть за стол", "es": "Sentarse", "ja": "席に着く"},
+    "start": {"en": "Start", "uk": "Почати", "ru": "Начать", "es": "Empezar", "ja": "開始"},
 }
 
 

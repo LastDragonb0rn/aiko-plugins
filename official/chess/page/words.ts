@@ -1,25 +1,25 @@
-/** The page's few words in English, Ukrainian and Russian (`aiko.lang`). */
+/** The page's few words in English, Ukrainian, Russian, Spanish and Japanese (`aiko.lang`). */
 
-const WORDS: Record<string, { uk: string; ru: string }> = {
-  'Your move': { uk: 'Ваш хід', ru: 'Ваш ход' },
-  'Check! Your move': { uk: 'Шах! Ваш хід', ru: 'Шах! Ваш ход' },
-  'Animations: on': { uk: 'Анімації: увімк.', ru: 'Анимации: вкл.' },
-  'Animations: off': { uk: 'Анімації: вимк.', ru: 'Анимации: выкл.' },
-  'Sound: on': { uk: 'Звук: увімк.', ru: 'Звук: вкл.' },
-  'Sound: off': { uk: 'Звук: вимк.', ru: 'Звук: выкл.' },
-  'Who is winning: on': { uk: 'Хто виграє: увімк.', ru: 'Кто выигрывает: вкл.' },
-  'Who is winning: off': { uk: 'Хто виграє: вимк.', ru: 'Кто выигрывает: выкл.' },
-  'White {white}%, black {black}%': { uk: 'Білі {white}%, чорні {black}%', ru: 'Белые {white}%, чёрные {black}%' },
-  'Thinking…': { uk: 'Думає…', ru: 'Думает…' },
-  'The engine made this move': { uk: 'Цей хід зробив рушій', ru: 'Этот ход сделал движок' },
-  'White {n}%': { uk: 'Білі {n}%', ru: 'Белые {n}%' },
-  'Black {n}%': { uk: 'Чорні {n}%', ru: 'Чёрные {n}%' },
-  'she won': { uk: 'Ви програли', ru: 'Вы проиграли' },
-  'the person won': { uk: 'Ви виграли!', ru: 'Вы выиграли!' },
-  draw: { uk: 'Нічия', ru: 'Ничья' },
-  'she won (the person resigned)': { uk: 'Ви здалися', ru: 'Вы сдались' },
-  'New game: I play white': { uk: 'Нова гра: я білими', ru: 'Новая игра: я белыми' },
-  'New game: I play black': { uk: 'Нова гра: я чорними', ru: 'Новая игра: я чёрными' },
+const WORDS: Record<string, { uk: string; ru: string; es: string; ja: string }> = {
+  'Your move': { uk: 'Ваш хід', ru: 'Ваш ход', es: 'Su turno', ja: 'あなたの番です' },
+  'Check! Your move': { uk: 'Шах! Ваш хід', ru: 'Шах! Ваш ход', es: '¡Jaque! Su turno', ja: '王手！あなたの番です' },
+  'Animations: on': { uk: 'Анімації: увімк.', ru: 'Анимации: вкл.', es: 'Animaciones: sí', ja: 'アニメーション：オン' },
+  'Animations: off': { uk: 'Анімації: вимк.', ru: 'Анимации: выкл.', es: 'Animaciones: no', ja: 'アニメーション：オフ' },
+  'Sound: on': { uk: 'Звук: увімк.', ru: 'Звук: вкл.', es: 'Sonido: sí', ja: 'サウンド：オン' },
+  'Sound: off': { uk: 'Звук: вимк.', ru: 'Звук: выкл.', es: 'Sonido: no', ja: 'サウンド：オフ' },
+  'Who is winning: on': { uk: 'Хто виграє: увімк.', ru: 'Кто выигрывает: вкл.', es: 'Quién va ganando: sí', ja: '形勢表示：オン' },
+  'Who is winning: off': { uk: 'Хто виграє: вимк.', ru: 'Кто выигрывает: выкл.', es: 'Quién va ganando: no', ja: '形勢表示：オフ' },
+  'White {white}%, black {black}%': { uk: 'Білі {white}%, чорні {black}%', ru: 'Белые {white}%, чёрные {black}%', es: 'Blancas {white} %, negras {black} %', ja: '白 {white}%、黒 {black}%' },
+  'Thinking…': { uk: 'Думає…', ru: 'Думает…', es: 'Pensando…', ja: '考えています…' },
+  'The engine made this move': { uk: 'Цей хід зробив рушій', ru: 'Этот ход сделал движок', es: 'Esta jugada la hizo el motor', ja: 'この手はエンジンが指しました' },
+  'White {n}%': { uk: 'Білі {n}%', ru: 'Белые {n}%', es: 'Blancas {n} %', ja: '白 {n}%' },
+  'Black {n}%': { uk: 'Чорні {n}%', ru: 'Чёрные {n}%', es: 'Negras {n} %', ja: '黒 {n}%' },
+  'she won': { uk: 'Ви програли', ru: 'Вы проиграли', es: 'Ha perdido', ja: 'あなたの負けです' },
+  'the person won': { uk: 'Ви виграли!', ru: 'Вы выиграли!', es: '¡Ha ganado!', ja: 'あなたの勝ちです！' },
+  draw: { uk: 'Нічия', ru: 'Ничья', es: 'Tablas', ja: '引き分け' },
+  'she won (the person resigned)': { uk: 'Ви здалися', ru: 'Вы сдались', es: 'Se ha rendido', ja: '投了しました' },
+  'New game: I play white': { uk: 'Нова гра: я білими', ru: 'Новая игра: я белыми', es: 'Nueva partida: juego con blancas', ja: '新しいゲーム：私が白' },
+  'New game: I play black': { uk: 'Нова гра: я чорними', ru: 'Новая игра: я чёрными', es: 'Nueva partida: juego con negras', ja: '新しいゲーム：私が黒' },
 };
 
 const ENGLISH: Record<string, string> = {
@@ -30,7 +30,8 @@ const ENGLISH: Record<string, string> = {
 };
 
 export function text(key: string, values: Record<string, string> = {}): string {
-  const lang = window.aiko?.lang === 'uk' || window.aiko?.lang === 'ru' ? window.aiko.lang : 'en';
+  const asked = window.aiko?.lang;
+  const lang = asked === 'uk' || asked === 'ru' || asked === 'es' || asked === 'ja' ? asked : 'en';
   const raw = lang === 'en' ? (ENGLISH[key] ?? key) : (WORDS[key]?.[lang] ?? ENGLISH[key] ?? key);
   return raw.replace(/\{(\w+)\}/g, (_, name: string) => values[name] ?? '');
 }

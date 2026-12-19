@@ -22,11 +22,11 @@ from .bot import cell_name, fire_move
 from .fleet import Battle
 
 PAGE = Path(__file__).with_name("sea.html")
-TITLE = {"en": "Battleship", "uk": "Морський бій", "ru": "Морской бой"}
+TITLE = {"en": "Battleship", "uk": "Морський бій", "ru": "Морской бой", "es": "Batalla naval", "ja": "バトルシップ"}
 PLACES = {
-    "sit": {"en": "Sit down", "uk": "Сісти", "ru": "Сесть"},
-    "start": {"en": "Start", "uk": "Почати", "ru": "Начать"},
-    "shuffle": {"en": "Shuffle the ships", "uk": "Перемішати кораблі", "ru": "Перемешать корабли"},
+    "sit": {"en": "Sit down", "uk": "Сісти", "ru": "Сесть", "es": "Sentarse", "ja": "席に着く"},
+    "start": {"en": "Start", "uk": "Почати", "ru": "Начать", "es": "Empezar", "ja": "開始"},
+    "shuffle": {"en": "Shuffle the ships", "uk": "Перемішати кораблі", "ru": "Перемешать корабли", "es": "Recolocar los barcos", "ja": "船を並べ直す"},
 }
 
 _ctx: PluginContext | None = None

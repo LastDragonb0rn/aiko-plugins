@@ -166,13 +166,13 @@ class PluginCommandStep:
 
 
 def _texts(text: "str | dict[str, str]") -> dict[str, str]:
-    """A label in en/uk/ru; a plain string is used for all three."""
+    """A label in en/uk/ru/es/ja; a plain string, or a missing language, is the English one."""
     if isinstance(text, str):
         text = {"en": text}
     english = str(text.get("en") or "").strip()
     if not english:
         raise ValueError("a label needs an English text")
-    return {lang: str(text.get(lang) or english) for lang in ("en", "uk", "ru")}
+    return {lang: str(text.get(lang) or english) for lang in ("en", "uk", "ru", "es", "ja")}
 
 
 _LOCAL_ID = re.compile(r"^[a-z0-9_]{1,40}$")
@@ -420,7 +420,7 @@ class PluginContext:
 
         Args:
             widget_id: Lowercase letters, digits and `_`, unique in the plugin.
-            title: The tile's title: one string, or {"en", "uk", "ru"}.
+            title: The tile's title: one string, or {"en", "uk", "ru", "es", "ja"}.
             read: `await read()` returns a dict with `value`, `caption`, `lines`.
             size: Starting size: "s", "m" or "l".
         """
@@ -442,7 +442,7 @@ class PluginContext:
 
         Args:
             name: Lowercase letters, digits and `_`, unique in the plugin.
-            label: What the editor calls it: one string, or {"en", "uk", "ru"}.
+            label: What the editor calls it: one string, or {"en", "uk", "ru", "es", "ja"}.
             run: Does the step.
             hint: An example value for the editor's empty field.
         """
@@ -551,7 +551,7 @@ class PluginContext:
         """Say what the plugin is doing now, on its card in the app.
 
         Args:
-            text: One short line: a string, or {"en", "uk", "ru"} for the
+            text: One short line: a string, or {"en", "uk", "ru", "es", "ja"} for the
                 app's language (English is required); "" clears it.
             progress: 0..1 for a bar under it, None for none.
             error: Show it as a problem.
@@ -570,7 +570,7 @@ class PluginContext:
 
         Args:
             name: Lowercase letters, digits and `_`, unique in the plugin.
-            label: The button's text: one string, or {"en", "uk", "ru"}.
+            label: The button's text: one string, or {"en", "uk", "ru", "es", "ja"}.
             run: `await run()` does it and returns a line to show, or None.
         """
         if not _LOCAL_ID.match(name):
@@ -598,11 +598,11 @@ class PluginContext:
 
         Args:
             app_id: Lowercase letters, digits and `_`, unique in the plugin.
-            title: The app's name: one string, or {"en", "uk", "ru"}.
+            title: The app's name: one string, or {"en", "uk", "ru", "es", "ja"}.
             page: The page's HTML.
             call: `await call(request)` answers the page with a dict.
             places: Spots in the page she may point at while she talks (SDK
-                1.16), name -> its words: one string, or {"en", "uk", "ru"}.
+                1.16), name -> its words: one string, or {"en", "uk", "ru", "es", "ja"}.
                 Mark each in the page with `data-aiko="<name>"`; when she
                 points at it, it glows softly for a few seconds. Nothing is
                 pressed for the person.
@@ -647,7 +647,7 @@ class PluginContext:
 
         Args:
             game_id: Lowercase letters, digits and `_`, unique in the plugin.
-            title: The game's name: one string, or {"en", "uk", "ru"}.
+            title: The game's name: one string, or {"en", "uk", "ru", "es", "ja"}.
             pitch: One line on how it goes, as she would say it.
             min_players: Fewest people besides her.
             max_players: Most people besides her.

@@ -321,7 +321,7 @@ def test_every_place_she_can_point_at_is_marked_in_the_page():
     page = (ROOT.parent / "page" / "index.html").read_text("utf-8")
     for name, words in chess.PLACES.items():
         assert f'data-aiko="{name}"' in page
-        assert set(words) == {"en", "uk", "ru"}
+        assert set(words) == {"en", "uk", "ru", "es", "ja"}
 
 
 def test_the_board_offers_its_places_and_still_loads_on_an_older_core(

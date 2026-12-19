@@ -86,7 +86,7 @@ class DeviceContext:
         """Say what this part is doing, for the plugin's card in the app.
 
         Args:
-            text: One short line: a string, or {"en", "uk", "ru"} for the
+            text: One short line: a string, or {"en", "uk", "ru", "es", "ja"} for the
                 app's language (English first); "" clears it.
             progress: 0..1 for a progress bar (a download), None for none.
             error: Show it as a problem.
@@ -126,4 +126,7 @@ def _texts(text: str | dict[str, str]) -> dict[str, str]:
     english = str(text.get("en") or "").strip()[:300]
     if not english:
         return {}
-    return {lang: str(text.get(lang) or english).strip()[:300] for lang in ("en", "uk", "ru")}
+    return {
+        lang: str(text.get(lang) or english).strip()[:300]
+        for lang in ("en", "uk", "ru", "es", "ja")
+    }
