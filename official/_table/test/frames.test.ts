@@ -54,3 +54,38 @@ test('the poll goes on after a call that never answers', async () => {
   client.stop();
   assert.ok(calls >= 3, `polled ${calls} times`);
 });
+
+// Regression 2026-12-19 (N1): «Just the two of us» opened backgammon and
+// Battleship on the seat lobby (name, «With my companion», «Sit down»). The
+// person came to play with her: the page seats them both and starts.
+test('«Just the two of us»: seated with her and started once, never at a friend\'s table', async () => {
+  const asked: Record<string, unknown>[] = [];
+  const lobby = { ...state, playing: false, seats: [] as any[] };
+  const run = async (table: Aiko['table'], answers: (r: Record<string, unknown>) => any) => {
+    fakePage();
+    asked.length = 0;
+    const aiko: Aiko = { lang: 'en', table, call: async (r) => (asked.push(r), answers(r)) };
+    const client = new TableClient(aiko, { key: 't', text: (k) => k, show: () => undefined, pollMs: 5 });
+    client.run();
+    await wait(80);
+    client.stop();
+  };
+  const owner = { id: 'owner', name: '', kind: 'person', by: 'owner', body: true, gender: '' };
+  const her = { ...owner, id: 'her', kind: 'companion' };
+  let sat = false;
+  let started = false;
+  await run({ guest: false, companion: false, alone: true }, (r) => {
+    if (r.op === 'sit') sat = true;
+    if (r.op === 'start') started = true;
+    return { ...lobby, version: sat ? 2 : 1, seats: sat ? [owner, her] : [], playing: started };
+  });
+  assert.deepEqual(asked.filter((r) => r.op !== 'state').map((r) => r.op), ['sit', 'start']);
+  assert.equal(asked.find((r) => r.op === 'sit')?.companion, true);
+  // A game that ended stays on «New game»: no second start by itself.
+  started = false;
+  assert.equal(asked.filter((r) => r.op === 'start').length, 1);
+  await run({ guest: false, companion: false }, () => lobby);
+  assert.deepEqual(asked.filter((r) => r.op !== 'state'), [], 'no seat taken without «Just the two of us»');
+  await run({ guest: true, companion: true, alone: true }, () => lobby);
+  assert.deepEqual(asked.filter((r) => r.op !== 'state'), [], 'never at a friend\'s table');
+});

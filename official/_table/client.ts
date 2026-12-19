@@ -18,7 +18,8 @@ export interface Aiko {
   character?: { body: boolean; orb: string };
   /** Her own VRM, to wear at the table (D147); missing in an older app. */
   avatar?: () => Promise<ArrayBuffer | null>;
-  table?: { guest: boolean; companion: boolean };
+  /** `alone`: the person chose «Just the two of us» in the app's Apps screen (N1). */
+  table?: { guest: boolean; companion: boolean; alone?: boolean };
 }
 
 export interface ClientOptions {
@@ -50,6 +51,9 @@ export class TableClient {
   private busy = false;
   private deciding = false;
   private stopped = false;
+  /** «Just the two of us»: seated with her and started once, so a finished game waits for «New game». */
+  private seatedAlone = false;
+  private startedAlone = false;
   readonly guest: boolean;
   private readonly aiko: Aiko;
   private readonly options: ClientOptions;
@@ -95,11 +99,36 @@ export class TableClient {
     if (state.error) el('#status').textContent = state.error;
     this.showEngineNote(!!state.engine_moved && state.playing);
     this.drawLobby(state);
+    this.sitAlone(state);
     if (this.guest && this.aiko.table?.companion && this.aiko.home) {
       const news = this.options.news?.(before, state, myCompanion(state));
       if (news) void this.home({ ...news, host: this.host }).catch(() => undefined);
       void this.playCompanion(state);
     }
+  }
+
+  /**
+   * «Just the two of us» (N1): the person came to play with her, so the page
+   * seats them both and starts, with no lobby to fill in. Once per page: after
+   * a game the lobby's «New game» is theirs to press.
+   */
+  private sitAlone(state: TableState): void {
+    if (this.guest || !this.aiko.table?.alone || state.playing) return;
+    const seated = state.seats.some((s) => s.id === state.me);
+    if (!seated && !this.seatedAlone) {
+      this.seatedAlone = true;
+      const name = recall(`aiko.${this.options.key}.name`) ?? '';
+      void this.sendLater({ op: 'sit', name, companion: true });
+    } else if (seated && !this.startedAlone && state.seats.length >= 2) {
+      this.startedAlone = true;
+      void this.sendLater({ op: 'start' });
+    }
+  }
+
+  /** A call made while `take` runs inside another call: waits for that one to finish. */
+  private async sendLater(request: Record<string, unknown>): Promise<void> {
+    while (this.busy) await new Promise((done) => setTimeout(done, 20));
+    await this.send(request);
   }
 
   /** At a friend's table: her move comes from this device's own Core. */
