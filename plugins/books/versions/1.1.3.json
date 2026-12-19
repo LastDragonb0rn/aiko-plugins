@@ -1,0 +1,27 @@
+{
+  "schema": "aiko.registry.version/1",
+  "id": "books",
+  "version": "1.1.3",
+  "published_at": "2026-12-19T19:20:28Z",
+  "review": "reviewed",
+  "release": {
+    "repo": "LastDragonb0rn/aiko-plugins",
+    "tag": "books-v1.1.3",
+    "commit": "84af66112b0af04f80d95c20bbe965d95009185f"
+  },
+  "artifact": {
+    "url": "https://github.com/LastDragonb0rn/aiko-plugins/releases/download/books-v1.1.3/books-1.1.3.aiko",
+    "sha256": "0e1af47d6853e2d51d622c25826cb104fe5da5753a6d71a64e4bd6225f37316d",
+    "size": 9442
+  },
+  "aiko_api": ">=1.15,<2.0",
+  "kind": "code",
+  "experimental": false,
+  "device": false,
+  "permissions": {
+    "brain": [
+      "think"
+    ]
+  },
+  "findings": []
+}
