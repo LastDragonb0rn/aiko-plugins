@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { Player } from '../../chess/page/player';
 import { Sounds } from '../../chess/page/sounds';
 import { everyFrame } from '../../chess/page/loop';
+import { keep, recall } from '../../_table/store.ts';
 import { TableClient, type Aiko } from '../../_table/client.ts';
 import { figureFor, placeLabel } from '../../_table/figures.ts';
 import type { Seat, TableState } from '../../_table/seats.ts';
@@ -25,7 +26,7 @@ declare global {
 
 const aiko = window.aiko;
 const sounds = new Sounds();
-let soundOn = localStorage.getItem('aiko.reversi.sound') !== 'off';
+let soundOn = recall('aiko.reversi.sound') !== 'off';
 const TILE = 0.36;
 const BOARD = TILE * SIZE;
 const DISC_R = TILE * 0.4;
@@ -253,7 +254,7 @@ function showSound(): void {
 }
 soundButton.addEventListener('click', () => {
   soundOn = !soundOn;
-  localStorage.setItem('aiko.reversi.sound', soundOn ? 'on' : 'off');
+  keep('aiko.reversi.sound', soundOn ? 'on' : 'off');
   sounds.unlock();
   showSound();
 });

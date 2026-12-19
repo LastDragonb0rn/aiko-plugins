@@ -8,6 +8,7 @@
  * #status line.
  */
 import { timeLimit, TimedOut } from '../chess/page/loop.ts';
+import { keep, recall } from './store.ts';
 import { companionToMove, myCompanion, type TableState } from './seats.ts';
 
 export interface Aiko {
@@ -118,7 +119,7 @@ export class TableClient {
 
   async sit(): Promise<void> {
     const name = (el<HTMLInputElement>('#name').value || '').trim();
-    localStorage.setItem(`aiko.${this.options.key}.name`, name);
+    keep(`aiko.${this.options.key}.name`, name);
     const withHer = el<HTMLInputElement>('#with-her').checked;
     let companion: unknown = withHer;
     if (this.guest) {
@@ -137,7 +138,7 @@ export class TableClient {
   private wireLobby(): void {
     const { text } = this.options;
     const name = el<HTMLInputElement>('#name');
-    name.value = localStorage.getItem(`aiko.${this.options.key}.name`) ?? '';
+    name.value = recall(`aiko.${this.options.key}.name`) ?? '';
     name.placeholder = text('Your name');
     el('#with-her-label').textContent = text('With my companion');
     // At a friend's table the person brings a companion only if they chose to in the app.

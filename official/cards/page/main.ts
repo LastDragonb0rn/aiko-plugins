@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { Player } from '../../chess/page/player';
 import { Sounds } from '../../chess/page/sounds';
 import { everyFrame } from '../../chess/page/loop';
+import { keep, recall } from '../../_table/store.ts';
 import { TableClient, type Aiko } from '../../_table/client.ts';
 import { figureFor, placeLabel } from '../../_table/figures.ts';
 import {
@@ -43,7 +44,7 @@ const aiko = window.aiko;
 const sounds = new Sounds();
 const client = new TableClient(aiko, { key: 'cards', text, show: (state, before) => show(state, before), news: homeNews });
 const send = (request: Record<string, unknown>) => client.send(request);
-let soundOn = localStorage.getItem('aiko.cards.sound') !== 'off';
+let soundOn = recall('aiko.cards.sound') !== 'off';
 
 // ---- scene ------------------------------------------------------------------------
 
@@ -239,7 +240,7 @@ function showSound(): void {
 }
 soundButton.addEventListener('click', () => {
   soundOn = !soundOn;
-  localStorage.setItem('aiko.cards.sound', soundOn ? 'on' : 'off');
+  keep('aiko.cards.sound', soundOn ? 'on' : 'off');
   sounds.unlock();
   showSound();
 });

@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { Player } from '../../chess/page/player';
 import { Sounds } from '../../chess/page/sounds';
 import { everyFrame } from '../../chess/page/loop';
+import { keep, recall } from '../../_table/store.ts';
 import { TableClient, type Aiko } from '../../_table/client.ts';
 import { figureFor, placeLabel } from '../../_table/figures.ts';
 import type { Seat, TableState } from '../../_table/seats.ts';
@@ -27,7 +28,7 @@ declare global {
 
 const aiko = window.aiko;
 const sounds = new Sounds();
-let soundOn = localStorage.getItem('aiko.nardy.sound') !== 'off';
+let soundOn = recall('aiko.nardy.sound') !== 'off';
 
 // ---- board geometry ----------------------------------------------------------------------
 
@@ -359,7 +360,7 @@ function showSound(): void {
 }
 soundButton.addEventListener('click', () => {
   soundOn = !soundOn;
-  localStorage.setItem('aiko.nardy.sound', soundOn ? 'on' : 'off');
+  keep('aiko.nardy.sound', soundOn ? 'on' : 'off');
   sounds.unlock();
   showSound();
 });
