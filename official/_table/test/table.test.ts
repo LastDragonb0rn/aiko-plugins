@@ -2,7 +2,7 @@
 // companion this page plays at a friend's table, and the lobby's words.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { aroundMe, companionToMove, myCompanion, myTurn, seatAngles, type Seat, type TableState } from '../seats.ts';
+import { aroundMe, companionToMove, myCompanion, myTurn, seatAngles, seatName, type Seat, type TableState } from '../seats.ts';
 import { LOBBY, makeText } from '../words.ts';
 
 const seat = (id: string): Seat => ({ id, name: id, kind: id.endsWith('companion') || id === 'her' ? 'companion' : 'person', by: id, body: true, gender: '' });
@@ -37,7 +37,13 @@ test('the lobby speaks three languages and a page adds its own words', () => {
   const { text, keys } = makeText({ Hello: { uk: 'Привіт', ru: 'Привет' } });
   assert.equal(text('Hello'), 'Привіт');
   assert.equal(text('{name} is thinking…', { name: 'Паша' }), 'Паша думає…');
-  assert.equal(text('The engine moved for her'), 'за неї походив рушій');
+  // Bug (tablet run 2026-12-19): «Host (ви)» in the Ukrainian UI; her own name stays hers.
+  const host = { id: 'owner', name: 'Host', kind: 'person', by: 'owner', body: true, gender: '' } as const;
+  assert.equal(seatName(host, text), 'Господар');
+  assert.equal(seatName({ ...host, name: 'Nazar' }, text), 'Nazar');
+  assert.equal(seatName({ ...host, id: 'her', kind: 'companion', name: 'Jarvis' }, text), 'Jarvis');
+  // Bug (tablet run 2026-12-19): under Jarvis «за неї» was the wrong gender; the note names no one.
+  assert.equal(text('The engine made this move'), 'Цей хід зробив рушій');
   for (const key of Object.keys(LOBBY)) assert.ok(keys.includes(key));
   (globalThis as any).window.aiko.lang = 'en';
   assert.equal(text('Hello'), 'Hello');

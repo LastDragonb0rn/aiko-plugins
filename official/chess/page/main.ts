@@ -718,7 +718,7 @@ function showStatus(): void {
         : text('Thinking…');
   // Said plainly when the engine had to move for her (roadmap 6.5.5).
   const hers = [...state.moves].reverse().find((m) => m.by === 'her');
-  if (hers?.engine && !state.result) status.textContent += ' · ' + text('The engine moved for her');
+  if (hers?.engine && !state.result) status.textContent += ' · ' + text('The engine made this move');
   history.textContent = state.moves.slice(-8).map((m) => m.san).join('  ');
 }
 
@@ -877,7 +877,7 @@ const barView = {
 function drawBar(game: GameState): void {
   const share = barOn ? game.white_share : null;
   const white = typeof share === 'number' ? share : 50;
-  showBar(barView, share, !game.her_white, text('White {white}%, black {black}%', { white: String(white), black: String(100 - white) }));
+  showBar(barView, share, !game.her_white, text('White {white}%, black {black}%', { white: String(white), black: String(100 - white) }), text);
 }
 const barButton = document.querySelector<HTMLButtonElement>('[data-bar]')!;
 function showBarButton(): void {

@@ -15,7 +15,7 @@ import { keep, recall } from '../../_table/store.ts';
 import { TableClient, type Aiko } from '../../_table/client.ts';
 import { figureFor, placeLabel } from '../../_table/figures.ts';
 import type { Seat, TableState } from '../../_table/seats.ts';
-import { aroundMe, myTurn, seatAngles } from '../../_table/seats.ts';
+import { aroundMe, myTurn, seatAngles, seatName } from '../../_table/seats.ts';
 import { PIPS, endsFor, homeNews, layout, newMove, places, type Tile } from './logic.ts';
 import { text } from './words.ts';
 
@@ -249,7 +249,7 @@ function drawLabels(state: TableState): void {
     if (!figure) continue;
     figure.label.innerHTML = '';
     const name = document.createElement('strong');
-    name.textContent = seat.name + (seat.id === state.me ? ` (${text('you')})` : '');
+    name.textContent = seatName(seat, text) + (seat.id === state.me ? ` (${text('you')})` : '');
     figure.label.append(name);
     if (v.counts?.[seat.id] !== undefined) {
       const info = document.createElement('span');
@@ -352,7 +352,7 @@ function drawHand(state: TableState): void {
 
 function statusLine(state: TableState): string {
   const v = state.view;
-  const names = Object.fromEntries(state.seats.map((s) => [s.id, s.name]));
+  const names = Object.fromEntries(state.seats.map((s) => [s.id, seatName(s, text)]));
   const pile = v.boneyard !== undefined && !v.over ? ` · ${text('Boneyard: {n}', { n: v.boneyard })}` : '';
   if (v.over) {
     const winners = (v.winners ?? []) as string[];

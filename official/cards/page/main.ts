@@ -31,6 +31,7 @@ import {
 } from './logic';
 import type { Seat, TableState } from './logic';
 import { text } from './words';
+import { seatName } from '../../_table/seats.ts';
 
 declare global {
   interface Window {
@@ -295,7 +296,7 @@ function drawLabels(state: TableState): void {
     const me = seat.id === state.me ? ` (${text('you')})` : '';
     figure.label.innerHTML = '';
     const name = document.createElement('strong');
-    name.textContent = seat.name + me;
+    name.textContent = seatName(seat, text) + me;
     const info = document.createElement('span');
     info.textContent = extra;
     figure.label.append(name, info);
@@ -383,7 +384,7 @@ function drawHand(state: TableState): void {
 }
 
 function statusLine(state: TableState): string {
-  const names = Object.fromEntries(state.seats.map((s) => [s.id, s.id === state.me ? text('you') : s.name]));
+  const names = Object.fromEntries(state.seats.map((s) => [s.id, s.id === state.me ? text('you') : seatName(s, text)]));
   const v = state.view;
   if (GAME === 'poker' && v.winner) {
     return v.winner === state.me ? text('You won the game') : text('{name} won the game', { name: names[v.winner] ?? '' });

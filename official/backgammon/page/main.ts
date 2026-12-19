@@ -16,7 +16,7 @@ import { keep, recall } from '../../_table/store.ts';
 import { TableClient, type Aiko } from '../../_table/client.ts';
 import { figureFor, placeLabel } from '../../_table/figures.ts';
 import type { Seat, TableState } from '../../_table/seats.ts';
-import { myTurn } from '../../_table/seats.ts';
+import { myTurn, seatName } from '../../_table/seats.ts';
 import { homeNews, movable, movesFrom, mySide, newMoves, rolledAgain, sideOf, slotOf, type Move } from './logic.ts';
 import { text } from './words.ts';
 
@@ -336,7 +336,7 @@ function drawLabels(state: TableState): void {
     if (!figure) continue;
     figure.label.innerHTML = '';
     const name = document.createElement('strong');
-    name.textContent = seat.name + (seat.id === state.me ? ` (${text('you')})` : '');
+    name.textContent = seatName(seat, text) + (seat.id === state.me ? ` (${text('you')})` : '');
     figure.label.append(name);
     const side = sideOf(state, seat.id);
     if (v.pips && side >= 0) {
@@ -379,7 +379,7 @@ function drawActions(state: TableState): void {
 
 function statusLine(state: TableState): string {
   const v = state.view;
-  const names = Object.fromEntries(state.seats.map((s) => [s.id, s.name]));
+  const names = Object.fromEntries(state.seats.map((s) => [s.id, seatName(s, text)]));
   if (v.winner !== undefined && v.winner >= 0) {
     return text(v.winner === mySide(state) ? 'Your side won' : 'Your side lost') + (v.mars ? ` · ${text('Mars!')}` : '');
   }
