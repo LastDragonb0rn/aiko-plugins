@@ -108,3 +108,12 @@ test('the page keeps seat labels off the seas and the status clear of the sound 
   assert.match(main, /clearOfSeas\(/);
   assert.match(html, /@media \(max-width: 520px\)/);
 });
+
+test('a seat label keeps off the letters and numbers of a sea too (N8)', () => {
+  // The marks plane is 1.2 seas wide, shifted 0.1 sea to the far left: it reaches 0.7 sea past the
+  // centre on the far and left sides, so the box a label keeps out of starts at -1.4 half-seas.
+  assert.match(main, /PlaneGeometry\(SEA \* 1\.2, SEA \* 1\.2\), marksMaterial/);
+  assert.match(main, /new THREE\.Vector3\(-SEA \* 0\.1, 0\.006, -SEA \* 0\.1\)/);
+  assert.match(main, /for \(const dx of \[-1\.4, 1\]\)/);
+  assert.match(main, /for \(const dz of \[-1\.4, 1\]\)/);
+});

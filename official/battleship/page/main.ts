@@ -454,13 +454,17 @@ const clock = new THREE.Clock();
 const projected = new THREE.Vector3();
 const corner = new THREE.Vector3();
 
-/** A sea's box on the screen. */
+/**
+ * A sea's box on the screen, with its letters and numbers: the marks reach
+ * 0.2 of a sea past its far and left edges. Without them a label sat on the
+ * letters of your own sea (N8).
+ */
 function seaBox(left: boolean): Box {
   const c = seaCentre(left);
   const xs: number[] = [];
   const ys: number[] = [];
-  for (const dx of [-1, 1]) {
-    for (const dz of [-1, 1]) {
+  for (const dx of [-1.4, 1]) {
+    for (const dz of [-1.4, 1]) {
       corner.set(c.x + (dx * SEA) / 2, 0, c.z + (dz * SEA) / 2).project(camera);
       xs.push(((corner.x + 1) / 2) * window.innerWidth);
       ys.push(((1 - corner.y) / 2) * window.innerHeight);
