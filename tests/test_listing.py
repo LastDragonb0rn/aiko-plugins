@@ -75,3 +75,22 @@ def test_multiplayer_is_true_or_false(registry):
     write(registry / "plugins/dice-pro/plugin.json", plugin_file("dice-pro", multiplayer="yes"))
     write(registry / "plugins/dice-pro/versions/1.0.0.json", version_file("dice-pro", "1.0.0"))
     assert any("multiplayer must be true or false" in p for p in problems(registry))
+
+
+def test_every_official_listing_speaks_spanish_and_japanese():
+    """aisuka M240: the app speaks es/ja, and the store cards stayed English there.
+
+    es and ja are optional for a listing (Core shows English without them), but
+    every listing in this repository has them.
+    """
+    import json
+    from pathlib import Path
+
+    for file in sorted((Path(__file__).parent.parent / "plugins").glob("*/plugin.json")):
+        data = json.loads(file.read_text(encoding="utf-8"))
+        for field in ("name", "description"):
+            for lang in ("es", "ja"):
+                text = data[field].get(lang, "")
+                assert text.strip(), f"{file.parent.name} {field}.{lang}"
+                if field == "description":
+                    assert text != data[field]["en"], f"{file.parent.name} {field}.{lang} is the English"

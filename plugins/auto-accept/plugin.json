@@ -4,12 +4,16 @@
   "name": {
     "en": "Auto-accept",
     "uk": "Автоприйняття матчу",
-    "ru": "Автопринятие матча"
+    "ru": "Автопринятие матча",
+    "es": "Aceptar automáticamente",
+    "ja": "自動承諾"
   },
   "description": {
     "en": "While you step away during matchmaking {she|he} watches the screen and presses Accept for you when the match is found (CS2, Dota 2 and other games with a green Accept button), then tells you.",
     "uk": "Поки ви відійшли під час пошуку гри, {вона|він} стежить за екраном і натискає «Прийняти», щойно матч знайдено (CS2, Dota 2 та інші ігри із зеленою кнопкою), а потім каже вам.",
-    "ru": "Пока вы отошли во время поиска игры, {она|он} следит за экраном и нажимает «Принять», как только матч найден (CS2, Dota 2 и другие игры с зелёной кнопкой), а потом говорит вам."
+    "ru": "Пока вы отошли во время поиска игры, {она|он} следит за экраном и нажимает «Принять», как только матч найден (CS2, Dota 2 и другие игры с зелёной кнопкой), а потом говорит вам.",
+    "es": "Mientras usted se aparta durante la búsqueda de partida, {ella|él} vigila la pantalla y pulsa Aceptar por usted cuando se encuentra la partida (CS2, Dota 2 y otros juegos con un botón verde de Aceptar), y luego se lo dice.",
+    "ja": "マッチング中に席を外している間、{彼女|彼}が画面を見て、マッチが見つかったら代わりに「承諾」を押し、あなたに知らせます（CS2、Dota 2 など緑の承諾ボタンがあるゲーム）。"
   },
   "author": "Aiko",
   "license": "MIT",

@@ -4,12 +4,16 @@
   "name": {
     "en": "Dominoes",
     "uk": "Доміно",
-    "ru": "Домино"
+    "ru": "Домино",
+    "es": "Dominó",
+    "ja": "ドミノ"
   },
   "description": {
     "en": "Dominoes at a 3D table for two to four: you, {her|him}, a friend who joins from their own Aiko app over the home network or Hamachi, and the friend's companion. Each sees only their own tiles; nothing fits, take from the boneyard. Points add up from round to round.",
     "uk": "Доміно за 3D-столом на двох-чотирьох: ви, {вона|він}, друг, який приєднується зі свого застосунку Aiko через домашню мережу або Hamachi, і компаньйон друга. Кожен бачить лише свої кісточки; нічого не підходить, беріть з базару. Очки складаються від раунду до раунду.",
-    "ru": "Домино за 3D-столом на двух-четырёх: вы, {она|он}, друг, который подключается из своего приложения Aiko через домашнюю сеть или Hamachi, и компаньон друга. Каждый видит только свои костяшки; ничего не подходит, берите с базара. Очки складываются от раунда к раунду."
+    "ru": "Домино за 3D-столом на двух-четырёх: вы, {она|он}, друг, который подключается из своего приложения Aiko через домашнюю сеть или Hamachi, и компаньон друга. Каждый видит только свои костяшки; ничего не подходит, берите с базара. Очки складываются от раунда к раунду.",
+    "es": "Dominó en una mesa 3D para dos a cuatro: usted, {ella|él}, un amigo que se une desde su propia app Aiko por la red de casa o Hamachi, y la compañía del amigo. Cada uno ve solo sus fichas; si nada encaja, robe del pozo. Los puntos se suman de ronda en ronda.",
+    "ja": "2〜4人で遊ぶ3Dテーブルのドミノ：あなた、{彼女|彼}、自分の Aiko アプリから家のネットワークか Hamachi で参加する友達、そして友達のパートナー。自分の牌だけが見え、出せないときは山から引きます。点数はラウンドごとに加算されます。"
   },
   "author": "Aiko",
   "license": "MIT",

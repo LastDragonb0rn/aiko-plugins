@@ -4,12 +4,16 @@
   "name": {
     "en": "Reversi",
     "uk": "Реверсі",
-    "ru": "Реверси"
+    "ru": "Реверси",
+    "es": "Reversi",
+    "ja": "リバーシ"
   },
   "description": {
     "en": "Reversi on a 3D board: you against {her|him}, or your side against a friend's, who joins from their own Aiko app over the home network or Hamachi, with or without their companion. Tap a lit cell; the trapped discs turn over.",
     "uk": "Реверсі на 3D-дошці: ви проти {неї|нього} або ваша сторона проти сторони друга, який приєднується зі свого застосунку Aiko через домашню мережу або Hamachi, з компаньйоном чи без. Торкніться підсвіченої клітинки, і затиснуті фішки перевернуться.",
-    "ru": "Реверси на 3D-доске: вы против {неё|него} или ваша сторона против стороны друга, который подключается из своего приложения Aiko через домашнюю сеть или Hamachi, с компаньоном или без. Коснитесь подсвеченной клетки, и зажатые фишки перевернутся."
+    "ru": "Реверси на 3D-доске: вы против {неё|него} или ваша сторона против стороны друга, который подключается из своего приложения Aiko через домашнюю сеть или Hamachi, с компаньоном или без. Коснитесь подсвеченной клетки, и зажатые фишки перевернутся.",
+    "es": "Reversi en un tablero 3D: usted contra {ella|él}, o su lado contra el de un amigo, que se une desde su propia app Aiko por la red de casa o Hamachi, con o sin su compañía. Toque una casilla iluminada; las fichas atrapadas se dan la vuelta.",
+    "ja": "3Dボードでリバーシ：あなた対{彼女|彼}、または友達のチームと対戦。友達は自分の Aiko アプリから家のネットワークか Hamachi で、パートナー付きでも一人でも参加できます。光っているマスをタップすると、挟んだ石がひっくり返ります。"
   },
   "author": "Aiko",
   "license": "MIT",

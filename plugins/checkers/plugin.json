@@ -4,12 +4,16 @@
   "name": {
     "en": "Checkers",
     "uk": "Шашки",
-    "ru": "Шашки"
+    "ru": "Шашки",
+    "es": "Damas",
+    "ja": "チェッカー"
   },
   "description": {
     "en": "Play draughts with {her|him} on a 3D board where two little players push the pieces across like sledges, or by voice: say your move, {she|he} answers with {hers|his}.",
     "uk": "Грайте з {нею|ним} в шашки на 3D-дошці, де двоє маленьких гравців штовхають шашки, як санчата, або голосом: ви кажете свій хід, {вона|він} відповідає своїм.",
-    "ru": "Играйте с {ней|ним} в шашки на 3D-доске, где двое маленьких игроков толкают шашки, как санки, или голосом: вы говорите свой ход, {она|он} отвечает своим."
+    "ru": "Играйте с {ней|ним} в шашки на 3D-доске, где двое маленьких игроков толкают шашки, как санки, или голосом: вы говорите свой ход, {она|он} отвечает своим.",
+    "es": "Juegue a las damas con {ella|él} en un tablero 3D donde dos jugadores pequeños empujan las piezas como trineos, o por voz: diga su jugada y {ella|él} responde con la suya.",
+    "ja": "{彼女|彼}とチェッカー：2人の小さなプレイヤーがそりのように駒を押す3Dボードで、または声で遊べます。あなたが手を言うと、{彼女|彼}が自分の手で応えます。"
   },
   "author": "Aiko",
   "license": "MIT",

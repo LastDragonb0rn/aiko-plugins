@@ -4,12 +4,16 @@
   "name": {
     "en": "Battleship",
     "uk": "Морський бій",
-    "ru": "Морской бой"
+    "ru": "Морской бой",
+    "es": "Batalla naval",
+    "ja": "バトルシップ"
   },
   "description": {
     "en": "Battleship on two 3D seas: you against {her|him}, or your side against a friend's, who joins from their own Aiko app over the home network or Hamachi, alone or with their companion. Teammates take turns at the shots.",
     "uk": "Морський бій на двох 3D-морях: ви проти {неї|нього} або ваша сторона проти сторони друга, який приєднується зі свого застосунку Aiko через домашню мережу або Hamachi, без компаньйона або з ним. Союзники стріляють по черзі.",
-    "ru": "Морской бой на двух 3D-морях: вы против {неё|него} или ваша сторона против стороны друга, который подключается из своего приложения Aiko через домашнюю сеть или Hamachi, без компаньона или с ним. Союзники стреляют по очереди."
+    "ru": "Морской бой на двух 3D-морях: вы против {неё|него} или ваша сторона против стороны друга, который подключается из своего приложения Aiko через домашнюю сеть или Hamachi, без компаньона или с ним. Союзники стреляют по очереди.",
+    "es": "Batalla naval en dos mares 3D: usted contra {ella|él}, o su lado contra el de un amigo, que se une desde su propia app Aiko por la red de casa o Hamachi, solo o con su compañía. Los compañeros de equipo se turnan para disparar.",
+    "ja": "2つの3Dの海でバトルシップ：あなた対{彼女|彼}、または友達のチームと対戦。友達は自分の Aiko アプリから家のネットワークか Hamachi で、一人またはパートナーと参加できます。チームメイトは交代で撃ちます。"
   },
   "author": "Aiko",
   "license": "MIT",

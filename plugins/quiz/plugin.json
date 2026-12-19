@@ -4,12 +4,16 @@
   "name": {
     "en": "Quiz",
     "uk": "Вікторина",
-    "ru": "Викторина"
+    "ru": "Викторина",
+    "es": "Preguntas",
+    "ja": "クイズ"
   },
   "description": {
     "en": "A quiz by voice on any topic: {she|he} asks, judges the answers and keeps score for everyone playing, alone with you or with friends in Discord.",
     "uk": "Вікторина голосом на будь-яку тему: {вона|він} питає, оцінює відповіді й рахує очки кожного гравця, з вами або з друзями в Discord.",
-    "ru": "Викторина голосом на любую тему: {она|он} спрашивает, оценивает ответы и считает очки каждого игрока, с вами или с друзьями в Discord."
+    "ru": "Викторина голосом на любую тему: {она|он} спрашивает, оценивает ответы и считает очки каждого игрока, с вами или с друзьями в Discord.",
+    "es": "Un concurso de preguntas por voz sobre cualquier tema: {ella|él} pregunta, juzga las respuestas y lleva la cuenta de todos, a solas con usted o con amigos en Discord.",
+    "ja": "どんなテーマでも声で遊べるクイズ：{彼女|彼}が出題し、答えを判定し、全員の点数をつけます。あなたと二人でも、Discord の友達とでも。"
   },
   "author": "Aiko",
   "license": "MIT",

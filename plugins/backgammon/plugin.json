@@ -4,12 +4,16 @@
   "name": {
     "en": "Nardy (long backgammon)",
     "uk": "Нарди",
-    "ru": "Нарды"
+    "ru": "Нарды",
+    "es": "Nardy (backgammon largo)",
+    "ja": "ナルディ（ロングバックギャモン）"
   },
   "description": {
     "en": "Long nardy on a 3D board: you against {her|him}, or your side against a friend's, who joins from their own Aiko app over the home network or Hamachi, with or without their companion. Tap a checker, then where it goes; the dice roll by themselves.",
     "uk": "Довгі нарди на 3D-дошці: ви проти {неї|нього} або ваша сторона проти сторони друга, який приєднується зі свого застосунку Aiko через домашню мережу або Hamachi, з компаньйоном чи без. Торкніться шашки, потім пункту, куди піти; кості кидаються самі.",
-    "ru": "Длинные нарды на 3D-доске: вы против {неё|него} или ваша сторона против стороны друга, который подключается из своего приложения Aiko через домашнюю сеть или Hamachi, с компаньоном или без. Коснитесь шашки, потом пункта, куда пойти; кости бросаются сами."
+    "ru": "Длинные нарды на 3D-доске: вы против {неё|него} или ваша сторона против стороны друга, который подключается из своего приложения Aiko через домашнюю сеть или Hamachi, с компаньоном или без. Коснитесь шашки, потом пункта, куда пойти; кости бросаются сами.",
+    "es": "Nardy largo en un tablero 3D: usted contra {ella|él}, o su lado contra el de un amigo, que se une desde su propia app Aiko por la red de casa o Hamachi, con o sin su compañía. Toque una ficha y luego adónde va; los dados se tiran solos.",
+    "ja": "3Dボードでロングナルディ：あなた対{彼女|彼}、または友達のチームと対戦。友達は自分の Aiko アプリから家のネットワークか Hamachi で参加でき、パートナー付きでも一人でも遊べます。駒をタップしてから行き先をタップ。サイコロは自動で振られます。"
   },
   "author": "Aiko",
   "license": "MIT",
