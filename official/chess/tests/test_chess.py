@@ -80,15 +80,16 @@ def test_scholars_mate_ends_the_game_with_the_person_winning():
         board.play(board.parse(said))
     chess._state["her_white"] = False
     result = play("Qxf7")
-    assert result["your_move"] == "Qxf7#"
-    assert result["her_move"] == "" and result["result"] == "the person won"
+    assert result["person_move"] == "Qxf7#"
+    assert result["your_move"] == "" and result["result"] == "the person won"
     assert play("a3")["error"] == "the game is over"
 
 
 def test_she_answers_every_move_and_refuses_an_illegal_one():
     chess._rng.seed(1)
     started = start("black", "easy")
-    assert started["her_move"] and started["you_play"] == "black"
+    assert started["your_move"] and started["you_play"] == "white"
+    assert started["the_person_plays"] == "black"
     wrong = play("e2e4")
     assert (
         wrong["error"].startswith("not a legal move")
@@ -102,7 +103,7 @@ def test_she_answers_every_move_and_refuses_an_illegal_one():
         mine = rng.choice(board.legal_moves())
         reply = play(mine.uci)
         assert "error" not in reply
-        assert reply["her_move"] or reply["result"]
+        assert reply["your_move"] or reply["result"]
 
 
 def test_her_engine_takes_a_free_queen():
@@ -414,9 +415,9 @@ def test_the_voice_tools_ask_her_not_to_name_squares():
     assert "never name a square" in chess.chess_move.__doc__
     start("white")
     done = play("e4")
-    assert done["your_move_words"] == "The person moved a pawn."
-    assert done["her_move_words"].startswith("You ")
-    assert not SQUARE.findall(done["her_move_words"])
+    assert done["person_move_words"] == "The person moved a pawn."
+    assert done["your_move_words"].startswith("You ")
+    assert not SQUARE.findall(done["your_move_words"])
     assert "never name a square" in done["note"]
 
 
@@ -536,7 +537,7 @@ def test_her_own_model_chooses_her_move_and_keeps_a_plan(tmp_path, monkeypatch):
     start("white", "hard")
     reply = play("e4")
     assert (
-        reply["her_move"] == "Nc6"
+        reply["your_move"] == "Nc6"
         and reply["your_plan"] == "Develop knights, then castle."
     )
     assert "engine_moved" not in reply and "engine" not in chess._state["moves"][-1]
@@ -563,7 +564,7 @@ def test_the_engine_moves_for_her_only_when_her_brain_is_out(tmp_path, monkeypat
     start("white")
     for said in ("e4", "d4", "c4"):
         reply = play(said)
-        assert reply["her_move"] and "your brain" in reply["engine_moved"]
+        assert reply["your_move"] and "your brain" in reply["engine_moved"]
         assert chess._state["moves"][-1]["engine"] is True
     assert len(brain.asked) == 3
 
@@ -574,7 +575,7 @@ def test_an_older_core_without_her_move_call_still_plays(tmp_path, monkeypatch):
 
     monkeypatch.setattr(chess, "_ctx", Old())
     start("white")
-    assert play("e4")["her_move"] and chess._state["moves"][-1]["engine"] is True
+    assert play("e4")["your_move"] and chess._state["moves"][-1]["engine"] is True
 
 
 def test_she_is_shown_checks_without_the_mark_and_her_answer_may_carry_it(
@@ -626,3 +627,15 @@ def test_a_move_she_chose_for_a_game_now_gone_is_dropped(tmp_path, monkeypatch):
 def test_the_plugin_asks_for_her_brain_to_play():
     toml = (ROOT.parent / "plugin.toml").read_text("utf-8")
     assert 'brain = ["play"]' in toml
+
+
+def test_you_is_her_in_everything_she_reads():
+    """aisuka D166 live check 2026-12-19: the tool result said "you_play" for
+    the person and "your_plan" for her; she spoke of her own side as «Чёрные
+    ответили конём»."""
+    start("white")
+    done = play("e4")
+    assert done["you_play"] == "black" and done["the_person_plays"] == "white"
+    assert done["your_move"] and done["person_move"] == "e4"
+    assert done["your_move_words"].startswith("You ")
+    assert not any(key.startswith(("her_", "she_")) for key in done)
