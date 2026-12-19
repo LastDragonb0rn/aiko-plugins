@@ -21,7 +21,7 @@ import difflib
 import json
 from pathlib import Path
 
-from aiko.sdk import PluginConfig, PluginContext, live, place, read_aloud, speaker
+from aiko.sdk import PluginConfig, PluginContext, gendered, live, place, read_aloud, speaker
 from pipecat.services.llm_service import FunctionCallParams
 from pydantic import Field
 
@@ -279,10 +279,30 @@ async def books_story_so_far(params: FunctionCallParams, title: str = ""):
     await params.result_callback(story_so_far(book, listener))
 
 
+# The library page's words about the character, in each language, with
+# `{female|male}` choices Core resolves for the active one (SDK 1.15; aisuka
+# M201: Jarvis was «её»). `{book}` is filled in by the page.
+PAGE_WORDS = {
+    "en": {
+        "ask": 'Ask {her|him}: "read me {book}".',
+        "folder": "Books are EPUB, FB2 or TXT files in this folder on the computer Aiko Core runs on:",
+    },
+    "uk": {
+        "ask": "Попросіть {її|його}: «почитай мені {book}».",
+        "folder": "Книжки — це файли EPUB, FB2 чи TXT у цій теці на комп'ютері, де працює Aiko Core:",
+    },
+    "ru": {
+        "ask": "Попросите {её|его}: «почитай мне {book}».",
+        "folder": "Книги — это файлы EPUB, FB2 или TXT в этой папке на компьютере, где работает Aiko Core:",
+    },
+}
+
+
 async def library_call(request: dict) -> dict:
-    """The library page: the books and the owner's progress in each."""
+    """The library page: the books, the owner's progress in each, and its words."""
     books = await asyncio.to_thread(_books)
-    return {"books": [progress(b, "owner") for b in books], "folder": str(_folder())}
+    words = {lang: {k: gendered(v) for k, v in texts.items()} for lang, texts in PAGE_WORDS.items()}
+    return {"books": [progress(b, "owner") for b in books], "folder": str(_folder()), "words": words}
 
 
 PAGE = (Path(__file__).parent / "page.html").read_text(encoding="utf-8")
