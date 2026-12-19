@@ -23,6 +23,8 @@ export interface TableState {
   waiting: string[];
   legal: Record<string, Record<string, any>>;
   error?: string;
+  /** The engine made her last move because her brain was out (SDK 1.24). */
+  engine_moved?: boolean;
 }
 
 /** The seats in play order, turned so the caller's own seat comes first (drawn nearest). */

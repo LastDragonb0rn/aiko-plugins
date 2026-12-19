@@ -37,6 +37,7 @@ test('the lobby speaks three languages and a page adds its own words', () => {
   const { text, keys } = makeText({ Hello: { uk: 'Привіт', ru: 'Привет' } });
   assert.equal(text('Hello'), 'Привіт');
   assert.equal(text('{name} is thinking…', { name: 'Паша' }), 'Паша думає…');
+  assert.equal(text('The engine moved for her'), 'за неї походив рушій');
   for (const key of Object.keys(LOBBY)) assert.ok(keys.includes(key));
   (globalThis as any).window.aiko.lang = 'en';
   assert.equal(text('Hello'), 'Hello');

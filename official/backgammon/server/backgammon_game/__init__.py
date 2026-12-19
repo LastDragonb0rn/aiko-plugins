@@ -35,6 +35,13 @@ class NardyGame(TableGame):
     min_seats = 2
     max_seats = 4
     react_hint = "React the way you would over a game of nardy, in your own character, in one short line."
+    # For her own moves (SDK 1.24): she chooses, the bot only stands in.
+    rules_hint = (
+        "Long nardy (backgammon family). Your side is the index of your seat in 'sides'. "
+        "board[point] = [owner side or -1, checkers]; a move takes one checker from point 'at' "
+        "by one die to 'to' ('off' bears it off). One checker from the head per turn (except the "
+        "first roll's doubles); you may not land on the other side's checkers. Bear off all 15 first to win."
+    )
 
     def __init__(self, rng: random.Random | None = None, ctx: Any = None) -> None:
         super().__init__(rng, ctx)

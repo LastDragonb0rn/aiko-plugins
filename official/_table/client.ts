@@ -93,6 +93,7 @@ export class TableClient {
     this.current = state;
     this.options.show(state, before);
     if (state.error) el('#status').textContent = state.error;
+    this.showEngineNote(!!state.engine_moved && state.playing);
     this.drawLobby(state);
     if (this.guest && this.aiko.table?.companion && this.aiko.home) {
       const news = this.options.news?.(before, state, myCompanion(state));
@@ -149,6 +150,21 @@ export class TableClient {
     el('#start').addEventListener('click', () => void this.send({ op: 'start' }));
     el('#up').textContent = text('Get up');
     el('#up').addEventListener('click', () => void this.send({ op: 'leave' }));
+  }
+
+  /** Said plainly when the engine had to make her move (roadmap 6.5.5: she plays herself). */
+  private showEngineNote(on: boolean): void {
+    let note = document.querySelector<HTMLElement>('#engine-note');
+    if (!note) {
+      const status = document.querySelector('#status');
+      if (!status) return;
+      note = document.createElement('div');
+      note.id = 'engine-note';
+      note.style.opacity = '0.7';
+      note.style.fontSize = '0.85em';
+      status.after(note);
+    }
+    note.textContent = on ? this.options.text('The engine moved for her') : '';
   }
 
   drawLobby(state: TableState): void {

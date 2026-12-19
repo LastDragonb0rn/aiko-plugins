@@ -64,6 +64,29 @@ class Poker(TableGame):
     name = "poker"
     max_seats = 8
     react_hint = REACT
+    # For her own moves (SDK 1.24): she chooses, the bot only stands in.
+    rules_hint = (
+        "Texas hold'em, no limit. You see your own two cards ('??' are hidden), the board, the pot, "
+        "every stack and bet. 'raise to N' means your total bet this street becomes N."
+    )
+
+    def options(self, seat, legal):
+        out = [{"action": a} for a in ("fold", "check") if legal.get(a)]
+        if legal.get("call"):
+            out.append({"action": "call", "amount": int(legal["call"])})
+        if legal.get("raise"):
+            least, most = (int(x) for x in legal["raise"])
+            pot = self.engine.pot() if self.engine else least
+            for amount in sorted({least, min(max(least, pot), most), most}):
+                out.append({"action": "raise", "amount": amount})
+        return out
+
+    def label(self, move):
+        if move["action"] == "raise":
+            return f"raise to {move['amount']}"
+        if move["action"] == "call":
+            return f"call {move['amount']}"
+        return move["action"]
 
     def __init__(self, rng: random.Random | None = None, ctx: Any = None) -> None:
         super().__init__(rng, ctx)
@@ -127,6 +150,27 @@ class DurakGame(TableGame):
     name = "durak"
     max_seats = 6
     react_hint = REACT
+    # For her own moves (SDK 1.24): she chooses, the bot only stands in.
+    rules_hint = (
+        "Podkidnoy durak. Cards are rank+suit (e.g. 'QH', 'TS' = ten); 'trump' is the trump suit. "
+        "'table' holds pairs of attack and defence. Attack with any card at first, then only ranks "
+        "already on the table; defend an attack card (by its index) with a higher card of its suit or "
+        "a trump; take when you cannot. The last one with cards is the durak."
+    )
+
+    def options(self, seat, legal):
+        out = [{"action": "attack", "card": c} for c in legal.get("attack", [])]
+        for target, cards in (legal.get("defend") or {}).items():
+            out += [{"action": "defend", "card": c, "target": int(target)} for c in cards]
+        out += [{"action": a} for a in ("take", "pass") if legal.get(a)]
+        return out
+
+    def label(self, move):
+        if move["action"] == "defend":
+            return f"beat attack #{move['target']} with {move['card']}"
+        if move["action"] == "attack":
+            return f"attack with {move['card']}"
+        return move["action"]
 
     def __init__(self, rng: random.Random | None = None, ctx: Any = None) -> None:
         super().__init__(rng, ctx)

@@ -36,6 +36,12 @@ class DominoesGame(TableGame):
     min_seats = 2
     max_seats = 4
     react_hint = "React the way you would over a game of dominoes, in your own character, in one short line."
+    # For her own moves (SDK 1.24): she chooses, the bot only stands in.
+    rules_hint = (
+        "Dominoes, block/draw game. 'hands' shows only your own tiles; 'chain' is the line of play "
+        "and 'ends' the open numbers. Put a tile whose number matches an end on that end, draw from "
+        "the boneyard when you cannot, pass when it is empty. Empty your hand first; heavy tiles count against you."
+    )
 
     def __init__(self, rng: random.Random | None = None, ctx: Any = None) -> None:
         super().__init__(rng, ctx)
