@@ -105,3 +105,36 @@ export function clearOfSeas(
   spots.sort((a, b) => Math.abs(a - wanted) - Math.abs(b - wanted));
   return spots[0] ?? y;
 }
+
+/**
+ * Where a label goes across: where it is, unless it lies on a label placed
+ * before it; then just beside that one, on whichever side keeps it on screen
+ * and off the seas. With no room beside it, the two share the row, each moved
+ * half the way (`moved` is the new centre of the label placed before).
+ * M237: on a phone both labels were pushed to the same spot between the seas.
+ */
+export function besideLabels(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  taken: Box[],
+  seas: Box[],
+  screenWidth: number
+): { x: number; moved?: { index: number; x: number } } {
+  const at = (cx: number) => ({ left: cx - width / 2, right: cx + width / 2, top: y - height, bottom: y });
+  const onScreen = (left: number, right: number) => left >= 4 && right <= screenWidth - 4;
+  const clear = (cx: number) => onScreen(cx - width / 2, cx + width / 2) && ![...taken, ...seas].some((b) => overlaps(at(cx), b));
+  const hit = taken.findIndex((b) => overlaps(at(x), b));
+  if (hit < 0) return { x };
+  const spots = taken.flatMap((b) => [b.right + GAP + width / 2, b.left - GAP - width / 2]).filter(clear);
+  spots.sort((a, b) => Math.abs(a - x) - Math.abs(b - x));
+  if (spots.length) return { x: spots[0] };
+  const other = taken[hit];
+  const otherWidth = other.right - other.left;
+  const total = otherWidth + GAP + width;
+  const start = Math.max(4, Math.min(screenWidth - 4 - total, (other.left + other.right) / 2 - total / 2));
+  // The one placed before keeps its side: left when the new one came from its right, else right.
+  if (x >= (other.left + other.right) / 2) return { x: start + otherWidth + GAP + width / 2, moved: { index: hit, x: start + otherWidth / 2 } };
+  return { x: start + width / 2, moved: { index: hit, x: start + width + GAP + otherWidth / 2 } };
+}

@@ -15,7 +15,7 @@ import { TableClient, type Aiko } from '../../_table/client.ts';
 import { figureFor, placeLabel } from '../../_table/figures.ts';
 import type { Seat, TableState } from '../../_table/seats.ts';
 import { myTurn, seatName } from '../../_table/seats.ts';
-import { SIZE, canFire, cellAt, cellName, clearOfSeas, homeNews, letters, mySide, newShot, sideOf, type Box } from './logic.ts';
+import { SIZE, besideLabels, canFire, cellAt, cellName, clearOfSeas, homeNews, letters, mySide, newShot, sideOf, type Box } from './logic.ts';
 import { text } from './words.ts';
 
 declare global {
@@ -478,7 +478,7 @@ function seaBox(left: boolean): Box {
  * M179), nor over a label placed before it: on a phone both were pushed into
  * the gap between the seas and lay on top of each other (N5).
  */
-function keepOffSeas(label: HTMLDivElement, taken: Box[]): void {
+function keepOffSeas(label: HTMLDivElement, taken: Box[], placedLabels: HTMLDivElement[]): void {
   const x = parseFloat(label.style.left);
   const y = parseFloat(label.style.top);
   const hud = document.querySelector('.hud')?.getBoundingClientRect();
@@ -487,9 +487,20 @@ function keepOffSeas(label: HTMLDivElement, taken: Box[]): void {
   const maxBottom = (bottomBar && bottomBar.height > 0 ? bottomBar.top : window.innerHeight) - 8;
   const width = label.offsetWidth;
   const height = label.offsetHeight;
-  const placed = clearOfSeas(x, y, width, height, [seaBox(true), seaBox(false), ...taken], minTop, maxBottom);
+  const seas = [seaBox(true), seaBox(false)];
+  const placed = clearOfSeas(x, y, width, height, [...seas, ...taken], minTop, maxBottom);
   if (placed !== y) label.style.top = `${placed}px`;
-  taken.push({ left: x - width / 2, right: x + width / 2, top: placed - height, bottom: placed });
+  // Still on a label placed before (no free row): beside it instead (M237).
+  const { x: across, moved } = besideLabels(x, placed, width, height, taken, seas, window.innerWidth);
+  if (across !== x) label.style.left = `${across}px`;
+  if (moved) {
+    const box = taken[moved.index];
+    const half = (box.right - box.left) / 2;
+    placedLabels[moved.index].style.left = `${moved.x}px`;
+    taken[moved.index] = { ...box, left: moved.x - half, right: moved.x + half };
+  }
+  taken.push({ left: across - width / 2, right: across + width / 2, top: placed - height, bottom: placed });
+  placedLabels.push(label);
 }
 
 function frame(): void {
@@ -518,13 +529,14 @@ function frame(): void {
     }
   }
   const taken: Box[] = [];
+  const placedLabels: HTMLDivElement[] = [];
   for (const figure of figures.values()) {
     figure.player.update(dt, 0, 0, 0);
     projected.copy(figure.at).setY(0.95).project(camera);
     const x = ((projected.x + 1) / 2) * window.innerWidth;
     const y = ((1 - projected.y) / 2) * window.innerHeight;
     placeLabel(figure.label, x, y);
-    keepOffSeas(figure.label, taken);
+    keepOffSeas(figure.label, taken, placedLabels);
   }
   renderer.render(scene, camera);
 }

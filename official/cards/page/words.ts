@@ -9,7 +9,7 @@ const WORDS: Words = {
   Check: { uk: 'Чек', ru: 'Чек', es: 'Pasar', ja: 'チェック' },
   'Call {n}': { uk: 'Колл {n}', ru: 'Колл {n}', es: 'Igualar {n}', ja: 'コール {n}' },
   'Raise to {n}': { uk: 'Рейз до {n}', ru: 'Рейз до {n}', es: 'Subir a {n}', ja: '{n}にレイズ' },
-  'All in {n}': { uk: 'Ва-банк {n}', ru: 'Ва-банк {n}', es: 'All in {n}', ja: 'オールイン {n}' },
+  'All in {n}': { uk: 'Ва-банк {n}', ru: 'Ва-банк {n}', es: 'Apostar todo {n}', ja: 'オールイン {n}' },
   Take: { uk: 'Беру', ru: 'Беру', es: 'Recoger', ja: '引き取る' },
   Beaten: { uk: 'Бито', ru: 'Бито', es: 'Cubiertas', ja: '防ぎ切った' },
   Done: { uk: 'Все', ru: 'Всё', es: 'Hecho', ja: '完了' },
