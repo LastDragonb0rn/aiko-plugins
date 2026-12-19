@@ -566,15 +566,26 @@ class BoardWatch(Sensor):
 
 
 async def chess_new_game(
-    params: FunctionCallParams, person_plays: str = "white", level: str = "normal"
+    params: FunctionCallParams,
+    person_plays: str = "white",
+    level: str = "normal",
+    first_move: str = "",
 ):
     """Start a new game of chess with the person; any game in progress is dropped.
 
     Args:
         person_plays: "white" or "black", the side the person takes.
-        level: "easy", "normal" or "hard": how well she plays.
+        level: "easy", "normal" or "hard": how well you play.
+        first_move: The person's first move when they already said it while
+            asking for the game («давай в шахматы, е2 на е4» -> "e4"); it is
+            played at once and you answer it. Leave empty otherwise.
     """
-    await params.result_callback(await new_game(person_plays, level))
+    started = await new_game(person_plays, level)
+    if first_move.strip() and person_plays.strip().lower() != "black":
+        # «…мой ход: пешка е два на е четыре» started a game and the move
+        # was never played (aisuka D177, after #18).
+        started = await move(first_move)
+    await params.result_callback(started)
 
 
 async def chess_move(params: FunctionCallParams, move_text: str):
