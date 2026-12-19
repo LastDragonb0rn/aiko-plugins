@@ -340,6 +340,19 @@ SDK 1.8 lets a plugin bring an app of its own into the Aiko app:
   answer in 20 s) or she chose badly twice: then the plugin's engine moves
   and the page says the engine moved for her. Works in the sandbox too.
 
+- **Her own moves at a table** (SDK 1.24): a `TableGame` asks her model
+  for every move of her seat through `ctx.choose_move`. It lists the moves
+  with `options(seat, legal)` (the default reads `{"pass": True}`, lists of
+  dicts, cells and cards, and gives up on anything else so she is never
+  offered only part of what she may do), names them with `label(move)`, and
+  shows her `position(view, seat)` plus the class's `rules_hint`. One
+  possible move is made without asking; `bot_move` runs only when her brain
+  is out, and `state()["engine_moved"]` tells the page. Her plan per seat
+  is kept in `plans` and she hears it with the news of her moves. With her
+  brain in use her moves run in the background: a call answers at once,
+  waiting on her, and the page's poll shows her moves (`settled()` waits
+  for them in tests).
+
 A page with code of its own keeps its source in the plugin's `page/` folder,
 with a `package.json` whose `build` script writes the one built HTML file
 into `server/` (the registry's release workflow runs it before packing). The

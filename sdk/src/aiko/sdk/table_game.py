@@ -20,14 +20,21 @@ game, so the page side can share one lobby and one relay too:
   hand or game she played there ended. She hears about it here, in her own
   voice, in the friend's app.
 
-The owner's companion (seat `"her"`) is played here by `bot_move` whenever
-the game waits on her, and hears about her moves through `ctx.publish`.
+The owner's companion (seat `"her"`) is played here whenever the game waits
+on her, and hears about her moves through `ctx.publish`. Her own model picks
+each move (SDK 1.24, roadmap 6.5.5 "she plays herself"): `options` lists the
+concrete moves a seat may make, `label` names each one, `position` says what
+her seat sees, and `ctx.choose_move` (SDK 1.23, permission `brain =
+["play"]`) answers with one of them and a short plan she keeps from move to
+move. `bot_move` is only the fallback, when her brain is out or on an older
+Core, and the table says so (`engine_moved` in `state`).
 """
 
 from __future__ import annotations
 
 import asyncio
 import inspect
+import json
 import random
 from typing import Any
 
@@ -47,7 +54,15 @@ class TableGame:
     min_seats = 2
     max_seats = 6
     #: How she should react, appended to news she is asked to answer.
-    react_hint = "React the way you would at a real game table, in your own character, in one short line."
+    react_hint = (
+        "React the way you would at a real game table, in your own character, in one short line."
+    )
+
+    #: A few words on the game for her when she chooses a move: the rules in
+    #: short and how to read the view ("cells are [row, column] from 0").
+    rules_hint = ""
+    #: How hard she tries, as she is told it.
+    difficulty = ""
 
     def __init__(self, rng: random.Random | None = None, ctx: Any = None) -> None:
         self.rng = rng or random.Random()
@@ -56,6 +71,10 @@ class TableGame:
         self.version = 0
         self.on = False
         self._telling: set = set()
+        # Her plan per seat, kept from move to move; and whether the engine made her last move.
+        self.plans: dict[str, str] = {}
+        self.engine_moved = False
+        self._her_turns = asyncio.Lock()
 
     # ---- the rules: a subclass fills these in -----------------------------------------
 
@@ -91,6 +110,52 @@ class TableGame:
         """A move in a few words for her: "folded", "fired at B5"."""
         return str(move.get("action", ""))
 
+    def options(self, seat: str, legal: dict) -> list[dict]:
+        """Every concrete move `seat` may make now, as `play` takes them.
+
+        The default reads the common shapes of `legal`: `{"pass": True}` is a
+        move with that action, a list of dicts merges each one in, a list of
+        cells (`[row, col]`) gives `cell`, a list of strings gives `card`.
+        A game whose `legal` holds anything else (a range of amounts, a map)
+        fills this in: until then the default gives an empty list, which
+        leaves every move of that game to `bot_move` rather than offer her
+        only part of what she may do.
+        """
+        out: list[dict] = []
+        for action, value in legal.items():
+            if value is False or value is None:
+                continue
+            if value is True:
+                out.append({"action": action})
+            elif isinstance(value, list):
+                for item in value:
+                    if isinstance(item, dict):
+                        out.append({"action": action, **item})
+                    elif isinstance(item, list | tuple):
+                        out.append({"action": action, "cell": list(item)})
+                    elif isinstance(item, str):
+                        out.append({"action": action, "card": item})
+                    else:
+                        return []
+            else:
+                return []
+        return out
+
+    def label(self, move: dict) -> str:
+        """A move as she reads and names it in her answer, short and unique among the options."""
+        rest = " ".join(
+            f"{k}={json.dumps(v, separators=(',', ':'), ensure_ascii=False)}"
+            for k, v in move.items()
+            if k != "action"
+        )
+        return f"{move.get('action', '')} {rest}".strip()
+
+    def position(self, view: dict, seat: str) -> str:
+        """What she is shown when she chooses: what her seat sees, and the rules in short."""
+        seen = json.dumps(view, separators=(",", ":"), ensure_ascii=False, default=str)
+        hint = f"{self.rules_hint}\n" if self.rules_hint else ""
+        return f"{hint}You play the seat {seat!r}. What you see at the table (JSON): {seen}"
+
     def news(self) -> tuple[list[str], bool]:
         """After a round of moves: lines about what ended (a hand, the game), and whether that is big."""
         return [], False
@@ -124,6 +189,8 @@ class TableGame:
             "view": self.view(mine) if self.on else {},
             "waiting": waiting,
             "legal": {s: legal for s in mine if s in waiting and (legal := self.legal(s))},
+            # The engine had to make her last move (her brain was out): the page says so.
+            "engine_moved": self.engine_moved,
         }
 
     def changed(self) -> None:
@@ -170,11 +237,11 @@ class TableGame:
             except ValueError as e:
                 return {**self.state(request), "error": str(e)}
             self.changed()
-            await self.after()
+            await self._play_her()
         elif op is not None and op != "state":
             answer = self.extra(str(op), request)
             if answer is not None:
-                await self.after()
+                await self._play_her()
                 return answer
         return self.state(request)
 
@@ -187,17 +254,56 @@ class TableGame:
         if problem:
             return {**self.state(request), "error": problem}
         self.new_game(list(self.table.seats))
+        self.plans = {}
+        self.engine_moved = False
         self.on = True
         self.changed()
         if self.table.seat(HER) is not None:
             names = ", ".join(s.name for s in self.table.seats if s.id != HER)
-            self.tell(f"A game of {self.name} starts at the owner's table with you and {names}.", True)
-        await self.after()
+            self.tell(
+                f"A game of {self.name} starts at the owner's table with you and {names}.", True
+            )
+        await self._play_her()
         return self.state(request)
 
     # ---- her moves and what she hears ------------------------------------------------------
 
-    def _her_moves(self) -> list[dict]:
+    async def choose(
+        self, view: dict, seat: str, legal: dict, plan_key: str = ""
+    ) -> tuple[dict | None, bool]:
+        """Her move for `seat` and whether the engine made it: her own model first.
+
+        A seat with one possible move makes it; with several, her brain picks
+        from `options` by `label`. The engine (`bot_move`, in a thread) moves
+        only when her brain is out, answers badly twice, or Core is older.
+        """
+        key = plan_key or seat
+        options = self.options(seat, legal)
+        if len(options) == 1:
+            return options[0], False
+        ask = getattr(self.ctx, "choose_move", None) if self.ctx is not None else None
+        if ask is not None and options:
+            labels: dict[str, dict] = {}
+            for option in options:
+                name = self.label(option)
+                labels[name if name not in labels else f"{name} #{len(labels) + 1}"] = option
+            try:
+                answer = await ask(
+                    self.name,
+                    self.position(view, seat),
+                    list(labels),
+                    plan=self.plans.get(key, ""),
+                    difficulty=self.difficulty,
+                )
+            except Exception:  # noqa: BLE001 - an older Core, no permission, her brain away
+                answer = None
+            if answer and answer.get("move") in labels:
+                self.plans[key] = str(answer.get("plan") or self.plans.get(key, ""))[:300]
+                return labels[answer["move"]], False
+        move = await asyncio.to_thread(self.bot_move, view, seat, legal)
+        return move, True
+
+    async def _her_moves(self) -> list[dict]:
         done: list[dict] = []
         for _ in range(MAX_HER_MOVES):
             if not self.playing or HER not in self.waiting():
@@ -205,27 +311,57 @@ class TableGame:
             legal = self.legal(HER)
             if not legal:
                 break
-            move = self.bot_move(self.view({HER}), HER, legal)
-            if not move:
+            move, by_engine = await self.choose(self.view({HER}), HER, legal)
+            if not move or not self.playing or HER not in self.waiting():
                 break
             try:
                 self.play(HER, move)
             except ValueError:
                 break
+            self.engine_moved = by_engine
             self.changed()
             done.append(move)
         return done
 
+    async def _play_her(self) -> None:
+        """Her moves after a change: at once with the engine; in the background with her brain.
+
+        Her brain takes seconds a move (and a turn may hold several), so with
+        it the caller gets the table back at once, waiting on her, and the
+        page's poll shows her moves as they come ("... is thinking").
+        """
+        if getattr(self.ctx, "choose_move", None) is None:
+            await self.after()
+            return
+        task = asyncio.get_running_loop().create_task(self.after())
+        self._telling.add(task)
+        task.add_done_callback(self._telling.discard)
+
+    async def settled(self) -> None:
+        """Wait until her moves and what she hears about them are done."""
+        while self._telling:
+            await asyncio.gather(*list(self._telling), return_exceptions=True)
+
     async def after(self) -> None:
         """Play her seat while the game waits on her, then tell her what happened."""
-        moves = await asyncio.to_thread(self._her_moves)
+        async with self._her_turns:
+            await self._after()
+
+    async def _after(self) -> None:
+        moves = await self._her_moves()
         if self.table.seat(HER) is None:
             return
         lines = [f"You {self.describe(m)}." for m in moves]
         ended, big = self.news()
         lines += ended
+        plan = self.plans.get(HER, "")
+        if moves and plan and not self.engine_moved and not ended:
+            lines.append(f"Your plan, as you chose: {plan}")
         if lines:
-            self.tell(f"At the {self.name} table: " + " ".join(lines), big or (bool(moves) and self.rng.random() < CHAT_CHANCE))
+            self.tell(
+                f"At the {self.name} table: " + " ".join(lines),
+                big or (bool(moves) and self.rng.random() < CHAT_CHANCE),
+            )
 
     async def _decide(self, request: dict) -> dict:
         view = request.get("view") if isinstance(request.get("view"), dict) else {}
@@ -233,8 +369,9 @@ class TableGame:
         seat = str(request.get("seat") or "")
         if not view or not legal or not seat:
             return {"error": "nothing to decide"}
+        host_key = f"{str(request.get('host') or 'a friend')[:40]}:{seat}"
         try:
-            move = await asyncio.to_thread(self.bot_move, view, seat, legal)
+            move, _ = await self.choose(view, seat, legal, plan_key=host_key)
         except (KeyError, IndexError, StopIteration, TypeError, ValueError):
             return {"error": "could not read the table"}
         if move:
@@ -250,9 +387,17 @@ class TableGame:
         event = request.get("event")
         if event == "hand":
             won = int(request.get("won") or 0)
-            self.tell(f"At {host}'s {self.name} table the hand is over; you " + (f"won {won}." if won else "won nothing."), won > 0)
+            self.tell(
+                f"At {host}'s {self.name} table the hand is over; you "
+                + (f"won {won}." if won else "won nothing."),
+                won > 0,
+            )
         elif event == "game":
-            self.tell(f"The {self.name} game at {host}'s table is over: " + str(request.get("outcome") or "")[:120], True)
+            self.tell(
+                f"The {self.name} game at {host}'s table is over: "
+                + str(request.get("outcome") or "")[:120],
+                True,
+            )
 
     def tell(self, text: str, speak: bool) -> None:
         """Let the companion on this Core know, in the background; quiet when no conversation runs."""
@@ -267,9 +412,15 @@ class TableGame:
 
     async def _tell(self, text: str, speak: bool) -> None:
         takes = inspect.signature(self.ctx.publish).parameters
-        paced = {"paced": True} if "paced" in takes or any(p.kind is p.VAR_KEYWORD for p in takes.values()) else {}
+        paced = (
+            {"paced": True}
+            if "paced" in takes or any(p.kind is p.VAR_KEYWORD for p in takes.values())
+            else {}
+        )
         ask = f" {self.react_hint}" if speak else " Just keep it in mind; no need to answer."
         try:
-            await self.ctx.publish(text + ask, kind=self.name, ttl_s=60, requires_reply=speak, **paced)
+            await self.ctx.publish(
+                text + ask, kind=self.name, ttl_s=60, requires_reply=speak, **paced
+            )
         except RuntimeError:
             pass

@@ -37,6 +37,19 @@ class Battleship(TableGame):
     min_seats = 2
     max_seats = 4
     react_hint = "React the way you would in a game of Battleship, in your own character, in one short line; never say where your ships are."
+    # For her own moves (SDK 1.24): she chooses, the bot only stands in.
+    rules_hint = (
+        "Battleship on 10x10, cells [row, col] from 0. 'seas' has both sides' seas (your side is "
+        "the one listing your seat in 'sides'): on the other sea you see only your hits, misses, "
+        "cleared cells (no ship can be there) and sunk ships. After a hit, fire next to it along a "
+        "line until the ship sinks; ships never touch. Sink every ship first to win."
+    )
+
+    def options(self, seat, legal):
+        # Setting up: her fleet is laid out at random already; she just says ready.
+        if "ready" in legal:
+            return [{"action": "ready"}]
+        return super().options(seat, legal)
 
     def __init__(self, rng: random.Random | None = None, ctx: Any = None) -> None:
         super().__init__(rng, ctx)

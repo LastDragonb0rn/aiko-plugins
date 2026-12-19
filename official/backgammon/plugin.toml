@@ -3,7 +3,7 @@
 [plugin]
 id = "backgammon"
 name = "Nardy"
-version = "1.0.2"
+version = "1.1.0"
 author = "aiko"
 description = "Long nardy (backgammon) with friends and companions: you against her, or your side against a friend's, who joins from their own Aiko app over the home network or Hamachi."
 aiko_api = ">=1.22,<2.0"
@@ -11,3 +11,7 @@ kind = "code"
 
 [entry]
 server = "backgammon_game:register"
+
+[permissions]
+# Her own model chooses each of her moves (SDK 1.24); the bot only stands in when her brain is out.
+brain = ["play"]

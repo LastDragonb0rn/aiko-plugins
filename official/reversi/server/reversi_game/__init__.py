@@ -35,6 +35,12 @@ class ReversiGame(TableGame):
     min_seats = 2
     max_seats = 4
     react_hint = "React the way you would over a game of reversi, in your own character, in one short line."
+    # For her own moves (SDK 1.24): she chooses, the bot only stands in.
+    rules_hint = (
+        "Reversi (Othello) on 8x8. board[row][col] holds the side number (0 or 1, the index in "
+        "'sides') or -1 for empty; cells are [row, col] from 0. A disc must outflank the other "
+        "side's discs in a line, which turn to yours; corners and edges are strong. Most discs at the end wins."
+    )
 
     def __init__(self, rng: random.Random | None = None, ctx: Any = None) -> None:
         super().__init__(rng, ctx)
