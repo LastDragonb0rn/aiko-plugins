@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { canFire, cellAt, cellName, clearOfSeas, homeNews, mySide, newShot, sideOf } from '../logic.ts';
+import { besideLabels, canFire, cellAt, cellName, clearOfSeas, homeNews, mySide, newShot, sideOf } from '../logic.ts';
 import type { TableState } from '../../../_table/seats.ts';
 
 (globalThis as any).window = { aiko: { lang: 'ru' } };
@@ -116,4 +116,21 @@ test('a seat label keeps off the letters and numbers of a sea too (N8)', () => {
   assert.match(main, /new THREE\.Vector3\(-SEA \* 0\.1, 0\.006, -SEA \* 0\.1\)/);
   assert.match(main, /for \(const dx of \[-1\.4, 1\]\)/);
   assert.match(main, /for \(const dz of \[-1\.4, 1\]\)/);
+});
+
+test('two seat labels with no free row stand side by side, never on each other (M237)', () => {
+  // Phone 412 px wide; the seas with their letters leave only a narrow gap, so both labels end up in it.
+  const theirs = { left: 20, top: 120, right: 392, bottom: 400 };
+  const yours = { left: 20, top: 452, right: 392, bottom: 780 };
+  const herBox = { left: 121, right: 291, top: 396, bottom: 446 };
+  const { x, moved } = besideLabels(206, 446, 170, 50, [herBox], [theirs, yours], 412);
+  const hers = moved ? { left: moved.x - 85, right: moved.x + 85 } : herBox;
+  const mine = { left: x - 85, right: x + 85 };
+  assert.ok(mine.right <= hers.left || hers.right <= mine.left, `overlap: mine ${x}, hers ${moved?.x}`);
+  for (const box of [mine, hers]) assert.ok(box.left >= 0 && box.right <= 412, `off screen: ${box.left}..${box.right}`);
+  // Room beside it: only the new label moves.
+  const wide = besideLabels(500, 446, 170, 50, [{ left: 415, right: 585, top: 396, bottom: 446 }], [], 1200);
+  assert.equal(wide.moved, undefined);
+  // Nothing in the way: it stays put.
+  assert.deepEqual(besideLabels(206, 446, 170, 50, [], [theirs, yours], 412), { x: 206 });
 });
