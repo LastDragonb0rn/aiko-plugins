@@ -196,11 +196,13 @@ def register(ctx: PluginContext) -> None:
         ctx.add_tool(tool)
     ctx.add_game(
         "cities",
-        {"en": "Cities", "uk": "Міста", "ru": "Города"},
+        {"en": "Cities", "uk": "Міста", "ru": "Города", "es": "Ciudades", "ja": "都市しりとり"},
         {
             "en": "Each city starts with the last letter of the one before; no repeats",
             "uk": "Кожне місто на останню літеру попереднього, без повторів",
             "ru": "Каждый город на последнюю букву предыдущего, без повторов",
+            "es": "Cada ciudad empieza por la última letra de la anterior; sin repetir",
+            "ja": "前の都市の最後の文字で始まる都市を言う。繰り返しなし",
         },
         max_players=8,
     )

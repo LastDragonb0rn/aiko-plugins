@@ -3,7 +3,7 @@
 [plugin]
 id = "dice"
 name = "Dice and coin"
-version = "1.1.0"
+version = "1.1.1"
 author = "aiko"
 description = "She rolls dice, flips a coin, and picks one of several options when you cannot decide."
 aiko_api = ">=1.5,<2.0"

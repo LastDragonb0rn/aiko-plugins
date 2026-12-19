@@ -51,7 +51,7 @@ def test_tools_know_who_spoke_and_register_a_game():
 
     ctx = PluginContext(plugin_id="cities", config=PluginConfig())
     cities.register(ctx)
-    assert set(ctx.games) == {"cities"} and set(ctx.games["cities"].title) == {"en", "uk", "ru"}
+    assert set(ctx.games) == {"cities"} and set(ctx.games["cities"].title) == {"en", "uk", "ru", "es", "ja"}
     answers = []
 
     async def result_callback(result):

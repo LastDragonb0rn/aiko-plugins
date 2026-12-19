@@ -3,7 +3,7 @@
 [plugin]
 id = "quiz"
 name = "Quiz"
-version = "1.0.0"
+version = "1.0.1"
 author = "aiko"
 description = "A quiz by voice on any topic: she asks, judges the answers and keeps score for everyone playing, alone with you or with friends in Discord."
 aiko_api = ">=1.10,<2.0"
