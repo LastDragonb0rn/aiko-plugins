@@ -8,6 +8,7 @@ const WORDS: Record<string, { uk: string; ru: string }> = {
   'Sound: on': { uk: 'Звук: увімк.', ru: 'Звук: вкл.' },
   'Sound: off': { uk: 'Звук: вимк.', ru: 'Звук: выкл.' },
   'Thinking…': { uk: 'Думає…', ru: 'Думает…' },
+  'The engine moved for her': { uk: 'за неї походив рушій', ru: 'за неё сходил движок' },
   'she won': { uk: 'Ви програли', ru: 'Вы проиграли' },
   'the person won': { uk: 'Ви виграли!', ru: 'Вы выиграли!' },
   draw: { uk: 'Нічия', ru: 'Ничья' },

@@ -28,6 +28,14 @@ def _load():
 
 checkers = _load()
 engine = sys.modules["checkers_game.engine"]
+
+
+def play(text):
+    return asyncio.run(checkers.move(text))
+
+
+def start(*args):
+    return asyncio.run(checkers.new_game(*args))
 sq = engine.square
 
 
@@ -151,9 +159,9 @@ def test_no_moves_left_loses_and_repetition_draws():
 
 def test_she_answers_every_move_and_refuses_an_illegal_one():
     checkers._rng.seed(1)
-    started = checkers.new_game("black", "easy")
+    started = start("black", "easy")
     assert started["her_move"] and started["you_play"] == "black"
-    wrong = checkers.move("a1-b2")
+    wrong = play("a1-b2")
     assert wrong["error"].startswith("not a legal move") and wrong["legal_moves"]
     rng = random.Random(2)
     for _ in range(20):
@@ -161,15 +169,15 @@ def test_she_answers_every_move_and_refuses_an_illegal_one():
         if checkers._state["result"]:
             break
         mine = rng.choice(board.legal_moves())
-        reply = checkers.move(mine.text)
+        reply = play(mine.text)
         assert "error" not in reply
         assert reply["her_move"] or reply["result"]
 
 
 def test_an_illegal_move_says_taking_is_compulsory():
-    checkers.new_game("white")
+    start("white")
     checkers._state["board"] = _board({"c3": "w", "d4": "b", "g3": "w", "h8": "b"})
-    wrong = checkers.move("g3-h4")
+    wrong = play("g3-h4")
     assert "taking is compulsory" in wrong["error"] and wrong["legal_moves"] == "c3:e5"
 
 
@@ -182,13 +190,13 @@ def test_her_engine_takes_the_longer_line_when_it_is_better():
 
 
 def test_she_wins_when_the_person_has_no_moves():
-    checkers.new_game("white")
+    start("white")
     checkers._state["board"] = _board({"a1": "w", "c3": "b", "b4": "b", "h8": "b"}, True)
     checkers._state["her_white"] = False
     # White's only man a1 can step to b2; then she takes it.
-    reply = checkers.move("a1-b2")
+    reply = play("a1-b2")
     assert reply["her_move"] == "c3:a1" and reply["result"] == "she won"
-    assert checkers.move("a1-b2")["error"] == "the game is over"
+    assert play("a1-b2")["error"] == "the game is over"
 
 
 def test_the_board_app_shows_the_game_and_who_moved():
@@ -196,7 +204,15 @@ def test_the_board_app_shows_the_game_and_who_moved():
     state = asyncio.run(checkers.app_call({"op": "new", "person_plays": "white"}))
     assert state["squares"][sq("a1")] == "w" and state["squares"][sq("h8")] == "b"
     assert state["moves"] == [] and "c3-d4" in state["legal"] and state["must_take"] is False
-    state = asyncio.run(checkers.app_call({"op": "move", "uci": "c3-d4"}))
+
+    async def move_and_wait():
+        first = await checkers.app_call({"op": "move", "uci": "c3-d4"})
+        await checkers.settled()
+        return first, await checkers.app_call({"op": "state"})
+
+    first, state = asyncio.run(move_and_wait())
+    # The board answers at once with the person's move; hers follows when she has chosen.
+    assert len(first["moves"]) == 1 and first["legal"] == []
     assert state["moves"][0] == {"uci": "c3-d4", "san": "c3-d4", "by": "you"}
     assert state["moves"][1]["by"] == "her" and state["white_to_move"]
     bad = asyncio.run(checkers.app_call({"op": "move", "uci": "a1-h8"}))
@@ -204,16 +220,16 @@ def test_the_board_app_shows_the_game_and_who_moved():
 
 
 def test_a_capture_and_a_crowning_are_marked_on_the_move():
-    checkers.new_game("white")
+    start("white")
     checkers._state["board"] = _board({"f6": "w", "e7": "b", "c7": "b", "a7": "b", "h2": "b"})
-    checkers.move("f6:d8:b6")
+    play("f6:d8:b6")
     assert checkers._state["moves"][0] == {
         "uci": "f6:d8:b6", "san": "f6:d8:b6", "by": "you", "took": ["e7", "c7"], "crowned": True,
     }
 
 
 def test_her_turn_offers_no_moves_to_the_person():
-    checkers.new_game("black")
+    start("black")
     state = asyncio.run(checkers.app_call({"op": "state"}))
     assert len(state["moves"]) == 1 and state["legal"]
     checkers._state["result"] = "draw"
@@ -316,3 +332,88 @@ def test_the_board_registers_its_tools_and_app_also_on_an_older_core(monkeypatch
     old = _Ctx(old=True)
     checkers.register(old)
     assert old.apps == {"board": (checkers.TITLE, None)}
+
+
+# Roadmap 6.5.5 (owner, 2026-12-19): she plays herself; the engine is only the fallback (case D167).
+
+
+class Brain:
+    """A stand-in Core: `answers` are what her model says, in turn; None = her brain is out."""
+
+    def __init__(self, tmp_path, answers):
+        self.data_dir = tmp_path
+        self.answers = list(answers)
+        self.asked = []
+        self.told = []
+
+    async def choose_move(self, game, position, moves, *, plan="", difficulty=""):
+        self.asked.append({"game": game, "position": position, "moves": moves, "plan": plan, "level": difficulty})
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    async def publish(self, text, **kwargs):
+        self.told.append(text)
+
+
+def test_her_own_model_chooses_her_move_and_keeps_a_plan(tmp_path, monkeypatch):
+    brain = Brain(tmp_path, [{"move": "h6-g5", "plan": "Hold the long diagonal."}, {"move": "g7-h6", "plan": "Keep the flank."}])
+    monkeypatch.setattr(checkers, "_ctx", brain)
+    start("white", "hard")
+    reply = play("c3-d4")
+    assert reply["her_move"] == "h6-g5" and reply["your_plan"] == "Hold the long diagonal."
+    assert "engine_moved" not in reply and "engine" not in checkers._state["moves"][-1]
+    asked = brain.asked[0]
+    assert asked["game"] == "draughts" and "h6-g5" in asked["moves"] and asked["level"].startswith("hard")
+    assert "You play black" in asked["position"] and "Moves so far: c3-d4" in asked["position"]
+    play("g3-h4")
+    assert brain.asked[1]["plan"] == "Hold the long diagonal."
+
+
+def test_the_engine_moves_for_her_only_when_her_brain_is_out(tmp_path, monkeypatch):
+    brain = Brain(tmp_path, [None, RuntimeError("limit")])
+    monkeypatch.setattr(checkers, "_ctx", brain)
+    start("white")
+    for said in ("c3-d4", "g3-h4"):
+        reply = play(said)
+        assert reply["her_move"] and "your brain" in reply["engine_moved"]
+        assert checkers._state["moves"][-1]["engine"] is True
+
+
+def test_an_older_core_without_her_move_call_still_plays(tmp_path, monkeypatch):
+    class Old:
+        data_dir = tmp_path
+
+    monkeypatch.setattr(checkers, "_ctx", Old())
+    start("white")
+    assert play("c3-d4")["her_move"] and checkers._state["moves"][-1]["engine"] is True
+
+
+def test_on_the_board_she_hears_her_plan_with_the_moves(tmp_path, monkeypatch):
+    brain = Brain(tmp_path, [{"move": "f6-g5", "plan": "Trade on the flank."}])
+    monkeypatch.setattr(checkers, "_ctx", brain)
+    monkeypatch.setattr(checkers, "SHOW_S", {True: 0, False: 0})
+    monkeypatch.setattr(checkers, "CHAT_CHANCE", 1.0)
+    asyncio.run(checkers.app_call({"op": "new", "person_plays": "white"}))
+
+    async def move(uci):
+        await checkers.app_call({"op": "move", "uci": uci})
+        await checkers.settled()
+
+    asyncio.run(move("c3-d4"))
+    assert "Your plan, as you chose your move: Trade on the flank." in brain.told[-1]
+
+
+def test_a_move_she_chose_for_a_game_now_gone_is_dropped(monkeypatch):
+    monkeypatch.setattr(checkers, "_ctx", None)
+    start("white")
+    old = checkers._state["board"]
+    old.play(old.parse("c3-d4"))
+    start("white")
+    assert asyncio.run(checkers._her_turn(old)) == "" and checkers._state["moves"] == []
+
+
+def test_the_plugin_asks_for_her_brain_to_play():
+    toml = (ROOT.parent / "plugin.toml").read_text("utf-8")
+    assert 'brain = ["play"]' in toml
