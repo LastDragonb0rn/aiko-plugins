@@ -36,6 +36,12 @@
     background: color-mix(in srgb, var(--text, #e9e9ec) 8%, var(--panel, #16171a)); }
   #with-her-row { display: flex; align-items: center; gap: 8px; cursor: pointer; }
   #with-her { width: 18px; height: 18px; accent-color: var(--text, #e9e9ec); }
+  /* A phone: the status keeps clear of the sound button and the engine note goes under it (M179). */
+  @media (max-width: 520px) {
+    .hud { right: 128px; flex-wrap: wrap; gap: 4px 12px; }
+    #status { padding: 6px 12px; font-size: 14px; }
+    #engine-note { flex-basis: 100%; padding-left: 12px; }
+  }
   #boot { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; }
   #boot::before { content: ""; width: 44px; height: 44px; border-radius: 50%;
     border: 3px solid color-mix(in srgb, var(--text, #e9e9ec) 18%, transparent);

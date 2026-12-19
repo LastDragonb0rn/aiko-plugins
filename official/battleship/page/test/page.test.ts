@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { canFire, cellAt, cellName, homeNews, mySide, newShot, sideOf } from '../logic.ts';
+import { canFire, cellAt, cellName, clearOfSeas, homeNews, mySide, newShot, sideOf } from '../logic.ts';
 import type { TableState } from '../../../_table/seats.ts';
 
 (globalThis as any).window = { aiko: { lang: 'ru' } };
@@ -76,4 +76,22 @@ test('every word is translated and the page keeps the shared lobby', () => {
     assert.match(html, new RegExp(`id="${id}"`), id);
   }
   assert.match(html, /<script type="module">\/\*BUNDLE\*\/<\/script>/);
+});
+
+test('a seat label on a phone never lies over a sea (M179)', () => {
+  const theirs = { left: 40, top: 140, right: 330, bottom: 330 };
+  const yours = { left: 20, top: 430, right: 345, bottom: 712 };
+  // Your label over your sea's last rows goes just below the sea.
+  assert.equal(clearOfSeas(195, 720, 150, 50, [theirs, yours], 64, 800), 712 + 6 + 50);
+  // Their label over their sea's first rows goes into the gap between the seas.
+  assert.equal(clearOfSeas(195, 170, 120, 50, [theirs, yours], 64, 800), 330 + 6 + 50);
+  // No room below: just above the sea instead.
+  assert.equal(clearOfSeas(195, 720, 150, 50, [yours], 64, 740), 430 - 6);
+  // A label already clear stays where it is.
+  assert.equal(clearOfSeas(195, 400, 120, 50, [theirs, yours], 64, 800), 400);
+});
+
+test('the page keeps seat labels off the seas and the status clear of the sound button', () => {
+  assert.match(main, /clearOfSeas\(/);
+  assert.match(html, /@media \(max-width: 520px\)/);
 });
