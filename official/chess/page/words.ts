@@ -11,6 +11,7 @@ const WORDS: Record<string, { uk: string; ru: string }> = {
   'Who is winning: off': { uk: 'Хто виграє: вимк.', ru: 'Кто выигрывает: выкл.' },
   'White {white}%, black {black}%': { uk: 'Білі {white}%, чорні {black}%', ru: 'Белые {white}%, чёрные {black}%' },
   'Thinking…': { uk: 'Думає…', ru: 'Думает…' },
+  'The engine moved for her': { uk: 'за неї походив рушій', ru: 'за неё сходил движок' },
   'she won': { uk: 'Ви програли', ru: 'Вы проиграли' },
   'the person won': { uk: 'Ви виграли!', ru: 'Вы выиграли!' },
   draw: { uk: 'Нічия', ru: 'Ничья' },

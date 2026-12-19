@@ -33,6 +33,7 @@ The manifest names an entry point, a function that receives a
         ctx.add_job("tidy", tidy, daily="04:00")       # 1.17: on Core's job scheduler
         await ctx.start_job("summary", {"book": "x"})   # 1.17: once, in the background
         await ctx.think("Sum up: ...")                  # 1.18, permission brain = ["think"]
+        await ctx.choose_move("шахматы", board, moves)  # 1.23, her own move, brain = ["play"]
 
 See `docs/PLUGINS.md` for the manifest format and a worked example.
 """
@@ -57,7 +58,7 @@ from .voices import VoiceprintBackend
 
 # Bumped on any change a plugin could notice. A plugin states the range it
 # was written against in its manifest (`aiko_api = ">=1.0,<2.0"`).
-API_VERSION = "1.22"
+API_VERSION = "1.23"
 
 __all__ = [
     "API_VERSION",
