@@ -1,0 +1,27 @@
+{
+  "schema": "aiko.registry.version/1",
+  "id": "battleship",
+  "version": "1.1.3",
+  "published_at": "2026-12-19T18:44:29Z",
+  "review": "reviewed",
+  "release": {
+    "repo": "LastDragonb0rn/aiko-plugins",
+    "tag": "battleship-v1.1.3",
+    "commit": "81a5b3c5dd7d3b0a07bea23d6a6662d0b2600729"
+  },
+  "artifact": {
+    "url": "https://github.com/LastDragonb0rn/aiko-plugins/releases/download/battleship-v1.1.3/battleship-1.1.3.aiko",
+    "sha256": "c3630fc4a0f1294abe4fe3ef60c755bef8129c371126d4b3bd4c8b9a286ad98a",
+    "size": 206617
+  },
+  "aiko_api": ">=1.22,<2.0",
+  "kind": "code",
+  "experimental": false,
+  "device": false,
+  "permissions": {
+    "brain": [
+      "play"
+    ]
+  },
+  "findings": []
+}
