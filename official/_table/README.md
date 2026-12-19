@@ -13,5 +13,11 @@ They speak the protocol of `aiko.sdk.TableGame` (SDK 1.21):
 - `figures.ts`: the little players (the chess board's) for people and
   companions.
 
+Every call to the table is waited on for at most `CALL_LIMIT_MS` (15 s;
+her move from this device's Core `HOME_LIMIT_MS`, 60 s), and each page runs
+its frames through the chess board's `everyFrame` (`chess/page/loop.ts`), so
+neither a call that never answers nor one frame that throws stops the table
+(aisuka M198 and the case for the table games).
+
 Tests: `node --experimental-strip-types --test test/*.test.ts` from a page
 folder with `npm test` (each page's test script includes `../../_table/test`).

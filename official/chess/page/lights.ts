@@ -63,11 +63,13 @@ export function lightPlan(ground: string, side: number, mobile: boolean): LightP
   const s = side < 0 ? -1 : 1;
   const light = luminance(ground) > 0.4;
   return {
-    exposure: light ? 1.1 : 1.2,
-    hemisphere: { sky: '#fffaf2', ground: '#7a5c44', intensity: light ? 1.9 : 1.6 },
+    // A light theme sits the board on a near-white page: lit as for a dark
+    // one, it read as dim and grey beside it (M168, emulator, chess 1.6.1).
+    exposure: light ? 1.5 : 1.2,
+    hemisphere: { sky: '#fffaf2', ground: '#7a5c44', intensity: light ? 2.3 : 1.6 },
     // High over the person's left shoulder, so faces and fronts are lit.
-    key: { color: '#fff3e0', intensity: light ? 2.6 : 2.9, position: [-4, 11, 7 * s] },
-    fill: { color: '#e4ecff', intensity: light ? 0.9 : 0.75, position: [7, 4, 5 * s] },
+    key: { color: '#fff3e0', intensity: light ? 3.2 : 2.9, position: [-4, 11, 7 * s] },
+    fill: { color: '#e4ecff', intensity: light ? 1.1 : 0.75, position: [7, 4, 5 * s] },
     // Low from the far side: a bright edge along heads, shoulders and pieces.
     rim: { color: '#c7d6ff', intensity: light ? 1.1 : 1.8, position: [3, 5, -10 * s] },
     shadow: { mapSize: mobile ? 1024 : 2048, radius: mobile ? 3 : 4, intensity: light ? 0.6 : 0.75 },

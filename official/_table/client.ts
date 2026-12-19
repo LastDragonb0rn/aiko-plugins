@@ -7,7 +7,8 @@
  * #with-her-row > #with-her + #with-her-label, #sit), #start, #up, and a
  * #status line.
  */
-import { companionToMove, myCompanion, type TableState } from './seats';
+import { timeLimit, TimedOut } from '../chess/page/loop.ts';
+import { companionToMove, myCompanion, type TableState } from './seats.ts';
 
 export interface Aiko {
   call(request: Record<string, unknown>): Promise<Record<string, unknown>>;
@@ -28,7 +29,18 @@ export interface ClientOptions {
   /** What the companion at home hears when something ends at a friend's table. */
   news?: (before: TableState | null, after: TableState, seat: string) => Record<string, unknown> | null;
   pollMs?: number;
+  /** The longest a call to the table is waited on, ms (`CALL_LIMIT_MS`). */
+  callLimitMs?: number;
 }
+
+/**
+ * The longest a call to the table is waited on, ms. A tap is not sent while
+ * one is on its way, and the poll waits for its own: a call that never
+ * answered held the table for good (aisuka M198, as chess and checkers did).
+ */
+export const CALL_LIMIT_MS = 15000;
+/** Her move from this device's Core may take an LLM's thought: longer. */
+export const HOME_LIMIT_MS = 60000;
 
 const el = <T extends HTMLElement>(selector: string): T => document.querySelector<T>(selector)!;
 
@@ -36,13 +48,25 @@ export class TableClient {
   current: TableState | null = null;
   private busy = false;
   private deciding = false;
+  private stopped = false;
   readonly guest: boolean;
+  private readonly aiko: Aiko;
+  private readonly options: ClientOptions;
 
-  constructor(
-    private readonly aiko: Aiko,
-    private readonly options: ClientOptions
-  ) {
+  constructor(aiko: Aiko, options: ClientOptions) {
+    this.aiko = aiko;
+    this.options = options;
     this.guest = !!aiko.table?.guest;
+  }
+
+  /** A call to the table, never waited on past its limit. */
+  private call(request: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return timeLimit(this.aiko.call(request), this.options.callLimitMs ?? CALL_LIMIT_MS);
+  }
+
+  /** A call to this device's own Core, never waited on past its limit. */
+  private home(request: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return timeLimit(this.aiko.home!(request), HOME_LIMIT_MS);
   }
 
   /** The host's name, for what the companion hears at home. */
@@ -54,9 +78,10 @@ export class TableClient {
     if (this.busy) return;
     this.busy = true;
     try {
-      this.take((await this.aiko.call(request)) as unknown as TableState);
+      this.take((await this.call(request)) as unknown as TableState);
     } catch (error) {
-      el('#status').textContent = String((error as Error).message ?? error);
+      // No answer in time: the taps go on and the poll shows where the table is.
+      if (!(error instanceof TimedOut)) el('#status').textContent = String((error as Error).message ?? error);
     } finally {
       this.busy = false;
     }
@@ -70,7 +95,7 @@ export class TableClient {
     this.drawLobby(state);
     if (this.guest && this.aiko.table?.companion && this.aiko.home) {
       const news = this.options.news?.(before, state, myCompanion(state));
-      if (news) void this.aiko.home({ ...news, host: this.host }).catch(() => undefined);
+      if (news) void this.home({ ...news, host: this.host }).catch(() => undefined);
       void this.playCompanion(state);
     }
   }
@@ -81,7 +106,7 @@ export class TableClient {
     if (!seat || this.deciding || !this.aiko.home) return;
     this.deciding = true;
     try {
-      const decided = await this.aiko.home({ op: 'decide', seat, view: state.view, legal: state.legal[seat], host: this.host });
+      const decided = await this.home({ op: 'decide', seat, view: state.view, legal: state.legal[seat], host: this.host });
       const move = decided.move as Record<string, unknown> | undefined;
       if (move && Object.keys(move).length) await this.send({ op: 'act', seat, ...move });
     } catch {
@@ -100,7 +125,7 @@ export class TableClient {
       companion = null;
       if (withHer && this.aiko.home) {
         try {
-          companion = ((await this.aiko.home({ op: 'hello' })).companion as Record<string, unknown>) ?? null;
+          companion = ((await this.home({ op: 'hello' })).companion as Record<string, unknown>) ?? null;
         } catch {
           companion = null;
         }
@@ -145,7 +170,7 @@ export class TableClient {
     const poll = async (): Promise<void> => {
       if (!this.busy) {
         try {
-          const state = (await this.aiko.call({ op: 'state' })) as unknown as TableState;
+          const state = (await this.call({ op: 'state' })) as unknown as TableState;
           const now = this.current;
           if (!now || state.version !== now.version || state.waiting.join() !== now.waiting.join()) this.take(state);
           else if (this.guest) void this.playCompanion(state);
@@ -153,8 +178,13 @@ export class TableClient {
           // Core is away for a moment; the next poll tries again.
         }
       }
-      setTimeout(() => void poll(), this.options.pollMs ?? 1000);
+      if (!this.stopped) setTimeout(() => void poll(), this.options.pollMs ?? 1000);
     };
     void poll();
+  }
+
+  /** Stop polling (the tests). */
+  stop(): void {
+    this.stopped = true;
   }
 }
