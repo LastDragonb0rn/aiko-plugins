@@ -15,7 +15,7 @@ import { TableClient, type Aiko } from '../../_table/client.ts';
 import { figureFor, placeLabel } from '../../_table/figures.ts';
 import type { Seat, TableState } from '../../_table/seats.ts';
 import { myTurn, seatName } from '../../_table/seats.ts';
-import { SIZE, canFire, cellAt, cellName, homeNews, letters, mySide, newShot, sideOf } from './logic.ts';
+import { SIZE, canFire, cellAt, cellName, clearOfSeas, homeNews, letters, mySide, newShot, sideOf, type Box } from './logic.ts';
 import { text } from './words.ts';
 
 declare global {
@@ -155,7 +155,8 @@ function resize(): void {
     redraw();
   }
   // Seas one behind the other need the camera higher; a squarish screen, further back.
-  const distance = stacked ? 8.6 : camera.aspect < 1.2 ? 7.6 : 5.6;
+  // A tall phone needs it further still, or the row numbers fall off the sides (M179).
+  const distance = stacked ? Math.max(8.6, 8.6 * (0.52 / camera.aspect)) : camera.aspect < 1.2 ? 7.6 : 5.6;
   camera.position.set(0, distance * 0.78, distance * 0.62);
   camera.lookAt(0, -0.3, 0.15);
   camera.updateProjectionMatrix();
@@ -451,6 +452,34 @@ canvas.addEventListener('pointerup', (event) => {
 
 const clock = new THREE.Clock();
 const projected = new THREE.Vector3();
+const corner = new THREE.Vector3();
+
+/** A sea's box on the screen. */
+function seaBox(left: boolean): Box {
+  const c = seaCentre(left);
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const dx of [-1, 1]) {
+    for (const dz of [-1, 1]) {
+      corner.set(c.x + (dx * SEA) / 2, 0, c.z + (dz * SEA) / 2).project(camera);
+      xs.push(((corner.x + 1) / 2) * window.innerWidth);
+      ys.push(((1 - corner.y) / 2) * window.innerHeight);
+    }
+  }
+  return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+}
+
+/** A seat label never lies over a sea, where it hid cells to fire at (aisuka M179). */
+function keepOffSeas(label: HTMLDivElement): void {
+  const x = parseFloat(label.style.left);
+  const y = parseFloat(label.style.top);
+  const hud = document.querySelector('.hud')?.getBoundingClientRect();
+  const bottomBar = document.querySelector('.bottom')?.getBoundingClientRect();
+  const minTop = (hud?.bottom ?? 54) + 8;
+  const maxBottom = (bottomBar && bottomBar.height > 0 ? bottomBar.top : window.innerHeight) - 8;
+  const placed = clearOfSeas(x, y, label.offsetWidth, label.offsetHeight, [seaBox(true), seaBox(false)], minTop, maxBottom);
+  if (placed !== y) label.style.top = `${placed}px`;
+}
 
 function frame(): void {
   const dt = Math.min(0.05, clock.getDelta());
@@ -483,6 +512,7 @@ function frame(): void {
     const x = ((projected.x + 1) / 2) * window.innerWidth;
     const y = ((1 - projected.y) / 2) * window.innerHeight;
     placeLabel(figure.label, x, y);
+    keepOffSeas(figure.label);
   }
   renderer.render(scene, camera);
 }

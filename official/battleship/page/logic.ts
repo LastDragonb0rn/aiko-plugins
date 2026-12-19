@@ -56,3 +56,45 @@ export function homeNews(before: TableState | null, after: TableState, seat: str
   const won = after.view.winner === sideOf(after, seat);
   return { op: 'news', event: 'game', outcome: won ? 'your side won' : 'your side lost' };
 }
+
+/** A box on the screen, in pixels. */
+export interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+const GAP = 6;
+
+function overlaps(a: Box, b: Box): boolean {
+  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
+
+/**
+ * Where a seat's label goes so it never lies over a sea (aisuka M179): it
+ * covered the last rows of your own sea and the first of theirs on a phone.
+ * `y` is the label's bottom edge; a label over a sea moves just below it, or
+ * just above it when below would run past `maxBottom`. Returns the new bottom.
+ */
+export function clearOfSeas(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  seas: Box[],
+  minTop: number,
+  maxBottom: number
+): number {
+  for (let tries = 0; tries < seas.length + 1; tries += 1) {
+    const box = { left: x - width / 2, right: x + width / 2, top: y - height, bottom: y };
+    const sea = seas.find((s) => overlaps(box, s));
+    if (!sea) return y;
+    const below = sea.bottom + GAP + height;
+    const above = sea.top - GAP;
+    if (below <= maxBottom && below > y) y = below;
+    else if (above - height >= minTop && above < y) y = above;
+    else return y;
+  }
+  return y;
+}
