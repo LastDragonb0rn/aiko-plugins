@@ -213,6 +213,7 @@ export class TableClient {
   /** Wire the lobby and keep the table fresh, once a second. */
   run(): void {
     this.wireLobby();
+    keepHudClear();
     const poll = async (): Promise<void> => {
       if (!this.busy) {
         try {
@@ -233,4 +234,22 @@ export class TableClient {
   stop(): void {
     this.stopped = true;
   }
+}
+
+/**
+ * The status line ends where the buttons at the top right begin, however wide
+ * their words are: in Japanese «サウンド：オン» is wider than the fixed gap
+ * left for it, and the hint ran under it (aisuka M238).
+ */
+export function keepHudClear(doc: Document | undefined = globalThis.document, win: Window | undefined = globalThis.window): void {
+  const hud = doc?.querySelector<HTMLElement>('.hud');
+  const tools = doc?.querySelector<HTMLElement>('.tools');
+  if (!hud || !tools || !win || typeof tools.getBoundingClientRect !== 'function') return;
+  const fit = () => {
+    const left = tools.getBoundingClientRect().left;
+    if (left > 0) hud.style.right = `${Math.max(16, win.innerWidth - left + 8)}px`;
+  };
+  fit();
+  win.addEventListener('resize', fit);
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(tools);
 }

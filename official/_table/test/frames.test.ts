@@ -89,3 +89,13 @@ test('«Just the two of us»: seated with her and started once, never at a frien
   await run({ guest: true, companion: true, alone: true }, () => lobby);
   assert.deepEqual(asked.filter((r) => r.op !== 'state'), [], 'never at a friend\'s table');
 });
+
+test('the status line stops where the top-right buttons begin (M238)', async () => {
+  const { keepHudClear } = await import('../client.ts');
+  const hud = { style: {} as Record<string, string> };
+  const tools = { getBoundingClientRect: () => ({ left: 250 }) };
+  const doc = { querySelector: (s: string) => (s === '.hud' ? hud : s === '.tools' ? tools : null) } as unknown as Document;
+  const win = { innerWidth: 412, addEventListener: () => undefined } as unknown as Window;
+  keepHudClear(doc, win);
+  assert.equal(hud.style.right, '170px');
+});
