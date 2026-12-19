@@ -16,7 +16,9 @@ export const LOBBY: Words = {
   'Sound: on': { uk: 'Звук: увімк.', ru: 'Звук: вкл.' },
   'Sound: off': { uk: 'Звук: вимк.', ru: 'Звук: выкл.' },
   you: { uk: 'ви', ru: 'вы' },
-  'The engine moved for her': { uk: 'за неї походив рушій', ru: 'за неё сходил движок' },
+  Host: { uk: 'Господар', ru: 'Хозяин' },
+  Guest: { uk: 'Гість', ru: 'Гость' },
+  'The engine made this move': { uk: 'Цей хід зробив рушій', ru: 'Этот ход сделал движок' },
 };
 
 /** A page's `text(key, values)`: its own words over the lobby's. */

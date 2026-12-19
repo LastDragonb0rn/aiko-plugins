@@ -658,7 +658,7 @@ function showStatus(): void {
         : text('Thinking…');
   // Said plainly when the engine had to move for her (roadmap 6.5.5).
   const hers = [...state.moves].reverse().find((m) => m.by === 'her');
-  if (hers?.engine && !state.result) status.textContent += ' · ' + text('The engine moved for her');
+  if (hers?.engine && !state.result) status.textContent += ' · ' + text('The engine made this move');
   history.textContent = state.moves.slice(-6).map((m) => m.san).join('  ');
 }
 

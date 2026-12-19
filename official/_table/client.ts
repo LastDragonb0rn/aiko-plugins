@@ -164,7 +164,7 @@ export class TableClient {
       note.style.fontSize = '0.85em';
       status.after(note);
     }
-    note.textContent = on ? this.options.text('The engine moved for her') : '';
+    note.textContent = on ? this.options.text('The engine made this move') : '';
   }
 
   drawLobby(state: TableState): void {

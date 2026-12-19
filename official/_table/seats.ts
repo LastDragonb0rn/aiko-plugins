@@ -12,6 +12,16 @@ export interface Seat {
   gender: string;
 }
 
+/**
+ * A seat's name as the page shows it. Core names a person who gave no name
+ * "Host" or "Guest" in English; those two are shown in the page's language
+ * (bug, tablet run 2026-12-19: «Host (ви)» in the Ukrainian UI). A
+ * companion's name is her own name and is never translated.
+ */
+export function seatName(seat: Seat, text: (key: string) => string): string {
+  return seat.kind === 'person' && (seat.name === 'Host' || seat.name === 'Guest') ? text(seat.name) : seat.name;
+}
+
 export interface TableState {
   game: string;
   version: number;
