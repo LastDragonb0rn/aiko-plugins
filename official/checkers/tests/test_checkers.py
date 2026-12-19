@@ -160,7 +160,7 @@ def test_no_moves_left_loses_and_repetition_draws():
 def test_she_answers_every_move_and_refuses_an_illegal_one():
     checkers._rng.seed(1)
     started = start("black", "easy")
-    assert started["her_move"] and started["you_play"] == "black"
+    assert started["your_move"] and started["you_play"] == "white"
     wrong = play("a1-b2")
     assert wrong["error"].startswith("not a legal move") and wrong["legal_moves"]
     rng = random.Random(2)
@@ -171,7 +171,7 @@ def test_she_answers_every_move_and_refuses_an_illegal_one():
         mine = rng.choice(board.legal_moves())
         reply = play(mine.text)
         assert "error" not in reply
-        assert reply["her_move"] or reply["result"]
+        assert reply["your_move"] or reply["result"]
 
 
 def test_an_illegal_move_says_taking_is_compulsory():
@@ -195,7 +195,7 @@ def test_she_wins_when_the_person_has_no_moves():
     checkers._state["her_white"] = False
     # White's only man a1 can step to b2; then she takes it.
     reply = play("a1-b2")
-    assert reply["her_move"] == "c3:a1" and reply["result"] == "she won"
+    assert reply["your_move"] == "c3:a1" and reply["result"] == "she won"
     assert play("a1-b2")["error"] == "the game is over"
 
 
@@ -362,7 +362,7 @@ def test_her_own_model_chooses_her_move_and_keeps_a_plan(tmp_path, monkeypatch):
     monkeypatch.setattr(checkers, "_ctx", brain)
     start("white", "hard")
     reply = play("c3-d4")
-    assert reply["her_move"] == "h6-g5" and reply["your_plan"] == "Hold the long diagonal."
+    assert reply["your_move"] == "h6-g5" and reply["your_plan"] == "Hold the long diagonal."
     assert "engine_moved" not in reply and "engine" not in checkers._state["moves"][-1]
     asked = brain.asked[0]
     assert asked["game"] == "draughts" and "h6-g5" in asked["moves"] and asked["level"].startswith("hard")
@@ -377,7 +377,7 @@ def test_the_engine_moves_for_her_only_when_her_brain_is_out(tmp_path, monkeypat
     start("white")
     for said in ("c3-d4", "g3-h4"):
         reply = play(said)
-        assert reply["her_move"] and "your brain" in reply["engine_moved"]
+        assert reply["your_move"] and "your brain" in reply["engine_moved"]
         assert checkers._state["moves"][-1]["engine"] is True
 
 
@@ -387,7 +387,7 @@ def test_an_older_core_without_her_move_call_still_plays(tmp_path, monkeypatch):
 
     monkeypatch.setattr(checkers, "_ctx", Old())
     start("white")
-    assert play("c3-d4")["her_move"] and checkers._state["moves"][-1]["engine"] is True
+    assert play("c3-d4")["your_move"] and checkers._state["moves"][-1]["engine"] is True
 
 
 def test_on_the_board_she_hears_her_plan_with_the_moves(tmp_path, monkeypatch):

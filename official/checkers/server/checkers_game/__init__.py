@@ -44,8 +44,9 @@ def _summary(board: Board) -> dict:
     return {
         "board": board.text(white_bottom=not her_white),
         "board_note": "w = white man, W = white king, b = black man, B = black king, '.' = empty",
-        "you_play": "black" if her_white else "white",
-        "she_plays": "white" if her_white else "black",
+        # "You" is her in everything she reads here (aisuka D166 live check).
+        "you_play": "white" if her_white else "black",
+        "the_person_plays": "black" if her_white else "white",
         "moves": " ".join(board.history[-12:]),
         "white_left": left["w"] + left["W"],
         "black_left": left["b"] + left["B"],
@@ -161,7 +162,7 @@ async def new_game(person_plays: str = "white", level: str = "normal") -> dict:
     board = Board.start()
     _start(board, person_plays, level)
     her = await _her_turn(board)
-    return {**_summary(board), "her_move": her, **_mine()}
+    return {**_summary(board), "your_move": her, **_mine()}
 
 
 def person_move(text: str) -> dict:
@@ -185,7 +186,7 @@ def person_move(text: str) -> dict:
     yours = board.play(chosen)
     _state["moves"].append(_entry(chosen, "you"))
     _finish(board)
-    return {"your_move": yours}
+    return {"person_move": yours}
 
 
 async def move(text: str) -> dict:
@@ -195,7 +196,7 @@ async def move(text: str) -> dict:
         return done
     board = _state["board"]
     her = await _her_turn(board)
-    return {**done, "her_move": her, **_mine(), **_summary(board)}
+    return {**done, "your_move": her, **_mine(), **_summary(board)}
 
 
 def board_state() -> dict:

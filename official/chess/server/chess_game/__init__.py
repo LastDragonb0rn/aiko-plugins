@@ -73,8 +73,10 @@ def _summary(board: Board) -> dict:
     return {
         "board": board.text(white_bottom=not her_white),
         "board_note": "upper case = white, lower case = black, '.' = empty",
-        "you_play": "black" if her_white else "white",
-        "she_plays": "white" if her_white else "black",
+        # "You" is her in everything she reads here (her own side said as
+        # «чёрные ответили» once the keys mixed "you" and "she").
+        "you_play": "white" if her_white else "black",
+        "the_person_plays": "black" if her_white else "white",
         "moves": " ".join(board.history[-12:]),
         "check": board.in_check(),
         "result": _state["result"],
@@ -202,7 +204,7 @@ async def new_game(person_plays: str = "white", level: str = "normal") -> dict:
     her = await _her_turn(board)
     return {
         **_summary(board),
-        "her_move": her,
+        "your_move": her,
         **_mine(),
         **_words(_state["moves"][-1:]),
     }
@@ -240,7 +242,7 @@ def person_move(text: str) -> dict:
     yours = board.play(chosen)
     _state["moves"].append(_entry(chosen.uci, yours, "you", took))
     _finish(board)
-    return {"your_move": yours}
+    return {"person_move": yours}
 
 
 async def move(text: str) -> dict:
@@ -251,7 +253,7 @@ async def move(text: str) -> dict:
         return done
     board = _state["board"]
     her = await _her_turn(board)
-    done = {**done, "her_move": her, **_mine(), **_summary(board)}
+    done = {**done, "your_move": her, **_mine(), **_summary(board)}
     return {**done, **_words(_state["moves"][before:])}
 
 
@@ -259,7 +261,7 @@ def _words(moves: list[dict]) -> dict:
     """The moves just played, told in pieces from her side, and the ask not to name squares."""
     words = {"note": NO_SQUARES}
     for m in moves:
-        words["her_move_words" if m["by"] == "her" else "your_move_words"] = move_words(
+        words["your_move_words" if m["by"] == "her" else "person_move_words"] = move_words(
             m
         )
     return words
@@ -527,10 +529,13 @@ async def chess_new_game(
 async def chess_move(params: FunctionCallParams, move_text: str):
     """Play the person's chess move, then make hers; returns both and the board.
 
-    Say what happened in pieces ("I took your knight with my bishop"), as
-    `her_move_words` and `your_move_words` tell it; never name a square or use
-    chess notation out loud. You chose your move yourself: `your_plan` is
-    the plan you chose it by, so talk about the game in its spirit.
+    Everything it returns says "you" for you: `your_move` and
+    `your_move_words` are your own move, `person_move` and
+    `person_move_words` the person's. Say what happened in pieces, in the
+    first person ("I took your knight with my bishop"); never name a square
+    or use chess notation out loud. You chose your move yourself:
+    `your_plan` is the plan you chose it by, so talk about the game in its
+    spirit.
 
     Args:
         move_text: The person's move in algebraic notation, e.g. "e4", "Nf3", "exd5", "O-O", "e7e8q". Pieces are K Q R B N in English letters.

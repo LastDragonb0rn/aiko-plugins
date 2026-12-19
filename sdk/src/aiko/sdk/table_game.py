@@ -259,10 +259,18 @@ class TableGame:
         self.on = True
         self.changed()
         if self.table.seat(HER) is not None:
-            names = ", ".join(s.name for s in self.table.seats if s.id != HER)
-            self.tell(
-                f"A game of {self.name} starts at the owner's table with you and {names}.", True
-            )
+            others = [s.name for s in self.table.seats if s.id != HER]
+            # One other player is "you and Nazar, one against one": "with you
+            # and Nazar" at "the owner's table" read as more people, and she
+            # opened a game of two with «кто из вас» (D166 live check).
+            if len(others) == 1:
+                start = f"A game of {self.name} starts: just you and {others[0]}, one against one."
+            else:
+                start = (
+                    f"A game of {self.name} starts at the owner's table: you and "
+                    f"{', '.join(others)}, {len(others) + 1} players."
+                )
+            self.tell(start, True)
         await self._play_her()
         return self.state(request)
 
