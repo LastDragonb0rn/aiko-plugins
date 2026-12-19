@@ -30,7 +30,7 @@ from pathlib import Path
 from aiko.sdk import PluginContext, Sensor
 from pipecat.services.llm_service import FunctionCallParams
 
-from .engine import Board, best_move, white_share
+from .engine import Board, best_move, square, white_share
 
 PAGE = Path(__file__).with_name("board.html")
 
@@ -246,6 +246,30 @@ def _mine() -> dict:
     return out
 
 
+def why_not(board: Board, text: str) -> str:
+    """Why the person's move cannot be played, in pieces, when it is plain.
+
+    Asked for «ферзь на f3» with the person's own knight there, she said
+    «там моя пешка на e4 и слон» (aisuka D177): the reason she guesses is
+    often wrong, so the board says it.
+    """
+    found = re.search(r"([a-h][1-8])\W*$", text.strip().lower())
+    if not found:
+        return ""
+    target = square(found.group(1))
+    piece = board.squares[target]
+    mine = board.white_to_move
+    if piece and piece.isupper() == mine:
+        return f"the person's own {PIECE_NAMES[piece.upper()]} already stands there"
+    kind = text.strip()[0]
+    if kind in "KQRBN":
+        if not any(
+            m.end == target and board.squares[m.start].upper() == kind for m in board.legal_moves()
+        ):
+            return f"the person's {PIECE_NAMES[kind]} cannot go there now"
+    return ""
+
+
 def person_move(text: str) -> dict:
     """The person's move alone: checked and played, or an error with the legal moves."""
     board: Board | None = _state["board"]
@@ -258,7 +282,9 @@ def person_move(text: str) -> dict:
     chosen = board.parse(text)
     if chosen is None:
         legal = sorted(board.san(m) for m in board.legal_moves())
+        why = why_not(board, text)
         return {
+            **({"why": why} if why else {}),
             "error": f"not a legal move: {text}",
             "legal_moves": " ".join(legal),
             **_summary(board),

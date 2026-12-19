@@ -657,3 +657,15 @@ def test_every_move_she_is_told_about_asks_her_to_play_the_next_one_first():
     start("white")
     done = play("e4")
     assert "call chess_move with it at once" in done["note"]
+
+
+def test_an_illegal_move_says_why_in_pieces():
+    """aisuka D177 (after #17): «ферзь на f3» with his own knight there; she
+    guessed «там моя пешка на e4 и слон»."""
+    start("white")
+    for said in ("e4", "Nf3"):
+        play(said)
+    wrong = play("Qf3")
+    assert wrong["error"].startswith("not a legal move")
+    assert wrong["why"] == "the person's own knight already stands there"
+    assert chess.why_not(chess._state["board"], "Bb7") == "the person's bishop cannot go there now"
