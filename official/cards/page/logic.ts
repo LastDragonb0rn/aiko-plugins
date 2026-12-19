@@ -74,3 +74,14 @@ export function homeNews(before: TableState | null, after: TableState, seat: str
   }
   return null;
 }
+
+/**
+ * How far back the camera stands for a screen of this width / height: wide
+ * screens 5, square ones 6, upright ones far enough that the whole oval with
+ * the deck at its left edge stays in view (N6: on a phone the deck was cut).
+ */
+export function tableDistance(aspect: number): number {
+  if (aspect >= 1.2) return 5;
+  if (aspect >= 0.8) return 6;
+  return Math.max(7.6, 4.75 / aspect);
+}

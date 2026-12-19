@@ -41,7 +41,10 @@ test('the lobby speaks three languages and a page adds its own words', () => {
   const host = { id: 'owner', name: 'Host', kind: 'person', by: 'owner', body: true, gender: '' } as const;
   assert.equal(seatName(host, text), 'Господар');
   assert.equal(seatName({ ...host, name: 'Nazar' }, text), 'Nazar');
-  assert.equal(seatName({ ...host, id: 'her', kind: 'companion', name: 'Jarvis' }, text), 'Jarvis');
+  // N4 (regression 2026-12-19): the app says «Джарвіс», so the seat does too; other names stay.
+  assert.equal(seatName({ ...host, id: 'her', kind: 'companion', name: 'Jarvis' }, text), 'Джарвіс');
+  assert.equal(seatName({ ...host, id: 'her', kind: 'companion', name: 'Aiko' }, text), 'Айко');
+  assert.equal(seatName({ ...host, id: 'guest:1:companion', kind: 'companion', name: 'Lumi' }, text), 'Lumi');
   // Bug (tablet run 2026-12-19): under Jarvis «за неї» was the wrong gender; the note names no one.
   assert.equal(text('The engine made this move'), 'Цей хід зробив рушій');
   for (const key of Object.keys(LOBBY)) assert.ok(keys.includes(key));

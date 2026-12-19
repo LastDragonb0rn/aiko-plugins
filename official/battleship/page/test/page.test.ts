@@ -91,6 +91,19 @@ test('a seat label on a phone never lies over a sea (M179)', () => {
   assert.equal(clearOfSeas(195, 400, 120, 50, [theirs, yours], 64, 800), 400);
 });
 
+test('two seat labels on a phone never lie on top of each other (N5)', () => {
+  const theirs = { left: 40, top: 140, right: 330, bottom: 330 };
+  const yours = { left: 20, top: 430, right: 345, bottom: 712 };
+  // Her label went into the gap first; yours, with no room below your sea, found it taken.
+  const hers = clearOfSeas(195, 170, 120, 50, [theirs, yours], 64, 740);
+  const herBox = { left: 135, right: 255, top: hers - 50, bottom: hers };
+  const mine = clearOfSeas(195, 720, 150, 50, [theirs, yours, herBox], 64, 740);
+  const myBox = { left: 120, right: 270, top: mine - 50, bottom: mine };
+  const apart = myBox.bottom <= herBox.top || herBox.bottom <= myBox.top;
+  assert.ok(apart, `labels at ${hers} and ${mine} overlap`);
+  for (const sea of [theirs, yours]) assert.ok(myBox.bottom <= sea.top || sea.bottom <= myBox.top, 'and off the seas');
+});
+
 test('the page keeps seat labels off the seas and the status clear of the sound button', () => {
   assert.match(main, /clearOfSeas\(/);
   assert.match(html, /@media \(max-width: 520px\)/);
