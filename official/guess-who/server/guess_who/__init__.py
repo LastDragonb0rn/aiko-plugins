@@ -173,11 +173,13 @@ def register(ctx: PluginContext) -> None:
         ctx.add_tool(tool)
     ctx.add_game(
         "guess_who",
-        {"en": "Guess who I am", "uk": "Вгадай, хто я", "ru": "Угадай, кто я"},
+        {"en": "Guess who I am", "uk": "Вгадай, хто я", "ru": "Угадай, кто я", "es": "Adivine quién soy", "ja": "私は誰でしょう"},
         {
             "en": "Yes-or-no questions until someone names the character; {she|he} thinks or guesses",
             "uk": "Питання «так чи ні», доки хтось не назве персонажа; {вона|він} загадує або вгадує",
             "ru": "Вопросы «да или нет», пока кто-то не назовёт персонажа; {она|он} загадывает или угадывает",
+            "es": "Preguntas de sí o no hasta que alguien nombre al personaje; {ella|él} lo piensa o lo adivina",
+            "ja": "誰かがキャラクターを当てるまで「はい・いいえ」で質問。出題も推理もします",
         },
         max_players=8,
     )

@@ -116,16 +116,16 @@ def register(ctx: PluginContext) -> None:
     ctx.add_tool(pick_one)
     ctx.add_widget(
         "last_roll",
-        {"en": "Last roll", "uk": "Останній кидок", "ru": "Последний бросок"},
+        {"en": "Last roll", "uk": "Останній кидок", "ru": "Последний бросок", "es": "Última tirada", "ja": "前回の出目"},
         last_roll_tile,
     )
     ctx.add_command_step(
         "roll",
-        {"en": "Roll dice", "uk": "Кинути кубики", "ru": "Бросить кубики"},
+        {"en": "Roll dice", "uk": "Кинути кубики", "ru": "Бросить кубики", "es": "Tirar los dados", "ja": "サイコロを振る"},
         roll_step,
         hint="2d6",
     )
     ctx.add_trigger(
         "doubles",
-        {"en": "Dice come up doubles", "uk": "На кубиках дубль", "ru": "На кубиках дубль"},
+        {"en": "Dice come up doubles", "uk": "На кубиках дубль", "ru": "На кубиках дубль", "es": "Salen dobles", "ja": "ゾロ目が出る"},
     )

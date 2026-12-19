@@ -66,6 +66,8 @@ class Watcher(Sensor):
                 "en": f"Watching for a match for {minutes} min",
                 "uk": f"Чекаю на матч {minutes} хв",
                 "ru": f"Жду матч {minutes} мин",
+                "es": f"Esperando partida {minutes} min",
+                "ja": f"マッチを待機中 {minutes} 分",
             }
         )
         return minutes
@@ -98,7 +100,7 @@ class Watcher(Sensor):
         self._last = None
         self._ctx.log.info(f"Auto-accept: pressed Accept at {spot.x:.2f},{spot.y:.2f}")
         # At once: telling the owner can take seconds (a chat that refuses first).
-        self._ctx.set_status({"en": "Match accepted", "uk": "Матч прийнято", "ru": "Матч принят"})
+        self._ctx.set_status({"en": "Match accepted", "uk": "Матч прийнято", "ru": "Матч принят", "es": "Partida aceptada", "ja": "マッチを承認しました"})
         try:
             await self._ctx.publish(
                 "[auto-accept] Нашёлся матч, и ты {сама|сам} нажа{ла|л} «Принять» за хозяина. "
@@ -167,7 +169,7 @@ def register(ctx: PluginContext) -> None:
     ctx.add_sensor(watcher)
     ctx.add_button(
         "start",
-        {"en": "Watch for a match", "uk": "Чекати на матч", "ru": "Ждать матч"},
+        {"en": "Watch for a match", "uk": "Чекати на матч", "ru": "Ждать матч", "es": "Esperar partida", "ja": "マッチを待つ"},
         start,
     )
-    ctx.add_button("stop", {"en": "Stop", "uk": "Зупинити", "ru": "Остановить"}, stop)
+    ctx.add_button("stop", {"en": "Stop", "uk": "Зупинити", "ru": "Остановить", "es": "Detener", "ja": "停止"}, stop)

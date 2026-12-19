@@ -140,11 +140,13 @@ def register(ctx: PluginContext) -> None:
         ctx.add_tool(tool)
     ctx.add_game(
         "quiz",
-        {"en": "Quiz", "uk": "Вікторина", "ru": "Викторина"},
+        {"en": "Quiz", "uk": "Вікторина", "ru": "Викторина", "es": "Trivial", "ja": "クイズ"},
         {
             "en": "Questions on any topic, a point for each right answer",
             "uk": "Питання на будь-яку тему, бал за кожну правильну відповідь",
             "ru": "Вопросы на любую тему, очко за каждый правильный ответ",
+            "es": "Preguntas de cualquier tema, un punto por cada respuesta correcta",
+            "ja": "どんなテーマでも質問、正解ごとに1点",
         },
         max_players=10,
     )

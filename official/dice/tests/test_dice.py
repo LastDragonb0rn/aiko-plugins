@@ -30,7 +30,7 @@ def test_dice_offers_a_tile_a_step_and_a_trigger():
     assert set(ctx.command_steps) == {"roll"}
     assert set(ctx.triggers) == {"doubles"}
     for texts in (ctx.widgets["last_roll"].title, ctx.command_steps["roll"].label):
-        assert set(texts) == {"en", "uk", "ru"}
+        assert set(texts) == {"en", "uk", "ru", "es", "ja"}
 
 
 def test_the_roll_step_shows_on_the_last_roll_tile():
