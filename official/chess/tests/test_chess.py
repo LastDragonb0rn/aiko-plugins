@@ -669,3 +669,19 @@ def test_an_illegal_move_says_why_in_pieces():
     assert wrong["error"].startswith("not a legal move")
     assert wrong["why"] == "the person's own knight already stands there"
     assert chess.why_not(chess._state["board"], "Bb7") == "the person's bishop cannot go there now"
+
+
+def test_a_first_move_said_with_the_request_is_played_at_once():
+    """aisuka D177 (after #18): «…мой ход: пешка е два на е четыре» only
+    started the game; e4 was never played."""
+    import asyncio
+
+    got = []
+
+    class Params:
+        async def result_callback(self, value):
+            got.append(value)
+
+    asyncio.run(chess.chess_new_game(Params(), person_plays="white", first_move="e4"))
+    assert got[0]["person_move"] == "e4" and got[0]["your_move"]
+    assert [m["san"] for m in chess._state["moves"]][:1] == ["e4"]
