@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { Player } from '../../chess/page/player';
 import { Sounds } from '../../chess/page/sounds';
 import { everyFrame } from '../../chess/page/loop';
+import { keep, recall } from '../../_table/store.ts';
 import { TableClient, type Aiko } from '../../_table/client.ts';
 import { figureFor, placeLabel } from '../../_table/figures.ts';
 import type { Seat, TableState } from '../../_table/seats.ts';
@@ -29,7 +30,7 @@ const TILE = 0.2;
 const SEA = SIZE * TILE;
 const GAP = 0.55;
 const sounds = new Sounds();
-let soundOn = localStorage.getItem('aiko.battleship.sound') !== 'off';
+let soundOn = recall('aiko.battleship.sound') !== 'off';
 
 // ---- scene --------------------------------------------------------------------------
 
@@ -346,7 +347,7 @@ function showSound(): void {
 }
 soundButton.addEventListener('click', () => {
   soundOn = !soundOn;
-  localStorage.setItem('aiko.battleship.sound', soundOn ? 'on' : 'off');
+  keep('aiko.battleship.sound', soundOn ? 'on' : 'off');
   sounds.unlock();
   showSound();
 });
