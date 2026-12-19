@@ -10,33 +10,44 @@
   ul { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 10px; }
   li { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
   .title { font-weight: 600; }
+  .path { font-family: ui-monospace, monospace; word-break: break-all; margin-top: 4px; }
   .bar { height: 6px; border-radius: 3px; background: var(--line); margin-top: 8px; overflow: hidden; }
   .bar span { display: block; height: 100%; background: var(--accent); }
 </style>
 </head>
 <body>
 <h1 id="h"></h1>
-<p class="muted" id="hint"></p>
+<div class="muted" id="hint"></div>
 <ul id="list"></ul>
 <script>
+  // Words about the character come from Core in its gender (`words`, M201).
   const T = {
-    en: { h: 'Books', hint: 'Ask her: "read me {book}". Put EPUB, FB2 or TXT files in:', empty: 'No books yet.', at: '{p}% · {c}' },
-    uk: { h: 'Книжки', hint: 'Попросіть її: «почитай мені {book}». Кладіть файли EPUB, FB2 чи TXT у:', empty: 'Книжок ще немає.', at: '{p}% · {c}' },
-    ru: { h: 'Книги', hint: 'Попросите её: «почитай мне {book}». Кладите файлы EPUB, FB2 или TXT в:', empty: 'Книг пока нет.', at: '{p}% · {c}' },
+    en: { h: 'Books', empty: 'No books yet.', fresh: 'Not started' },
+    uk: { h: 'Книжки', empty: 'Книжок ще немає.', fresh: 'Ще не почато' },
+    ru: { h: 'Книги', empty: 'Книг пока нет.', fresh: 'Ещё не начата' },
   };
-  const t = T[(window.aiko && aiko.lang) || 'en'] || T.en;
+  const lang = (window.aiko && aiko.lang) in T ? aiko.lang : 'en';
+  const t = T[lang];
+  // A phone or tablet: the folder is on another computer, so no path from it.
+  const handheld = /Android|iPhone|iPad/.test(navigator.userAgent);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   document.getElementById('h').textContent = t.h;
   aiko.call({}).then((answer) => {
     const books = answer.books || [];
-    document.getElementById('hint').textContent = t.hint.replace('{book}', books[0] ? books[0].title : '…') + ' ' + answer.folder;
+    const words = (answer.words && answer.words[lang]) || {};
+    const hint = document.getElementById('hint');
+    if (words.ask && books[0]) hint.appendChild(el('div', '', words.ask.replace('{book}', books[0].title)));
+    if (words.folder) hint.appendChild(el('div', '', words.folder));
+    if (answer.folder && !handheld) hint.appendChild(el('div', 'path', answer.folder));
     const list = document.getElementById('list');
     if (!books.length) list.appendChild(el('li', 'muted', t.empty));
     for (const b of books) {
       const li = el('li');
       li.appendChild(el('div', 'title', b.title));
       if (b.author) li.appendChild(el('div', 'muted', b.author));
-      li.appendChild(el('div', 'muted', t.at.replace('{p}', b.percent).replace('{c}', b.chapter || '')));
+      const started = b.percent > 0 || b.chapter;
+      const at = !started ? t.fresh : b.chapter ? b.percent + '% · ' + b.chapter : b.percent + '%';
+      li.appendChild(el('div', 'muted', at));
       const bar = el('div', 'bar'); const fill = el('span'); fill.style.width = b.percent + '%'; bar.appendChild(fill); li.appendChild(bar);
       list.appendChild(li);
     }

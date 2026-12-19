@@ -142,3 +142,26 @@ def test_the_story_so_far_is_summed_up_in_the_background_without_spoilers(tmp_pa
     # Gone back to the start: the old summary would spoil, so none is given.
     (home / "reading.json").write_text(json.dumps({marker["key"]: {"position": 5}}), encoding="utf-8")
     assert "summary" not in _call(books.books_story_so_far, "speaker:1", title="Каштанка")
+
+
+def test_the_library_page_speaks_of_the_active_character_and_never_hard_codes_her(tmp_path, monkeypatch):
+    # aisuka cases M201/D119: for Jarvis the page said «Попросите её», «0% ·»,
+    # and showed the PC's folder path on a phone.
+    _setup(tmp_path, monkeypatch)
+    import aiko.sdk.character as character
+
+    monkeypatch.setattr(character, "character_gender", lambda: "male")
+    page = asyncio.run(books.library_call({}))
+    words = page["words"]
+    assert "Попросите его" in words["ru"]["ask"] and "её" not in words["ru"]["ask"]
+    assert "Попросіть його" in words["uk"]["ask"]
+    assert words["en"]["ask"].startswith("Ask him")
+    monkeypatch.setattr(character, "character_gender", lambda: "female")
+    assert "Попросите её" in asyncio.run(books.library_call({}))["words"]["ru"]["ask"]
+    # The page takes its words about the character from Core, never its own.
+    assert "её" not in books.PAGE and "її" not in books.PAGE and "Ask her" not in books.PAGE
+    # A book not started has no dangling separator; the folder is said to be on the computer.
+    assert "{p}% · {c}" not in books.PAGE
+    assert "folder" in page and words["ru"]["folder"]
+    # On a phone or tablet the page shows no path from another computer.
+    assert "Android|iPhone|iPad" in books.PAGE
