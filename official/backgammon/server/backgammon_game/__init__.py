@@ -21,10 +21,10 @@ from .bot import nardy_move, point_name
 from .nardy import Nardy
 
 PAGE = Path(__file__).with_name("board.html")
-TITLE = {"en": "Nardy", "uk": "Нарди", "ru": "Нарды"}
+TITLE = {"en": "Nardy", "uk": "Нарди", "ru": "Нарды", "es": "Backgammon", "ja": "バックギャモン"}
 PLACES = {
-    "sit": {"en": "Sit down", "uk": "Сісти", "ru": "Сесть"},
-    "start": {"en": "Start", "uk": "Почати", "ru": "Начать"},
+    "sit": {"en": "Sit down", "uk": "Сісти", "ru": "Сесть", "es": "Sentarse", "ja": "席に着く"},
+    "start": {"en": "Start", "uk": "Почати", "ru": "Начать", "es": "Empezar", "ja": "開始"},
 }
 
 _ctx: PluginContext | None = None

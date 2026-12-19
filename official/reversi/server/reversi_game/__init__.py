@@ -21,10 +21,10 @@ from .board import Reversi
 from .bot import cell_name, reversi_move
 
 PAGE = Path(__file__).with_name("board.html")
-TITLE = {"en": "Reversi", "uk": "Реверсі", "ru": "Реверси"}
+TITLE = {"en": "Reversi", "uk": "Реверсі", "ru": "Реверси", "es": "Reversi", "ja": "リバーシ"}
 PLACES = {
-    "sit": {"en": "Sit down", "uk": "Сісти", "ru": "Сесть"},
-    "start": {"en": "Start", "uk": "Почати", "ru": "Начать"},
+    "sit": {"en": "Sit down", "uk": "Сісти", "ru": "Сесть", "es": "Sentarse", "ja": "席に着く"},
+    "start": {"en": "Start", "uk": "Почати", "ru": "Начать", "es": "Empezar", "ja": "開始"},
 }
 
 _ctx: PluginContext | None = None

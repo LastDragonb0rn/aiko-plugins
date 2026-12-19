@@ -51,3 +51,22 @@ test('the lobby speaks three languages and a page adds its own words', () => {
   (globalThis as any).window.aiko.lang = 'en';
   assert.equal(text('Hello'), 'Hello');
 });
+
+// The app speaks Spanish and Japanese too (aisuka M225); the game pages fell
+// back to English there (regression 2026-12-19). Every word has all four.
+test('every game page word is in Ukrainian, Russian, Spanish and Japanese', async () => {
+  const { readFileSync, readdirSync, existsSync } = await import('node:fs');
+  const root = new URL('../../', import.meta.url);
+  const files = ['_table/words.ts', ...readdirSync(root).map((d) => `${d}/page/words.ts`).filter((f) => existsSync(new URL(f, root)))];
+  assert.ok(files.length >= 8, files.join());
+  for (const file of files) {
+    const src = readFileSync(new URL(file, root), 'utf8');
+    const count = (lang: string) => (src.match(new RegExp(`\\b${lang}: ['"]`, 'g')) ?? []).length;
+    assert.ok(count('uk') > 0, file);
+    for (const lang of ['ru', 'es', 'ja']) assert.equal(count(lang), count('uk'), `${file}: ${lang}`);
+  }
+  (globalThis as any).window = { aiko: { lang: 'ja' } };
+  assert.equal(makeText({}).text('Your move'), 'あなたの番です');
+  (globalThis as any).window.aiko.lang = 'es';
+  assert.equal(makeText({}).text('{name} is thinking…', { name: 'Aiko' }), 'Aiko está pensando…');
+});

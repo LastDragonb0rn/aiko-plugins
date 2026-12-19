@@ -644,15 +644,19 @@ PLACES = {
         "en": "New game as white",
         "uk": "Нова партія білими",
         "ru": "Новая партия белыми",
+        "es": "Nueva partida con blancas",
+        "ja": "白で新しいゲーム",
     },
     "new_black": {
         "en": "New game as black",
         "uk": "Нова партія чорними",
         "ru": "Новая партия чёрными",
+        "es": "Nueva partida con negras",
+        "ja": "黒で新しいゲーム",
     },
-    "sound": {"en": "Sound", "uk": "Звук", "ru": "Звук"},
-    "animations": {"en": "Animations", "uk": "Анімації", "ru": "Анимации"},
-    "win_bar": {"en": "Who is winning", "uk": "Хто виграє", "ru": "Кто выигрывает"},
+    "sound": {"en": "Sound", "uk": "Звук", "ru": "Звук", "es": "Sonido", "ja": "サウンド"},
+    "animations": {"en": "Animations", "uk": "Анімації", "ru": "Анимации", "es": "Animaciones", "ja": "アニメーション"},
+    "win_bar": {"en": "Who is winning", "uk": "Хто виграє", "ru": "Кто выигрывает", "es": "Quién va ganando", "ja": "形勢表示"},
 }
 
 
@@ -665,10 +669,10 @@ def register(ctx: PluginContext) -> None:
     ctx.add_tool(chess_move)
     ctx.add_tool(chess_board)
     ctx.add_tool(chess_resign)
-    ctx.add_widget("game", {"en": "Chess", "uk": "Шахи", "ru": "Шахматы"}, chess_tile)
+    ctx.add_widget("game", {"en": "Chess", "uk": "Шахи", "ru": "Шахматы", "es": "Ajedrez", "ja": "チェス"}, chess_tile)
     ctx.add_sensor(BoardWatch())
     if PAGE.exists():
-        title = {"en": "Chess", "uk": "Шахи", "ru": "Шахматы"}
+        title = {"en": "Chess", "uk": "Шахи", "ru": "Шахматы", "es": "Ajedrez", "ja": "チェス"}
         page = PAGE.read_text("utf-8")
         try:
             # SDK 1.16: spots of the page she may point at ("where do I start a new game?").

@@ -420,14 +420,14 @@ async def checkers_tile() -> dict:
     return {"value": value, "caption": " ".join(board.history[-6:])}
 
 
-TITLE = {"en": "Checkers", "uk": "Шашки", "ru": "Шашки"}
+TITLE = {"en": "Checkers", "uk": "Шашки", "ru": "Шашки", "es": "Damas", "ja": "チェッカー"}
 
 # The page's buttons she may point at, each marked `data-aiko` in page/index.html.
 PLACES = {
-    "new_white": {"en": "New game as white", "uk": "Нова партія білими", "ru": "Новая партия белыми"},
-    "new_black": {"en": "New game as black", "uk": "Нова партія чорними", "ru": "Новая партия чёрными"},
-    "sound": {"en": "Sound", "uk": "Звук", "ru": "Звук"},
-    "animations": {"en": "Animations", "uk": "Анімації", "ru": "Анимации"},
+    "new_white": {"en": "New game as white", "uk": "Нова партія білими", "ru": "Новая партия белыми", "es": "Nueva partida con blancas", "ja": "白で新しいゲーム"},
+    "new_black": {"en": "New game as black", "uk": "Нова партія чорними", "ru": "Новая партия чёрными", "es": "Nueva partida con negras", "ja": "黒で新しいゲーム"},
+    "sound": {"en": "Sound", "uk": "Звук", "ru": "Звук", "es": "Sonido", "ja": "サウンド"},
+    "animations": {"en": "Animations", "uk": "Анімації", "ru": "Анимации", "es": "Animaciones", "ja": "アニメーション"},
 }
 
 

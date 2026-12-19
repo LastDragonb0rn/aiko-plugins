@@ -22,10 +22,10 @@ from .bot import dominoes_move, tile_name
 from .rules import Dominoes
 
 PAGE = Path(__file__).with_name("table.html")
-TITLE = {"en": "Dominoes", "uk": "Доміно", "ru": "Домино"}
+TITLE = {"en": "Dominoes", "uk": "Доміно", "ru": "Домино", "es": "Dominó", "ja": "ドミノ"}
 PLACES = {
-    "sit": {"en": "Sit down", "uk": "Сісти", "ru": "Сесть"},
-    "start": {"en": "Start", "uk": "Почати", "ru": "Начать"},
+    "sit": {"en": "Sit down", "uk": "Сісти", "ru": "Сесть", "es": "Sentarse", "ja": "席に着く"},
+    "start": {"en": "Start", "uk": "Почати", "ru": "Начать", "es": "Empezar", "ja": "開始"},
 }
 
 _ctx: PluginContext | None = None
