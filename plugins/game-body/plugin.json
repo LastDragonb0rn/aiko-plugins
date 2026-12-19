@@ -4,12 +4,16 @@
   "name": {
     "en": "Game body",
     "uk": "Ігрове тіло",
-    "ru": "Игровое тело"
+    "ru": "Игровое тело",
+    "es": "Cuerpo de juego",
+    "ja": "ゲームボディ"
   },
   "description": {
     "en": "{She|He} plays a game {herself|himself} on your gaming PC, with keyboard and mouse, and talks about what {she|he} does. Runs Lumine 2: its client goes on the PC with the desktop app, its model on a rented RunPod GPU (about $0.69 an hour while {she|he} plays).",
     "uk": "{Вона|Він} {сама|сам} грає в гру на вашому ігровому ПК, клавіатурою й мишею, і розповідає, що робить. Працює на Lumine 2: клієнт ставиться на ПК з настільним застосунком, модель на орендований GPU у RunPod (близько $0.69 за годину, поки {вона|він} грає).",
-    "ru": "{Она|Он} {сама|сам} играет в игру на вашем игровом ПК, клавиатурой и мышью, и рассказывает, что делает. Работает на Lumine 2: клиент ставится на ПК с настольным приложением, модель на арендованный GPU в RunPod (около $0.69 в час, пока {она|он} играет)."
+    "ru": "{Она|Он} {сама|сам} играет в игру на вашем игровом ПК, клавиатурой и мышью, и рассказывает, что делает. Работает на Lumine 2: клиент ставится на ПК с настольным приложением, модель на арендованный GPU в RunPod (около $0.69 в час, пока {она|он} играет).",
+    "es": "{Ella|Él} juega por sí {misma|mismo} en su PC de juegos, con teclado y ratón, y comenta lo que hace. Usa Lumine 2: su cliente va en el PC con la app de escritorio y su modelo en una GPU alquilada de RunPod (unos 0,69 $ por hora mientras juega).",
+    "ja": "{彼女|彼}があなたのゲーミングPCでキーボードとマウスを使って自分でゲームをプレイし、何をしているか話します。Lumine 2 を使用：クライアントはデスクトップアプリと同じPCに、モデルはレンタルの RunPod GPU 上で動きます（プレイ中は1時間あたり約0.69ドル）。"
   },
   "author": "Aiko",
   "license": "MIT",

@@ -4,12 +4,16 @@
   "name": {
     "en": "Cities",
     "uk": "Міста",
-    "ru": "Города"
+    "ru": "Города",
+    "es": "Ciudades",
+    "ja": "都市しりとり"
   },
   "description": {
     "en": "The word game by voice: each city starts with the last letter of the one before. {She|He} hosts, plays along and keeps score, alone with you or with friends in Discord.",
     "uk": "Гра в слова голосом: кожне місто на останню літеру попереднього. {Вона|Він} веде гру, грає {сама|сам} й рахує очки, з вами або з друзями в Discord.",
-    "ru": "Игра в слова голосом: каждый город на последнюю букву предыдущего. {Она|Он} ведёт игру, играет {сама|сам} и считает очки, с вами или с друзьями в Discord."
+    "ru": "Игра в слова голосом: каждый город на последнюю букву предыдущего. {Она|Он} ведёт игру, играет {сама|сам} и считает очки, с вами или с друзьями в Discord.",
+    "es": "El juego de palabras por voz: cada ciudad empieza por la última letra de la anterior. {Ella|Él} dirige, juega y lleva la cuenta, a solas con usted o con amigos en Discord.",
+    "ja": "声で遊ぶ言葉遊び：前の都市の最後の文字から始まる都市を答えます。{彼女|彼}が進行し、一緒に遊び、点数をつけます。あなたと二人でも、Discord の友達とでも。"
   },
   "author": "Aiko",
   "license": "MIT",

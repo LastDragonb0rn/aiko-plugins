@@ -4,12 +4,16 @@
   "name": {
     "en": "Wikipedia",
     "uk": "Вікіпедія",
-    "ru": "Википедия"
+    "ru": "Википедия",
+    "es": "Wikipedia",
+    "ja": "ウィキペディア"
   },
   "description": {
     "en": "{She|He} looks a subject up on Wikipedia and answers from the article, in Russian, Ukrainian or English.",
     "uk": "{Вона|Він} шукає тему у Вікіпедії й відповідає за статтею: російською, українською чи англійською.",
-    "ru": "{Она|Он} ищет тему в Википедии и отвечает по статье: на русском, украинском или английском."
+    "ru": "{Она|Он} ищет тему в Википедии и отвечает по статье: на русском, украинском или английском.",
+    "es": "{Ella|Él} busca un tema en Wikipedia y responde a partir del artículo, en ruso, ucraniano o inglés.",
+    "ja": "{彼女|彼}がウィキペディアで調べ、その記事をもとに答えます（ロシア語・ウクライナ語・英語）。"
   },
   "author": "Aiko",
   "license": "MIT",

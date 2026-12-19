@@ -143,7 +143,8 @@ def test_every_choice_is_female_first_and_differs():
     wrong = []
     for where, language, text in all_texts():
         for female, male in choices(text):
-            if language == "en":
+            if language not in ("ru", "uk"):
+                # No word lists for the others (en, es, ja): the two forms must differ.
                 ok = female != male
             else:
                 ok = (

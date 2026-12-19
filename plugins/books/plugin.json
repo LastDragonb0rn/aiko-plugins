@@ -4,12 +4,16 @@
   "name": {
     "en": "Books",
     "uk": "Книжки",
-    "ru": "Книги"
+    "ru": "Книги",
+    "es": "Libros",
+    "ja": "本"
   },
   "description": {
     "en": "{She|He} reads your books aloud in {her|his} voice: EPUB, FB2 and TXT from a folder, a bookmark for each listener, never a spoiler past where you stopped.",
     "uk": "{Вона|Він} читає ваші книжки вголос своїм голосом: EPUB, FB2 і TXT з теки, закладка для кожного слухача і жодних спойлерів далі місця, де ви зупинилися.",
-    "ru": "{Она|Он} читает ваши книги вслух своим голосом: EPUB, FB2 и TXT из папки, закладка для каждого слушателя и никаких спойлеров дальше места, где вы остановились."
+    "ru": "{Она|Он} читает ваши книги вслух своим голосом: EPUB, FB2 и TXT из папки, закладка для каждого слушателя и никаких спойлеров дальше места, где вы остановились.",
+    "es": "{Ella|Él} le lee sus libros en voz alta con su propia voz: EPUB, FB2 y TXT de una carpeta, un marcador para cada oyente, y nunca adelanta nada más allá de donde lo dejó.",
+    "ja": "{彼女|彼}があなたの本を自分の声で読み上げます：フォルダーの EPUB・FB2・TXT に対応し、聞き手ごとにしおりを付け、止めた所より先のネタバレはしません。"
   },
   "author": "Aiko",
   "license": "MIT",

@@ -4,12 +4,16 @@
   "name": {
     "en": "Chess",
     "uk": "Шахи",
-    "ru": "Шахматы"
+    "ru": "Шахматы",
+    "es": "Ajedrez",
+    "ja": "チェス"
   },
   "description": {
     "en": "Play chess with {her|him} by voice: say your move, {she|he} answers with {hers|his} and keeps the board.",
     "uk": "Грайте з {нею|ним} в шахи голосом: ви кажете свій хід, {вона|він} відповідає своїм і пам’ятає дошку.",
-    "ru": "Играйте с {ней|ним} в шахматы голосом: вы говорите свой ход, {она|он} отвечает своим и помнит доску."
+    "ru": "Играйте с {ней|ним} в шахматы голосом: вы говорите свой ход, {она|он} отвечает своим и помнит доску.",
+    "es": "Juegue al ajedrez con {ella|él} por voz: diga su jugada, {ella|él} responde con la suya y recuerda el tablero.",
+    "ja": "{彼女|彼}と声でチェス：あなたが手を言うと、{彼女|彼}が自分の手で応え、盤面を覚えています。"
   },
   "author": "Aiko",
   "license": "MIT",

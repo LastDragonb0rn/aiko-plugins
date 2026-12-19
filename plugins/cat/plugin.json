@@ -4,12 +4,16 @@
   "name": {
     "en": "Cat",
     "uk": "Кіт",
-    "ru": "Кот"
+    "ru": "Кот",
+    "es": "Gato",
+    "ja": "猫"
   },
   "description": {
     "en": "A little cat that lives with {her|him}: feed it, pet it, play with it; it gets hungry and bored while you are away.",
     "uk": "Маленький кіт, що живе з {нею|ним}: годуйте, гладьте, грайтеся; поки вас немає, він голодніє й нудьгує.",
-    "ru": "Маленький кот, который живёт с {ней|ним}: кормите, гладьте, играйте; пока вас нет, он голодает и скучает."
+    "ru": "Маленький кот, который живёт с {ней|ним}: кормите, гладьте, играйте; пока вас нет, он голодает и скучает.",
+    "es": "Un gatito que vive con {ella|él}: dele de comer, acarícielo, juegue con él; tiene hambre y se aburre mientras usted no está.",
+    "ja": "{彼女|彼}と暮らす小さな猫：えさをあげたり、なでたり、遊んだりできます。あなたがいない間にお腹がすいたり退屈したりします。"
   },
   "author": "Aiko",
   "license": "MIT",

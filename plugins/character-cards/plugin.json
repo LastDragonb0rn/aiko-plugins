@@ -4,12 +4,16 @@
   "name": {
     "en": "Character cards",
     "uk": "Картки персонажів",
-    "ru": "Карточки персонажей"
+    "ru": "Карточки персонажей",
+    "es": "Tarjetas de personaje",
+    "ja": "キャラクターカード"
   },
   "description": {
     "en": "Import SillyTavern character cards (PNG or JSON, V1-V3) as new characters you can switch to; a card's lorebook becomes keyword notes. Cards are third-party content and often 18+: what you import is your choice and your responsibility.",
     "uk": "Імпортуйте картки персонажів SillyTavern (PNG чи JSON, V1-V3) як нових персонажів, на яких можна перемкнутися; лорбук картки стає нотатками за ключовими словами. Картки — сторонній вміст і часто 18+: що імпортувати, обираєте ви і відповідаєте за це ви.",
-    "ru": "Импортируйте карточки персонажей SillyTavern (PNG или JSON, V1-V3) как новых персонажей, на которых можно переключиться; лорбук карточки становится заметками по ключевым словам. Карточки — сторонний контент и часто 18+: что импортировать, выбираете вы и отвечаете за это вы."
+    "ru": "Импортируйте карточки персонажей SillyTavern (PNG или JSON, V1-V3) как новых персонажей, на которых можно переключиться; лорбук карточки становится заметками по ключевым словам. Карточки — сторонний контент и часто 18+: что импортировать, выбираете вы и отвечаете за это вы.",
+    "es": "Importe tarjetas de personaje de SillyTavern (PNG o JSON, V1-V3) como nuevos personajes entre los que puede cambiar; el lorebook de una tarjeta se convierte en notas por palabras clave. Las tarjetas son contenido de terceros y a menudo +18: lo que importa es su elección y su responsabilidad.",
+    "ja": "SillyTavern のキャラクターカード（PNG または JSON、V1〜V3）を新しいキャラクターとして読み込み、切り替えて使えます。カードの lorebook はキーワードノートになります。カードは第三者のコンテンツで18歳以上向けのことも多く、何を読み込むかはあなたの選択と責任です。"
   },
   "author": "Aiko",
   "license": "MIT",

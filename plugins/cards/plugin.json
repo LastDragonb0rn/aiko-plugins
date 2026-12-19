@@ -4,12 +4,16 @@
   "name": {
     "en": "Cards: poker and durak",
     "uk": "Карти: покер і дурень",
-    "ru": "Карты: покер и дурак"
+    "ru": "Карты: покер и дурак",
+    "es": "Cartas: póquer y durak",
+    "ja": "カード：ポーカーとドゥラク"
   },
   "description": {
     "en": "Texas hold'em and durak at one 3D table. Friends join from their own Aiko app over the home network or Hamachi, alone or with their companion, and {she|he} plays too. Play chips only.",
     "uk": "Техаський холдем і дурень за одним 3D-столом. Друзі приєднуються зі свого застосунку Aiko через домашню мережу або Hamachi, самі або зі своїм компаньйоном, і {вона|він} теж грає. Лише ігрові фішки.",
-    "ru": "Техасский холдем и дурак за одним 3D-столом. Друзья подключаются из своего приложения Aiko через домашнюю сеть или Hamachi, сами или со своим компаньоном, и {она|он} тоже играет. Только игровые фишки."
+    "ru": "Техасский холдем и дурак за одним 3D-столом. Друзья подключаются из своего приложения Aiko через домашнюю сеть или Hamachi, сами или со своим компаньоном, и {она|он} тоже играет. Только игровые фишки.",
+    "es": "Texas hold'em y durak en una mesa 3D. Los amigos se unen desde su propia app Aiko por la red de casa o Hamachi, solos o con su compañía, y {ella|él} también juega. Solo fichas de juego.",
+    "ja": "3Dテーブルでテキサスホールデムとドゥラク。友達は自分の Aiko アプリから家のネットワークか Hamachi で、一人またはパートナーと参加でき、{彼女|彼}も一緒に遊びます。ゲーム用チップのみ。"
   },
   "author": "Aiko",
   "license": "MIT",

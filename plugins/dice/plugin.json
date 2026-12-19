@@ -4,12 +4,16 @@
   "name": {
     "en": "Dice and coin",
     "uk": "Кубики й монетка",
-    "ru": "Кубики и монетка"
+    "ru": "Кубики и монетка",
+    "es": "Dados y moneda",
+    "ja": "サイコロとコイン"
   },
   "description": {
     "en": "{She|He} rolls dice, flips a coin, and picks one of several options when you cannot decide.",
     "uk": "{Вона|Він} кидає кубики, підкидає монетку й обирає один із варіантів, коли ви не можете вирішити.",
-    "ru": "{Она|Он} бросает кубики, подбрасывает монетку и выбирает один из вариантов, когда вы не можете решить."
+    "ru": "{Она|Он} бросает кубики, подбрасывает монетку и выбирает один из вариантов, когда вы не можете решить.",
+    "es": "{Ella|Él} tira dados, lanza una moneda y elige entre varias opciones cuando usted no se decide.",
+    "ja": "{彼女|彼}がサイコロを振り、コインを投げ、決められないときはいくつかの中から一つを選びます。"
   },
   "author": "Aiko",
   "license": "MIT",
