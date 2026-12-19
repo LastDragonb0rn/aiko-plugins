@@ -1,0 +1,23 @@
+{
+  "schema": "aiko.registry.version/1",
+  "id": "cat",
+  "version": "1.0.1",
+  "published_at": "2026-12-19T16:16:51Z",
+  "review": "reviewed",
+  "release": {
+    "repo": "LastDragonb0rn/aiko-plugins",
+    "tag": "cat-v1.0.1",
+    "commit": "42959fa6ba2eb216b6bcec1128595ef5e7c64b6f"
+  },
+  "artifact": {
+    "url": "https://github.com/LastDragonb0rn/aiko-plugins/releases/download/cat-v1.0.1/cat-1.0.1.aiko",
+    "sha256": "50f486dbee4ee569235974da924442f74593ad7cbdb3eba402de44f9e34b7ade",
+    "size": 2603
+  },
+  "aiko_api": ">=1.5,<2.0",
+  "kind": "code",
+  "experimental": false,
+  "device": false,
+  "permissions": {},
+  "findings": []
+}
