@@ -24,6 +24,7 @@ import asyncio
 import inspect
 import json
 import random
+import re
 from pathlib import Path
 
 from aiko.sdk import PluginContext, Sensor
@@ -210,10 +211,34 @@ async def new_game(person_plays: str = "white", level: str = "normal") -> dict:
     }
 
 
+# Notation in her plan: "Nc6, then Nf6" read out as the move she just made
+# ("Мой ход: конь на f6" after she played Nc6, aisuka D177).
+_NOTATION = re.compile(r"\b(?:O-O(?:-O)?|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?)(?=\W|$)")
+# Asked on every move she is told about: once, the person's spoken move was
+# talked about and never played (aisuka D177).
+NEXT_MOVE = (
+    "When the person says their next move, call chess_move with it at once, "
+    "before saying anything about it."
+)
+
+
+def _spoken(match: re.Match) -> str:
+    token = match.group(0)
+    if token.startswith("O-O"):
+        return "castling"
+    return f"the {PIECE_NAMES[token[0]]}" if token[0] in "KQRBN" else "a pawn"
+
+
+def plan_for_voice(plan: str) -> str:
+    """Her plan with every move in notation said as its piece, for her reply."""
+    return _NOTATION.sub(_spoken, plan)
+
+
 def _mine() -> dict:
     """Her plan and whether the engine had to move for her, for her own reply."""
     last = next((m for m in reversed(_state["moves"]) if m["by"] == "her"), None)
-    out = {"your_plan": _state["plan"]} if _state["plan"] else {}
+    plan = plan_for_voice(_state["plan"]) if _state["plan"] else ""
+    out = {"your_plan": plan} if plan else {}
     if last and last.get("engine"):
         out["engine_moved"] = (
             "your brain did not answer in time, so the engine moved for you"
@@ -259,7 +284,7 @@ async def move(text: str) -> dict:
 
 def _words(moves: list[dict]) -> dict:
     """The moves just played, told in pieces from her side, and the ask not to name squares."""
-    words = {"note": NO_SQUARES}
+    words = {"note": NO_SQUARES + " " + NEXT_MOVE}
     for m in moves:
         words["your_move_words" if m["by"] == "her" else "person_move_words"] = move_words(
             m
@@ -535,7 +560,8 @@ async def chess_move(params: FunctionCallParams, move_text: str):
     first person ("I took your knight with my bishop"); never name a square
     or use chess notation out loud. You chose your move yourself:
     `your_plan` is the plan you chose it by, so talk about the game in its
-    spirit.
+    spirit. Call it every time the person names a move, before you say
+    anything about that move; your own move is only the one it returns.
 
     Args:
         move_text: The person's move in algebraic notation, e.g. "e4", "Nf3", "exd5", "O-O", "e7e8q". Pieces are K Q R B N in English letters.

@@ -639,3 +639,21 @@ def test_you_is_her_in_everything_she_reads():
     assert done["your_move"] and done["person_move"] == "e4"
     assert done["your_move_words"].startswith("You ")
     assert not any(key.startswith(("her_", "she_")) for key in done)
+
+
+def test_her_plan_reaches_her_reply_without_notation():
+    """aisuka D177 (after #16 chess by voice): she played Nc6 and said «Мой ход:
+    конь на f6», the next step of her plan."""
+    assert (
+        chess.plan_for_voice("Play Nc6 now, then Nf6 and O-O; e5 later.")
+        == "Play the knight now, then the knight and castling; a pawn later."
+    )
+    assert chess.plan_for_voice("Hold the centre, castle soon.") == "Hold the centre, castle soon."
+
+
+def test_every_move_she_is_told_about_asks_her_to_play_the_next_one_first():
+    """aisuka D177: «слон на c4» was talked about and never played."""
+    assert "every time the person names a move" in " ".join(chess.chess_move.__doc__.split())
+    start("white")
+    done = play("e4")
+    assert "call chess_move with it at once" in done["note"]
