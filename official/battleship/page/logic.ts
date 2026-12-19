@@ -86,15 +86,22 @@ export function clearOfSeas(
   minTop: number,
   maxBottom: number
 ): number {
+  const at = (top: number) => ({ left: x - width / 2, right: x + width / 2, top: top - height, bottom: top });
+  const free = (top: number) => top - height >= minTop && top <= maxBottom && !seas.some((s) => overlaps(at(top), s));
+  const wanted = y;
   for (let tries = 0; tries < seas.length + 1; tries += 1) {
-    const box = { left: x - width / 2, right: x + width / 2, top: y - height, bottom: y };
-    const sea = seas.find((s) => overlaps(box, s));
+    const sea = seas.find((s) => overlaps(at(y), s));
     if (!sea) return y;
     const below = sea.bottom + GAP + height;
     const above = sea.top - GAP;
     if (below <= maxBottom && below > y) y = below;
     else if (above - height >= minTop && above < y) y = above;
-    else return y;
+    else break;
   }
-  return y;
+  if (!seas.some((s) => overlaps(at(y), s))) return y;
+  // Boxed in (a label placed before took the gap, N5): the nearest free spot
+  // just above or below anything in the way, else where it was.
+  const spots = seas.flatMap((s) => [s.bottom + GAP + height, s.top - GAP]).filter(free);
+  spots.sort((a, b) => Math.abs(a - wanted) - Math.abs(b - wanted));
+  return spots[0] ?? y;
 }

@@ -2,6 +2,7 @@
  * The state every table game answers with (`aiko.sdk.TableGame`), and the
  * rules of the screen that do not depend on the game.
  */
+import { CHARACTER_NAMES } from './words.ts';
 
 export interface Seat {
   id: string;
@@ -19,7 +20,9 @@ export interface Seat {
  * companion's name is her own name and is never translated.
  */
 export function seatName(seat: Seat, text: (key: string) => string): string {
-  return seat.kind === 'person' && (seat.name === 'Host' || seat.name === 'Guest') ? text(seat.name) : seat.name;
+  if (seat.kind === 'person') return seat.name === 'Host' || seat.name === 'Guest' ? text(seat.name) : seat.name;
+  // A built-in character reads as in the app: «Джарвіс» in a Ukrainian UI (N4).
+  return CHARACTER_NAMES.includes(seat.name) ? text(seat.name) : seat.name;
 }
 
 export interface TableState {

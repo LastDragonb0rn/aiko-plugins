@@ -28,6 +28,7 @@ import {
   myTurn,
   pokerButtons,
   seatAngles,
+  tableDistance,
 } from './logic';
 import type { Seat, TableState } from './logic';
 import { text } from './words';
@@ -90,8 +91,9 @@ function resize(): void {
   const h = window.innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  // A narrow phone screen needs the camera further back to see the whole oval.
-  const distance = camera.aspect < 0.8 ? 7.6 : camera.aspect < 1.2 ? 6 : 5;
+  // A narrow phone screen needs the camera further back to see the whole oval;
+  // 7.6 fit a tablet held upright (0.62), a phone (0.45) cut the deck off (N6).
+  const distance = tableDistance(camera.aspect);
   camera.position.set(0, distance * 0.82, distance * 0.62);
   camera.lookAt(0, -0.2, 0.25);
   camera.updateProjectionMatrix();

@@ -469,16 +469,23 @@ function seaBox(left: boolean): Box {
   return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
 }
 
-/** A seat label never lies over a sea, where it hid cells to fire at (aisuka M179). */
-function keepOffSeas(label: HTMLDivElement): void {
+/**
+ * A seat label never lies over a sea, where it hid cells to fire at (aisuka
+ * M179), nor over a label placed before it: on a phone both were pushed into
+ * the gap between the seas and lay on top of each other (N5).
+ */
+function keepOffSeas(label: HTMLDivElement, taken: Box[]): void {
   const x = parseFloat(label.style.left);
   const y = parseFloat(label.style.top);
   const hud = document.querySelector('.hud')?.getBoundingClientRect();
   const bottomBar = document.querySelector('.bottom')?.getBoundingClientRect();
   const minTop = (hud?.bottom ?? 54) + 8;
   const maxBottom = (bottomBar && bottomBar.height > 0 ? bottomBar.top : window.innerHeight) - 8;
-  const placed = clearOfSeas(x, y, label.offsetWidth, label.offsetHeight, [seaBox(true), seaBox(false)], minTop, maxBottom);
+  const width = label.offsetWidth;
+  const height = label.offsetHeight;
+  const placed = clearOfSeas(x, y, width, height, [seaBox(true), seaBox(false), ...taken], minTop, maxBottom);
   if (placed !== y) label.style.top = `${placed}px`;
+  taken.push({ left: x - width / 2, right: x + width / 2, top: placed - height, bottom: placed });
 }
 
 function frame(): void {
@@ -506,13 +513,14 @@ function frame(): void {
       bursts.splice(i, 1);
     }
   }
+  const taken: Box[] = [];
   for (const figure of figures.values()) {
     figure.player.update(dt, 0, 0, 0);
     projected.copy(figure.at).setY(0.95).project(camera);
     const x = ((projected.x + 1) / 2) * window.innerWidth;
     const y = ((1 - projected.y) / 2) * window.innerHeight;
     placeLabel(figure.label, x, y);
-    keepOffSeas(figure.label);
+    keepOffSeas(figure.label, taken);
   }
   renderer.render(scene, camera);
 }

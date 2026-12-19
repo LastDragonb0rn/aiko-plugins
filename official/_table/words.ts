@@ -19,7 +19,15 @@ export const LOBBY: Words = {
   Host: { uk: 'Господар', ru: 'Хозяин' },
   Guest: { uk: 'Гість', ru: 'Гость' },
   'The engine made this move': { uk: 'Цей хід зробив рушій', ru: 'Этот ход сделал движок' },
+  // The built-in characters' names, spelled as the app spells them (aisuka M224, N4).
+  Aiko: { uk: 'Айко', ru: 'Айко' },
+  Jarvis: { uk: 'Джарвіс', ru: 'Джарвис' },
+  Vera: { uk: 'Віра', ru: 'Вера' },
+  Roxy: { uk: 'Роксі', ru: 'Рокси' },
 };
+
+/** Names a seat label spells in the page's letters; any other name stays as written. */
+export const CHARACTER_NAMES = ['Aiko', 'Jarvis', 'Vera', 'Roxy'];
 
 /** A page's `text(key, values)`: its own words over the lobby's. */
 export function makeText(own: Words): { text: (key: string, values?: Record<string, string | number>) => string; keys: string[] } {
