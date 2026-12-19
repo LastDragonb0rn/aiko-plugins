@@ -3,7 +3,7 @@
 [plugin]
 id = "cat"
 name = "Cat"
-version = "1.0.1"
+version = "1.0.2"
 author = "aiko"
 description = "A little cat that lives with her: feed it, pet it, play with it; it gets hungry and bored while you are away."
 aiko_api = ">=1.5,<2.0"

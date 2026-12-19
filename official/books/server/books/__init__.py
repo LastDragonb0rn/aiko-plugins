@@ -295,6 +295,14 @@ PAGE_WORDS = {
         "ask": "Попросите {её|его}: «почитай мне {book}».",
         "folder": "Книги — это файлы EPUB, FB2 или TXT в этой папке на компьютере, где работает Aiko Core:",
     },
+    "es": {
+        "ask": "Pídale: «léeme {book}».",
+        "folder": "Los libros son archivos EPUB, FB2 o TXT de esta carpeta en el ordenador donde funciona Aiko Core:",
+    },
+    "ja": {
+        "ask": "{彼女|彼}に「{book}を読んで」と頼んでください。",
+        "folder": "本は、Aiko Core が動いているコンピューターのこのフォルダーにある EPUB・FB2・TXT ファイルです：",
+    },
 }
 
 
@@ -314,7 +322,9 @@ def register(ctx: PluginContext) -> None:
     _ctx = ctx
     for tool in (books_list, books_read, books_story_so_far):
         ctx.add_tool(tool)
-    ctx.add_app("library", {"en": "Books", "uk": "Книжки", "ru": "Книги"}, PAGE, library_call)
+    ctx.add_app(
+        "library", {"en": "Books", "uk": "Книжки", "ru": "Книги", "es": "Libros", "ja": "本"}, PAGE, library_call
+    )
     if hasattr(ctx, "add_job") and hasattr(ctx, "think"):
         # SDK 1.18 Core: the story so far is kept up to date in the background.
         ctx.add_job("catch_up", catch_up, every_s=SUMMARY_EVERY_S, heavy=True)

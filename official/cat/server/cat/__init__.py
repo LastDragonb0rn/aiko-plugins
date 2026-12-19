@@ -166,10 +166,10 @@ def register(ctx: PluginContext) -> None:
     """Entry point named in plugin.toml."""
     for tool in (cat_status, feed_cat, pet_cat, play_with_cat, name_cat):
         ctx.add_tool(tool)
-    ctx.add_widget("mood", {"en": "Cat", "uk": "Кіт", "ru": "Кот"}, cat_tile)
+    ctx.add_widget("mood", {"en": "Cat", "uk": "Кіт", "ru": "Кот", "es": "Gato", "ja": "猫"}, cat_tile)
     ctx.add_command_step(
         "feed",
-        {"en": "Feed the cat", "uk": "Нагодувати кота", "ru": "Покормить кота"},
+        {"en": "Feed the cat", "uk": "Нагодувати кота", "ru": "Покормить кота", "es": "Dar de comer al gato", "ja": "猫にえさをあげる"},
         feed_step,
         hint="fish",
     )
