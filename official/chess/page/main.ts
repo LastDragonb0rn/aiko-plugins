@@ -44,6 +44,8 @@ interface Move {
   san: string;
   by: 'her' | 'you';
   took?: string;
+  /** Her brain was out, so the plugin's engine made this move for her. */
+  engine?: boolean;
 }
 
 interface GameState {
@@ -714,6 +716,9 @@ function showStatus(): void {
       : yourTurn
         ? text(state.check ? 'Check! Your move' : 'Your move')
         : text('Thinking…');
+  // Said plainly when the engine had to move for her (roadmap 6.5.5).
+  const hers = [...state.moves].reverse().find((m) => m.by === 'her');
+  if (hers?.engine && !state.result) status.textContent += ' · ' + text('The engine moved for her');
   history.textContent = state.moves.slice(-8).map((m) => m.san).join('  ');
 }
 

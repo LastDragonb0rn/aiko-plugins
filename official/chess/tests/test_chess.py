@@ -1,5 +1,6 @@
 """The chess plugin: a legal game by voice, her replies, the end of a game."""
 
+import asyncio
 import importlib.util
 import json
 import random
@@ -27,6 +28,14 @@ def _load():
 
 chess = _load()
 engine = sys.modules["chess_game.engine"]
+
+
+def play(text):
+    return asyncio.run(chess.move(text))
+
+
+def start(*args):
+    return asyncio.run(chess.new_game(*args))
 
 
 def _perft(board, depth):
@@ -62,31 +71,36 @@ def test_the_notation_people_say_is_understood():
 
 
 def test_scholars_mate_ends_the_game_with_the_person_winning():
-    chess.new_game("white")
+    start("white")
     board = chess._state["board"]
-    chess._state["her_white"] = True  # take her out of the way: replay both sides by hand
+    chess._state["her_white"] = (
+        True  # take her out of the way: replay both sides by hand
+    )
     for said in ("e4", "e5", "Bc4", "Nc6", "Qh5", "Nf6"):
         board.play(board.parse(said))
     chess._state["her_white"] = False
-    result = chess.move("Qxf7")
+    result = play("Qxf7")
     assert result["your_move"] == "Qxf7#"
     assert result["her_move"] == "" and result["result"] == "the person won"
-    assert chess.move("a3")["error"] == "the game is over"
+    assert play("a3")["error"] == "the game is over"
 
 
 def test_she_answers_every_move_and_refuses_an_illegal_one():
     chess._rng.seed(1)
-    started = chess.new_game("black", "easy")
+    started = start("black", "easy")
     assert started["her_move"] and started["you_play"] == "black"
-    wrong = chess.move("e2e4")
-    assert wrong["error"].startswith("not a legal move") and "e5" in wrong["legal_moves"].split()
+    wrong = play("e2e4")
+    assert (
+        wrong["error"].startswith("not a legal move")
+        and "e5" in wrong["legal_moves"].split()
+    )
     rng = random.Random(2)
     for _ in range(10):
         board = chess._state["board"]
         if chess._state["result"]:
             break
         mine = rng.choice(board.legal_moves())
-        reply = chess.move(mine.uci)
+        reply = play(mine.uci)
         assert "error" not in reply
         assert reply["her_move"] or reply["result"]
 
@@ -106,7 +120,18 @@ def test_the_board_app_shows_the_game_and_who_moved():
     state = asyncio.run(chess.app_call({"op": "new", "person_plays": "white"}))
     assert state["squares"][4] == "K" and state["squares"][60] == "k"
     assert state["moves"] == [] and "e2e4" in state["legal"]
-    state = asyncio.run(chess.app_call({"op": "move", "uci": "e2e4"}))
+
+    async def move_and_wait():
+        first = await chess.app_call({"op": "move", "uci": "e2e4"})
+        await chess.settled()
+        return first, await chess.app_call({"op": "state"})
+
+    first, state = asyncio.run(move_and_wait())
+    # The board answers at once with the person's move; hers follows when she has chosen.
+    assert (
+        first["moves"] == [{"uci": "e2e4", "san": "e4", "by": "you"}]
+        and first["legal"] == []
+    )
     assert state["moves"][0] == {"uci": "e2e4", "san": "e4", "by": "you"}
     assert state["moves"][1]["by"] == "her" and state["white_to_move"]
     bad = asyncio.run(chess.app_call({"op": "move", "uci": "e4e6"}))
@@ -116,8 +141,8 @@ def test_the_board_app_shows_the_game_and_who_moved():
 def test_a_voice_move_shows_on_the_board_too():
     import asyncio
 
-    chess.new_game("white")
-    chess.move("d4")
+    start("white")
+    play("d4")
     state = asyncio.run(chess.app_call({"op": "state"}))
     assert [m["by"] for m in state["moves"]] == ["you", "her"]
     assert state["squares"][27] == "P"
@@ -126,7 +151,7 @@ def test_a_voice_move_shows_on_the_board_too():
 def test_her_turn_offers_no_moves_to_the_person():
     import asyncio
 
-    chess.new_game("black")
+    start("black")
     state = asyncio.run(chess.app_call({"op": "state"}))
     assert len(state["moves"]) == 1 and state["legal"]
     chess._state["result"] = "draw"
@@ -150,7 +175,9 @@ def test_she_always_reacts_to_a_check_or_a_big_capture():
     text, speak = chess.board_news(
         [{"uci": "a1a8", "san": "Rxa8", "by": "her", "took": "R"}], "", quiet
     )
-    assert speak and text.startswith("On the 3D chess board: You took the person's rook with your rook.")
+    assert speak and text.startswith(
+        "On the 3D chess board: You took the person's rook with your rook."
+    )
     _, speak = chess.board_news([], "the person won", quiet)
     assert speak
 
@@ -188,14 +215,19 @@ def test_the_board_remembers_walking_on_or_off(tmp_path, monkeypatch):
 
 
 def test_a_capture_is_marked_on_the_move():
-    chess.new_game("white")
+    start("white")
     board = chess._state["board"]
     chess._state["her_white"] = True
     board.play(board.parse("e4"))
     board.play(board.parse("d5"))
     chess._state["her_white"] = False
-    chess.move("exd5")
-    assert chess._state["moves"][0] == {"uci": "e4d5", "san": "exd5", "by": "you", "took": "P"}
+    play("exd5")
+    assert chess._state["moves"][0] == {
+        "uci": "e4d5",
+        "san": "exd5",
+        "by": "you",
+        "took": "P",
+    }
 
 
 def test_her_board_lines_skip_the_directors_debounce(monkeypatch):
@@ -256,11 +288,16 @@ def test_she_speaks_up_on_any_capture_and_on_half_the_quiet_moves():
 
     quiet = random.Random(0)
     quiet.random = lambda: 0.99
-    _, speak = chess.board_news([{"uci": "e4d5", "san": "exd5", "by": "you", "took": "P"}], "", quiet)
+    _, speak = chess.board_news(
+        [{"uci": "e4d5", "san": "exd5", "by": "you", "took": "P"}], "", quiet
+    )
     assert speak
     coin = random.Random(0)
     coin.random = lambda: 0.45
-    assert chess.board_news([{"uci": "e2e4", "san": "e4", "by": "you"}], "", coin)[1] is True
+    assert (
+        chess.board_news([{"uci": "e2e4", "san": "e4", "by": "you"}], "", coin)[1]
+        is True
+    )
 
 
 class _Ctx:
@@ -286,7 +323,9 @@ def test_every_place_she_can_point_at_is_marked_in_the_page():
         assert set(words) == {"en", "uk", "ru"}
 
 
-def test_the_board_offers_its_places_and_still_loads_on_an_older_core(monkeypatch, tmp_path):
+def test_the_board_offers_its_places_and_still_loads_on_an_older_core(
+    monkeypatch, tmp_path
+):
     page = tmp_path / "board.html"
     page.write_text("<p>board</p>", "utf-8")
     monkeypatch.setattr(chess, "PAGE", page)
@@ -310,7 +349,7 @@ def _quiet():
 
 def _position(person_plays: str, sans: list[str]) -> None:
     """A game where the person plays `person_plays`, after `sans`, the person to move."""
-    chess.new_game(person_plays)
+    start(person_plays)
     board = engine.Board.start()
     for san in sans:
         board.play(board.parse(san))
@@ -321,19 +360,27 @@ def test_she_is_told_whose_piece_was_taken_when_the_person_plays_white():
     """NZ, 2026-12-18: "I took her knight, she thinks I gave my knight away".
     "The person played Nxe5, taking a knight" did not say whose knight it was."""
     _position("white", ["e4", "e5", "Nf3", "Nc6", "Nc3", "Nd4"])
-    chess.move("Nxd4")
+    play("Nxd4")
     text, _ = chess.board_news(chess._state["moves"], "", _quiet())
-    assert text.startswith("On the 3D chess board: The person took your knight with their knight.")
-    text, _ = chess.board_news([{"uci": "d8h4", "san": "Qxh4", "by": "her", "took": "B"}], "", _quiet())
+    assert text.startswith(
+        "On the 3D chess board: The person took your knight with their knight."
+    )
+    text, _ = chess.board_news(
+        [{"uci": "d8h4", "san": "Qxh4", "by": "her", "took": "B"}], "", _quiet()
+    )
     assert "You took the person's bishop with your queen." in text
 
 
 def test_she_is_told_whose_piece_was_taken_when_the_person_plays_black():
     _position("black", ["e4", "d5", "Nc3"])
-    chess.move("dxe4")
+    play("dxe4")
     text, _ = chess.board_news(chess._state["moves"], "", _quiet())
-    assert text.startswith("On the 3D chess board: The person took your pawn with their pawn.")
-    text, _ = chess.board_news([{"uci": "c4f7", "san": "Bxf7+", "by": "her", "took": "P"}], "", _quiet())
+    assert text.startswith(
+        "On the 3D chess board: The person took your pawn with their pawn."
+    )
+    text, _ = chess.board_news(
+        [{"uci": "c4f7", "san": "Bxf7+", "by": "her", "took": "P"}], "", _quiet()
+    )
     assert "You took the person's pawn with your bishop - check." in text
 
 
@@ -354,7 +401,10 @@ def test_no_square_names_reach_her():
     assert "The person moved their knight." in text
     assert "The person castled kingside." in text
     assert "You castled queenside." in text
-    assert "The person moved a pawn to the last rank, and it became a queen - check." in text
+    assert (
+        "The person moved a pawn to the last rank, and it became a queen - check."
+        in text
+    )
     assert "You took the person's queen with your rook - checkmate." in text
     assert "The game is over: you won." in text
     assert "never name a square" in text
@@ -362,8 +412,8 @@ def test_no_square_names_reach_her():
 
 def test_the_voice_tools_ask_her_not_to_name_squares():
     assert "never name a square" in chess.chess_move.__doc__
-    chess.new_game("white")
-    done = chess.move("e4")
+    start("white")
+    done = play("e4")
     assert done["your_move_words"] == "The person moved a pawn."
     assert done["her_move_words"].startswith("You ")
     assert not SQUARE.findall(done["her_move_words"])
@@ -371,14 +421,14 @@ def test_the_voice_tools_ask_her_not_to_name_squares():
 
 
 def test_an_en_passant_capture_is_marked_on_the_move():
-    chess.new_game("white")
+    start("white")
     board = chess._state["board"]
     chess._state["her_white"] = True
     for san in ("e4", "a6", "e5", "d5"):
         board.play(board.parse(san))
     chess._state["her_white"] = False
     chess._state["moves"] = []
-    chess.move("exd6")
+    play("exd6")
     assert chess._state["moves"][0]["took"] == "P"
 
 
@@ -412,7 +462,7 @@ def test_the_bar_is_full_on_mate_and_half_on_stalemate():
 
 
 def test_the_board_and_she_get_the_same_numbers():
-    chess.new_game("white")
+    start("white")
     state = chess.board_state()
     assert state["bar"] is True and 40 <= state["white_share"] <= 60
     summary = chess._summary(chess._state["board"])
@@ -421,7 +471,7 @@ def test_the_board_and_she_get_the_same_numbers():
 
 def test_the_bar_can_be_turned_off(monkeypatch):
     monkeypatch.setattr(chess, "_ctx", None)
-    chess.new_game("white")
+    start("white")
     asyncio_run(chess.app_call({"op": "settings", "bar": False}))
     try:
         assert chess.board_state()["white_share"] is None
@@ -441,3 +491,138 @@ def asyncio_run(coro):
     import asyncio
 
     return asyncio.run(coro)
+
+
+# Roadmap 6.5.5 (owner, 2026-12-19): she plays herself; the engine is only the fallback (case D166).
+
+
+class Brain:
+    """A stand-in Core: `answers` are what her model says, in turn; None = her brain is out."""
+
+    def __init__(self, tmp_path, answers):
+        self.data_dir = tmp_path
+        self.answers = list(answers)
+        self.asked = []
+        self.told = []
+
+    async def choose_move(self, game, position, moves, *, plan="", difficulty=""):
+        self.asked.append(
+            {
+                "game": game,
+                "position": position,
+                "moves": moves,
+                "plan": plan,
+                "level": difficulty,
+            }
+        )
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    async def publish(self, text, **kwargs):
+        self.told.append(text)
+
+
+def test_her_own_model_chooses_her_move_and_keeps_a_plan(tmp_path, monkeypatch):
+    brain = Brain(
+        tmp_path,
+        [
+            {"move": "Nc6", "plan": "Develop knights, then castle."},
+            {"move": "Nf6", "plan": "Castle soon."},
+        ],
+    )
+    monkeypatch.setattr(chess, "_ctx", brain)
+    start("white", "hard")
+    reply = play("e4")
+    assert (
+        reply["her_move"] == "Nc6"
+        and reply["your_plan"] == "Develop knights, then castle."
+    )
+    assert "engine_moved" not in reply and "engine" not in chess._state["moves"][-1]
+    asked = brain.asked[0]
+    assert (
+        asked["game"] == "chess" and "Nc6" in asked["moves"] and "e5" in asked["moves"]
+    )
+    assert (
+        "You play black" in asked["position"]
+        and "Moves so far: e4" in asked["position"]
+    )
+    assert asked["level"].startswith("hard") and asked["plan"] == ""
+    play("d4")
+    # Her plan comes back to her on the next move, so she leads a strategy.
+    assert brain.asked[1]["plan"] == "Develop knights, then castle."
+    assert chess._state["plan"] == "Castle soon."
+
+
+def test_the_engine_moves_for_her_only_when_her_brain_is_out(tmp_path, monkeypatch):
+    brain = Brain(
+        tmp_path, [None, RuntimeError("limit"), {"move": "Kxe1", "plan": "x"}]
+    )
+    monkeypatch.setattr(chess, "_ctx", brain)
+    start("white")
+    for said in ("e4", "d4", "c4"):
+        reply = play(said)
+        assert reply["her_move"] and "your brain" in reply["engine_moved"]
+        assert chess._state["moves"][-1]["engine"] is True
+    assert len(brain.asked) == 3
+
+
+def test_an_older_core_without_her_move_call_still_plays(tmp_path, monkeypatch):
+    class Old:
+        data_dir = tmp_path
+
+    monkeypatch.setattr(chess, "_ctx", Old())
+    start("white")
+    assert play("e4")["her_move"] and chess._state["moves"][-1]["engine"] is True
+
+
+def test_she_is_shown_checks_without_the_mark_and_her_answer_may_carry_it(
+    tmp_path, monkeypatch
+):
+    brain = Brain(tmp_path, [{"move": "Qxf2+", "plan": "Attack the king."}])
+    monkeypatch.setattr(chess, "_ctx", brain)
+    start("white")
+    board = chess._state["board"]
+    for san in ("e4", "e5", "Bc4", "Qh4", "Nc3"):
+        board.play(board.parse(san))
+    # Black (her) to move after Nc3: Qxf2 gives check; she is offered it as "Qxf2".
+    asyncio.run(chess._her_turn(board))
+    assert (
+        "Qxf2" in brain.asked[0]["moves"]
+        and chess._state["moves"][-1]["san"] == "Qxf2+"
+    )
+
+
+def test_on_the_board_she_hears_her_plan_with_the_moves(tmp_path, monkeypatch):
+    brain = Brain(tmp_path, [{"move": "e5", "plan": "Fight for the centre."}, None])
+    monkeypatch.setattr(chess, "_ctx", brain)
+    monkeypatch.setattr(chess, "SHOW_S", {True: 0, False: 0})
+    monkeypatch.setattr(chess, "CHAT_CHANCE", 1.0)
+    asyncio.run(chess.app_call({"op": "new", "person_plays": "white"}))
+
+    async def move(uci):
+        await chess.app_call({"op": "move", "uci": uci})
+        await chess.settled()
+
+    asyncio.run(move("e2e4"))
+    assert "Your plan, as you chose your move: Fight for the centre." in brain.told[-1]
+    asyncio.run(move("g1f3"))
+    # The engine's move is not hers: no plan of hers is claimed for it.
+    assert "Your plan" not in brain.told[-1]
+    state = asyncio.run(chess.app_call({"op": "state"}))
+    assert state["moves"][-1]["engine"] is True
+
+
+def test_a_move_she_chose_for_a_game_now_gone_is_dropped(tmp_path, monkeypatch):
+    monkeypatch.setattr(chess, "_ctx", None)
+    start("white")
+    old = chess._state["board"]
+    old.play(old.parse("e4"))
+    start("white")
+    assert asyncio.run(chess._her_turn(old)) == "" and chess._state["moves"] == []
+
+
+def test_the_plugin_asks_for_her_brain_to_play():
+    toml = (ROOT.parent / "plugin.toml").read_text("utf-8")
+    assert 'brain = ["play"]' in toml

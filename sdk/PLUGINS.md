@@ -328,6 +328,18 @@ SDK 1.8 lets a plugin bring an app of its own into the Aiko app:
   requests an hour (32,000 characters in, 4,000 out). Best from a `heavy`
   job. Works in the sandbox too.
 
+- **Her own move in a game** (SDK 1.23, `[permissions] brain = ["play"]`):
+  `await ctx.choose_move("шахматы", position, legal_moves, plan=plan,
+  difficulty="hard")` asks her model for her move in a board or card game
+  (roadmap 6.5.5: she plays herself). `position` is what a player at the
+  table can see, as text; the answer is `{"move": <one of legal_moves>,
+  "plan": <her short plan>}`. Keep the plan and pass it back next turn so
+  she leads a strategy. It never waits for a pause in the talk, has a game
+  quota of its own (240 moves an hour), retries once when her answer is not
+  a legal move, and returns `None` when her brain is out (limit, error, no
+  answer in 20 s) or she chose badly twice: then the plugin's engine moves
+  and the page says the engine moved for her. Works in the sandbox too.
+
 A page with code of its own keeps its source in the plugin's `page/` folder,
 with a `package.json` whose `build` script writes the one built HTML file
 into `server/` (the registry's release workflow runs it before packing). The

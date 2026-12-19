@@ -5,6 +5,13 @@ notation it heard (`e4`, `Nf3`, `e2e4`, `O-O`), the engine checks it, plays
 hers, and hands back the board so she can talk about the game. One game at
 a time, kept in memory. A "Chess" tile shows whose move it is.
 
+Her moves are her own (roadmap 6.5.5, owner 2026-12-19: "she must play,
+think and lead a strategy"): her model picks each one through
+`ctx.choose_move` (SDK 1.23) from the board as she sees it and the legal
+moves, and keeps a short plan from move to move. The engine moves for her
+only when her brain is out (limit, error, no answer in time) or on an older
+Core, and the board says so.
+
 The "Chess" app (SDK 1.8) shows the same game on a 3D board inside the Aiko
 app, where two little players carry the pieces: the page is `board.html`,
 built from `official/chess/page`. A move made on the board is told to her
@@ -26,7 +33,14 @@ from .engine import Board, best_move, white_share
 
 PAGE = Path(__file__).with_name("board.html")
 
-_state: dict = {"board": None, "her_white": False, "level": "normal", "result": "", "moves": []}
+_state: dict = {
+    "board": None,
+    "her_white": False,
+    "level": "normal",
+    "result": "",
+    "moves": [],
+    "plan": "",
+}
 # The bar's last answer: (position, white's share), so a poll does not search again.
 _share: dict = {"key": None, "value": 50}
 _ctx: PluginContext | None = None
@@ -91,33 +105,122 @@ def _finish(board: Board) -> None:
     if outcome == "checkmate":
         # The side to move is mated; the one who moved last won.
         winner_white = not board.white_to_move
-        _state["result"] = "she won" if winner_white == _state["her_white"] else "the person won"
+        _state["result"] = (
+            "she won" if winner_white == _state["her_white"] else "the person won"
+        )
     elif outcome:
         _state["result"] = "draw"
 
 
-def _her_turn(board: Board) -> str:
+# How hard she tries, as she is told it; the level never switches to the engine.
+LEVEL_FOR_HER = {
+    "easy": "easy: play casually, the way a friendly beginner would",
+    "normal": "normal: play sensibly, like a decent club player",
+    "hard": "hard: play your very best",
+}
+
+
+def _plain(san: str) -> str:
+    return san.rstrip("+#")
+
+
+def position_for_her(board: Board) -> str:
+    """The board as she sees it from her side, and what a player there knows."""
+    her_white = _state["her_white"]
+    lines = [
+        f"You play {'white' if her_white else 'black'}, the person plays {'black' if her_white else 'white'}.",
+        "The board, your side at the bottom (upper case = white, lower case = black, '.' = empty):",
+        board.text(white_bottom=her_white),
+        "Moves so far: " + (" ".join(board.history[-24:]) or "none"),
+    ]
+    if board.in_check():
+        lines.append("You are in check.")
+    if _settings["bar"]:
+        lines.append(f"The bar beside the board says: {standing(board)}.")
+    return "\n".join(lines)
+
+
+async def _choose(board: Board):
+    """Her move and whether the engine made it: her model first, the engine when she cannot."""
+    ask = getattr(_ctx, "choose_move", None) if _ctx is not None else None
+    if ask is not None:
+        legal = board.legal_moves()
+        by_name = {_plain(board.san(m)): m for m in legal}
+        try:
+            position = await asyncio.to_thread(position_for_her, board)
+            answer = await ask(
+                "chess",
+                position,
+                list(by_name),
+                plan=_state["plan"],
+                difficulty=LEVEL_FOR_HER[_state["level"]],
+            )
+        except Exception:  # noqa: BLE001 - an older Core, no permission, her brain away
+            answer = None
+        if answer and _plain(str(answer.get("move", ""))) in by_name:
+            _state["plan"] = str(answer.get("plan") or _state["plan"])[:300]
+            return by_name[_plain(str(answer["move"]))], False
+    return await asyncio.to_thread(best_move, board, _state["level"], _rng), True
+
+
+async def _her_turn(board: Board) -> str:
+    """Her move, if it is hers; dropped when the game changed while she thought."""
     if _state["result"] or board.white_to_move != _state["her_white"]:
         return ""
-    chosen = best_move(board, _state["level"], _rng)
+    chosen, by_engine = await _choose(board)
+    if (
+        _state["board"] is not board
+        or _state["result"]
+        or board.white_to_move != _state["her_white"]
+    ):
+        return ""
     took = _taken(board, chosen)
     played = board.play(chosen)
-    _state["moves"].append(_entry(chosen.uci, played, "her", took))
+    entry = _entry(chosen.uci, played, "her", took)
+    if by_engine:
+        entry["engine"] = True
+    _state["moves"].append(entry)
     _finish(board)
     return played
 
 
-def new_game(person_plays: str = "white", level: str = "normal") -> dict:
+def _start(board: Board, person_plays: str, level: str) -> None:
+    _state.update(
+        board=board,
+        her_white=person_plays.lower() == "black",
+        result="",
+        moves=[],
+        plan="",
+    )
+    _state["level"] = level if level in ("easy", "normal", "hard") else "normal"
+
+
+async def new_game(person_plays: str = "white", level: str = "normal") -> dict:
     """Start a game; returns her first move when she has white."""
     board = Board.start()
-    _state.update(board=board, her_white=person_plays.lower() == "black", result="", moves=[])
-    _state["level"] = level if level in ("easy", "normal", "hard") else "normal"
-    her = _her_turn(board)
-    return {**_summary(board), "her_move": her, **_words(_state["moves"][-1:])}
+    _start(board, person_plays, level)
+    her = await _her_turn(board)
+    return {
+        **_summary(board),
+        "her_move": her,
+        **_mine(),
+        **_words(_state["moves"][-1:]),
+    }
 
 
-def move(text: str) -> dict:
-    """The person's move, then hers."""
+def _mine() -> dict:
+    """Her plan and whether the engine had to move for her, for her own reply."""
+    last = next((m for m in reversed(_state["moves"]) if m["by"] == "her"), None)
+    out = {"your_plan": _state["plan"]} if _state["plan"] else {}
+    if last and last.get("engine"):
+        out["engine_moved"] = (
+            "your brain did not answer in time, so the engine moved for you"
+        )
+    return out
+
+
+def person_move(text: str) -> dict:
+    """The person's move alone: checked and played, or an error with the legal moves."""
     board: Board | None = _state["board"]
     if board is None:
         return {"error": "no game: start one with chess_new_game"}
@@ -133,13 +236,22 @@ def move(text: str) -> dict:
             "legal_moves": " ".join(legal),
             **_summary(board),
         }
-    before = len(_state["moves"])
     took = _taken(board, chosen)
     yours = board.play(chosen)
     _state["moves"].append(_entry(chosen.uci, yours, "you", took))
     _finish(board)
-    her = _her_turn(board)
-    done = {"your_move": yours, "her_move": her, **_summary(board)}
+    return {"your_move": yours}
+
+
+async def move(text: str) -> dict:
+    """The person's move, then hers, chosen by her own model."""
+    before = len(_state["moves"])
+    done = person_move(text)
+    if "error" in done:
+        return done
+    board = _state["board"]
+    her = await _her_turn(board)
+    done = {**done, "her_move": her, **_mine(), **_summary(board)}
     return {**done, **_words(_state["moves"][before:])}
 
 
@@ -147,7 +259,9 @@ def _words(moves: list[dict]) -> dict:
     """The moves just played, told in pieces from her side, and the ask not to name squares."""
     words = {"note": NO_SQUARES}
     for m in moves:
-        words["her_move_words" if m["by"] == "her" else "your_move_words"] = move_words(m)
+        words["her_move_words" if m["by"] == "her" else "your_move_words"] = move_words(
+            m
+        )
     return words
 
 
@@ -156,7 +270,7 @@ def board_state() -> dict:
     board: Board | None = _state["board"]
     if board is None:
         board = Board.start()
-        _state.update(board=board, her_white=False, result="", moves=[])
+        _start(board, "white", _state["level"])
     person_moves = board.white_to_move != _state["her_white"] and not _state["result"]
     return {
         "squares": list(board.squares),
@@ -239,7 +353,10 @@ NO_SQUARES = (
 )
 
 # The end of a game as she hears it: "you" is her.
-RESULT_FOR_HER = {"she won": "you won", "she won (the person resigned)": "you won, the person resigned"}
+RESULT_FOR_HER = {
+    "she won": "you won",
+    "she won (the person resigned)": "you won, the person resigned",
+}
 
 
 def move_words(m: dict) -> str:
@@ -247,7 +364,9 @@ def move_words(m: dict) -> str:
     piece says whose it is. No squares (NZ, 2026-12-18: "I took her knight,
     she thinks I gave my knight away"; "she must not say coordinates")."""
     hers = m["by"] != "you"
-    who, own, other = ("You", "your", "the person's") if hers else ("The person", "their", "your")
+    who, own, other = (
+        ("You", "your", "the person's") if hers else ("The person", "their", "your")
+    )
     san = m["san"]
     if san.startswith("O-O"):
         side = "queenside" if san.startswith("O-O-O") else "kingside"
@@ -276,6 +395,7 @@ def board_news(
     result: str,
     rng: random.Random = _rng,
     swing: tuple[int, int] | None = None,
+    plan: str = "",
 ) -> tuple[str, bool]:
     """What she is told about the latest moves, and whether to answer out loud.
 
@@ -290,10 +410,14 @@ def board_news(
         before, after = swing
         if abs(after - before) >= SWING:
             turn = "for you" if after > before else "against you"
-            lines.append(f"The game turned {turn}: your chances went from {before}% to {after}%.")
+            lines.append(
+                f"The game turned {turn}: your chances went from {before}% to {after}%."
+            )
             worth = True
     if result:
         lines.append(f"The game is over: {RESULT_FOR_HER.get(result, result)}.")
+    if plan and not result:
+        lines.append(f"Your plan, as you chose your move: {plan}")
     speak = worth or rng.random() < CHAT_CHANCE
     ask = (
         " React the way you would at a real board, in your own character, in one short line."
@@ -303,7 +427,14 @@ def board_news(
     return "On the 3D chess board: " + " ".join(lines) + ask + " " + NO_SQUARES, speak
 
 
-PIECE_NAMES = {"P": "pawn", "N": "knight", "B": "bishop", "R": "rook", "Q": "queen", "K": "king"}
+PIECE_NAMES = {
+    "P": "pawn",
+    "N": "knight",
+    "B": "bishop",
+    "R": "rook",
+    "Q": "queen",
+    "K": "king",
+}
 
 
 async def app_call(request: dict) -> dict:
@@ -316,29 +447,55 @@ async def app_call(request: dict) -> dict:
                 _save_settings()
         return board_state()
     if op == "new":
-        new_game(str(request.get("person_plays") or "white"), _state["level"])
+        board = Board.start()
+        _start(board, str(request.get("person_plays") or "white"), _state["level"])
         await _tell_her(
             "The person started a new chess game with you on the 3D board. Say something short to start."
         )
+        # She thinks over her first move while the board shows "Thinking…" (a poll picks it up).
+        _later(_answer_on_board(board, 0, None))
         return board_state()
     if op == "move":
         uci = str(request.get("uci") or "")
         before = len(_state["moves"])
         board = _state["board"]
         was = await asyncio.to_thread(_her_share, board) if board is not None else None
-        done = await asyncio.to_thread(move, uci)
+        done = person_move(uci)
         if "error" in done:
             return {**board_state(), "error": done["error"]}
-        now = await asyncio.to_thread(_her_share, _state["board"])
-        swing = (was, now) if was is not None else None
-        text, speak = board_news(_state["moves"][before:], done["result"], swing=swing)
-        task = asyncio.get_running_loop().create_task(
-            _tell_her(text, speak=speak, delay_s=SHOW_S[bool(_settings["walk"])])
-        )
-        _telling.add(task)
-        task.add_done_callback(_telling.discard)
+        _later(_answer_on_board(_state["board"], before, was))
         return board_state()
     return board_state()
+
+
+def _later(coro) -> None:
+    """Run in the background, kept alive until done (`settled()` waits for it)."""
+    task = asyncio.get_running_loop().create_task(coro)
+    _telling.add(task)
+    task.add_done_callback(_telling.discard)
+
+
+async def settled() -> None:
+    """Wait until her move and what she is told about it are done (for tests)."""
+    while _telling:
+        await asyncio.gather(*list(_telling), return_exceptions=True)
+
+
+async def _answer_on_board(board: Board, before: int, was: int | None) -> None:
+    """Her move on the board, then the news of both moves, once the board has shown them."""
+    await _her_turn(board)
+    if _state["board"] is not board:
+        return
+    now = await asyncio.to_thread(_her_share, board)
+    swing = (was, now) if was is not None else None
+    moves = _state["moves"][before:]
+    if not moves:
+        return
+    hers = any(m["by"] == "her" and not m.get("engine") for m in moves)
+    text, speak = board_news(
+        moves, _state["result"], swing=swing, plan=_state["plan"] if hers else ""
+    )
+    await _tell_her(text, speak=speak, delay_s=SHOW_S[bool(_settings["walk"])])
 
 
 def _her_share(board: Board) -> int:
@@ -364,7 +521,7 @@ async def chess_new_game(
         person_plays: "white" or "black", the side the person takes.
         level: "easy", "normal" or "hard": how well she plays.
     """
-    await params.result_callback(new_game(person_plays, level))
+    await params.result_callback(await new_game(person_plays, level))
 
 
 async def chess_move(params: FunctionCallParams, move_text: str):
@@ -372,18 +529,21 @@ async def chess_move(params: FunctionCallParams, move_text: str):
 
     Say what happened in pieces ("I took your knight with my bishop"), as
     `her_move_words` and `your_move_words` tell it; never name a square or use
-    chess notation out loud.
+    chess notation out loud. You chose your move yourself: `your_plan` is
+    the plan you chose it by, so talk about the game in its spirit.
 
     Args:
         move_text: The person's move in algebraic notation, e.g. "e4", "Nf3", "exd5", "O-O", "e7e8q". Pieces are K Q R B N in English letters.
     """
-    await params.result_callback(move(move_text))
+    await params.result_callback(await move(move_text))
 
 
 async def chess_board(params: FunctionCallParams):
     """Show the current chess game: the board, the recent moves, the result if over."""
     board = _state["board"]
-    await params.result_callback(_summary(board) if board else {"error": "no game in progress"})
+    await params.result_callback(
+        _summary(board) if board else {"error": "no game in progress"}
+    )
 
 
 async def chess_resign(params: FunctionCallParams):
@@ -404,14 +564,24 @@ async def chess_tile() -> dict:
     if _state["result"]:
         value = _state["result"]
     else:
-        value = "her move" if board.white_to_move == _state["her_white"] else "your move"
+        value = (
+            "her move" if board.white_to_move == _state["her_white"] else "your move"
+        )
     return {"value": value, "caption": " ".join(board.history[-6:])}
 
 
 # The page's buttons she may point at, each marked `data-aiko` in page/index.html.
 PLACES = {
-    "new_white": {"en": "New game as white", "uk": "Нова партія білими", "ru": "Новая партия белыми"},
-    "new_black": {"en": "New game as black", "uk": "Нова партія чорними", "ru": "Новая партия чёрными"},
+    "new_white": {
+        "en": "New game as white",
+        "uk": "Нова партія білими",
+        "ru": "Новая партия белыми",
+    },
+    "new_black": {
+        "en": "New game as black",
+        "uk": "Нова партія чорними",
+        "ru": "Новая партия чёрными",
+    },
     "sound": {"en": "Sound", "uk": "Звук", "ru": "Звук"},
     "animations": {"en": "Animations", "uk": "Анімації", "ru": "Анимации"},
     "win_bar": {"en": "Who is winning", "uk": "Хто виграє", "ru": "Кто выигрывает"},

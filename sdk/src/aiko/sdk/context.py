@@ -761,6 +761,49 @@ class PluginContext:
             raise RuntimeError("no brain here: the plugin is not running inside Core") from None
         return await thinking.think(self.plugin_id, request, as_her=as_her)
 
+    # ---- SDK 1.23 -----------------------------------------------------------
+
+    async def choose_move(
+        self,
+        game: str,
+        position: str,
+        moves: list[str],
+        *,
+        plan: str = "",
+        difficulty: str = "",
+    ) -> dict | None:
+        """Her own move in a game: her brain picks one of `moves` (SDK 1.23).
+
+        Needs `brain = ["play"]` under `[permissions]`. She plays herself
+        (roadmap 6.5.5): give her what a player at the table can see (never
+        the person's hidden cards or ships) and the legal moves, written as
+        she should answer them. She answers within 20 s with
+        `{"move": <one of moves>, "plan": "<one sentence>"}`; pass the plan
+        back next turn so she keeps a strategy. None when her brain is out
+        (her provider's limit, an error, no answer, no legal move twice):
+        then the plugin's own engine moves for her, and says so. Does not
+        wait for a pause in the talk; 240 moves an hour.
+
+        Args:
+            game: The game's name, as she would say it ("шахматы").
+            position: The position as text.
+            moves: The legal moves.
+            plan: Her plan from her last move.
+            difficulty: How hard to try ("easy", "normal", "hard").
+        """
+        if "play" not in self.permissions.get("brain", []):
+            raise PermissionError(
+                f"Plugin '{self.plugin_id}' must declare brain = [\"play\"] "
+                "under [permissions] in plugin.toml"
+            )
+        try:
+            from companion.pluginhost import thinking
+        except ImportError:
+            raise RuntimeError("no brain here: the plugin is not running inside Core") from None
+        return await thinking.choose_move(
+            self.plugin_id, game, position, list(moves), plan=plan, difficulty=difficulty
+        )
+
     def on_unload(self, listener: UnloadListener) -> None:
         """Be told when this copy of the plugin is replaced or turned off.
 
