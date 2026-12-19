@@ -9,6 +9,28 @@ refuses anything whose digest is not the one listed. Every package was built
 by one workflow, [`plugin-release.yml`](.github/workflows/plugin-release.yml),
 and GitHub's build attestation proves which commit it was built from.
 
+## Get the SDK
+
+Everything a plugin needs is one package, [`aiko-sdk` on PyPI](https://pypi.org/project/aiko-sdk/):
+the plugin API (`aiko.sdk`, and `aiko.device` for a part that runs on the PC
+with the Aiko app). You do not need Aiko itself to write and test a plugin.
+
+```
+pip install aiko-sdk                     # or: uv add aiko-sdk
+pip install "aiko-sdk>=1.24,<2"          # pin the API your plugin.toml declares (aiko_api)
+```
+
+- A new version is published to PyPI by itself whenever Aiko's plugin API
+  changes ([`sdk-release.yml`](.github/workflows/sdk-release.yml)), so
+  `pip install -U aiko-sdk` always gives the newest API.
+- Without PyPI, straight from this repository:
+  `pip install "aiko-sdk @ git+https://github.com/LastDragonb0rn/aiko-plugins#subdirectory=sdk"`.
+- Start from the guide [docs/WRITING.md](docs/WRITING.md) and the starter
+  [`template/`](template); every call is in the reference
+  [sdk/PLUGINS.md](sdk/PLUGINS.md); [`official/`](official) has worked examples.
+
+## What is here
+
 ```
 plugins/<id>/plugin.json             what the plugin is (names in en/uk/ru, licence, source repo, store shelf)
 plugins/<id>/versions/<version>.json one release: tag, commit, url, sha256, size, permissions
@@ -184,12 +206,8 @@ GITHUB_TOKEN=... uv run aiko-registry ratings   # the unsigned vote counts, to l
 
 ## Writing a plugin
 
-Plugins import only `aiko.sdk` (and `aiko.device` for a part on the app's PC).
-Install it to write and test a plugin without Aiko itself:
-
-```
-pip install "aiko-sdk @ git+https://github.com/LastDragonb0rn/aiko-plugins#subdirectory=sdk"
-```
+Plugins import only `aiko.sdk` (and `aiko.device` for a part on the app's PC):
+`pip install aiko-sdk` (see [Get the SDK](#get-the-sdk)).
 
 `sdk/` is generated from Aiko's own source; do not edit it here. `official/`
 holds worked examples.
