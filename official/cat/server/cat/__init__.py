@@ -105,14 +105,18 @@ def play(now: float | None = None) -> dict:
 
 
 async def cat_status(params: FunctionCallParams):
-    """How the cat that lives with her is doing: mood, hunger, boredom, affection."""
+    """How YOUR own virtual cat, the one that lives with you, is doing: mood, hunger, boredom, affection.
+
+    Only your cat. Never call it about a person's real pet: when someone says
+    their cat is ill, that is their animal, and this tool knows nothing of it.
+    """
     cat = load()
     save(cat)
     await params.result_callback(view(cat))
 
 
 async def feed_cat(params: FunctionCallParams, food: str = "food"):
-    """Feed the cat.
+    """Feed your own cat (never a person's real pet).
 
     Args:
         food: "food", "fish", "treat" or "milk".
@@ -121,12 +125,12 @@ async def feed_cat(params: FunctionCallParams, food: str = "food"):
 
 
 async def pet_cat(params: FunctionCallParams):
-    """Pet the cat."""
+    """Pet your own cat (never a person's real pet)."""
     await params.result_callback(pet())
 
 
 async def play_with_cat(params: FunctionCallParams):
-    """Play with the cat (a string, a laser dot): it gets less bored."""
+    """Play with your own cat (a string, a laser dot): it gets less bored."""
     await params.result_callback(play())
 
 
