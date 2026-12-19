@@ -63,3 +63,21 @@ test('the board uses the plan, follows the person’s side and skips the removed
     assert.doesNotMatch(main, /THREE\.PCFSoftShadowMap/, page);
   }
 });
+
+// Emulator check, chess 1.6.1 (M168): in the light theme the board still
+// looked dim. It was lit less than in a dark theme (exposure 1.1 against
+// 1.2), and beside a near-white page that read as grey.
+test('a light theme lights the board more than a dark one, short of burning the white pieces', () => {
+  const total = (p: ReturnType<typeof lightPlan>) => (p.hemisphere.intensity + p.key.intensity + p.fill.intensity) * p.exposure;
+  for (const side of [1, -1]) {
+    for (const dark of DARK) {
+      for (const light of LIGHT) {
+        const d = lightPlan(dark, side, true);
+        const l = lightPlan(light, side, true);
+        assert.ok(l.exposure >= d.exposure + 0.2, `exposure ${light} vs ${dark}`);
+        assert.ok(total(l) >= total(d) * 1.3, `light ${light} vs ${dark}`);
+        assert.ok(l.exposure <= 1.8, 'ACES keeps the ivory shaded up to here');
+      }
+    }
+  }
+});

@@ -9,6 +9,7 @@ import * as THREE from 'three';
 
 import { Player } from '../../chess/page/player';
 import { Sounds } from '../../chess/page/sounds';
+import { everyFrame } from '../../chess/page/loop';
 import { TableClient, type Aiko } from '../../_table/client.ts';
 import { figureFor, placeLabel } from '../../_table/figures.ts';
 import type { Seat, TableState } from '../../_table/seats.ts';
@@ -338,10 +339,10 @@ function loop(): void {
     placeLabel(figure.label, ((projected.x + 1) / 2) * window.innerWidth, ((1 - projected.y) / 2) * window.innerHeight);
   }
   renderer.render(scene, camera);
-  requestAnimationFrame(loop);
 }
 
 document.title = text('Reversi');
 document.querySelector('#boot')?.remove();
-requestAnimationFrame(loop);
+// One frame that throws must not stop the table (aisuka M198).
+everyFrame(loop);
 client.run();

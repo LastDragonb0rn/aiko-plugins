@@ -23,3 +23,10 @@ test('a frame that throws does not stop the loop', () => {
   assert.equal(queue.length, 1, 'the next frame is still asked for');
   assert.equal(errors.length, 1, 'reported once, not every frame');
 });
+
+test('a time limit answers like the promise, or rejects once the time is up', async () => {
+  const { timeLimit, TimedOut } = await import('../loop.ts');
+  assert.equal(await timeLimit(Promise.resolve(7), 50), 7);
+  await assert.rejects(timeLimit(Promise.reject(new Error('core away')), 50), /core away/);
+  await assert.rejects(timeLimit(new Promise(() => undefined), 10), TimedOut);
+});

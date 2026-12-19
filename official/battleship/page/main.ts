@@ -9,6 +9,7 @@ import * as THREE from 'three';
 
 import { Player } from '../../chess/page/player';
 import { Sounds } from '../../chess/page/sounds';
+import { everyFrame } from '../../chess/page/loop';
 import { TableClient, type Aiko } from '../../_table/client.ts';
 import { figureFor, placeLabel } from '../../_table/figures.ts';
 import type { Seat, TableState } from '../../_table/seats.ts';
@@ -483,10 +484,10 @@ function frame(): void {
     placeLabel(figure.label, x, y);
   }
   renderer.render(scene, camera);
-  requestAnimationFrame(frame);
 }
 
 document.title = text('Battleship');
 document.querySelector('#boot')?.remove();
-requestAnimationFrame(frame);
+// One frame that throws must not stop the table (aisuka M198).
+everyFrame(frame);
 client.run();

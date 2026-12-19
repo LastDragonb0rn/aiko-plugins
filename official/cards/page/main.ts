@@ -15,6 +15,7 @@ import * as THREE from 'three';
 
 import { Player } from '../../chess/page/player';
 import { Sounds } from '../../chess/page/sounds';
+import { everyFrame } from '../../chess/page/loop';
 import { TableClient, type Aiko } from '../../_table/client.ts';
 import { figureFor, placeLabel } from '../../_table/figures.ts';
 import {
@@ -442,12 +443,12 @@ function frame(): void {
     placeLabel(figure.label, x, y);
   }
   renderer.render(scene, camera);
-  requestAnimationFrame(frame);
 }
 
 
 document.querySelector('#boot')?.remove();
 document.querySelector<HTMLSpanElement>('#chips-note')!.textContent = GAME === 'poker' ? text('Play chips only') : '';
 document.title = text(GAME === 'poker' ? 'Poker' : 'Durak');
-requestAnimationFrame(frame);
+// One frame that throws must not stop the table (aisuka M198).
+everyFrame(frame);
 client.run();
