@@ -113,7 +113,13 @@ export class TableClient {
    * a game the lobby's «New game» is theirs to press.
    */
   private sitAlone(state: TableState): void {
-    if (this.guest || !this.aiko.table?.alone || state.playing) return;
+    if (this.guest || !this.aiko.table?.alone) return;
+    // A game already going (the page loaded again mid-game) counts as started:
+    // its end shows «New game», never a lobby hidden for good.
+    if (state.playing) {
+      this.startedAlone = true;
+      return;
+    }
     const seated = state.seats.some((s) => s.id === state.me);
     if (!seated && !this.seatedAlone) {
       this.seatedAlone = true;
@@ -123,6 +129,11 @@ export class TableClient {
       this.startedAlone = true;
       void this.sendLater({ op: 'start' });
     }
+  }
+
+  /** «Just the two of us» before its first game starts: the page seats them, not the lobby. */
+  private seatingAlone(): boolean {
+    return !this.guest && !!this.aiko.table?.alone && !this.startedAlone;
   }
 
   /** A call made while `take` runs inside another call: waits for that one to finish. */
@@ -199,7 +210,8 @@ export class TableClient {
   drawLobby(state: TableState): void {
     const { text } = this.options;
     const seated = state.seats.some((s) => s.id === state.me);
-    el('#lobby').hidden = state.playing;
+    // «Just the two of us» seats them by itself: no lobby flashes while it does (N22).
+    el('#lobby').hidden = state.playing || this.seatingAlone();
     if (state.playing) return;
     el('#lobby-form').hidden = seated;
     const start = el<HTMLButtonElement>('#start');
@@ -213,6 +225,9 @@ export class TableClient {
   /** Wire the lobby and keep the table fresh, once a second. */
   run(): void {
     this.wireLobby();
+    // Until Core answers (a return from the background may take seconds),
+    // «Just the two of us» shows no lobby (N22).
+    if (this.seatingAlone()) el('#lobby').hidden = true;
     keepHudClear();
     const poll = async (): Promise<void> => {
       if (!this.busy) {

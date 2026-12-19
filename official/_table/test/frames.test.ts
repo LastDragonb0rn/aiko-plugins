@@ -90,6 +90,30 @@ test('«Just the two of us»: seated with her and started once, never at a frien
   assert.deepEqual(asked.filter((r) => r.op !== 'state'), [], 'never at a friend\'s table');
 });
 
+// Regression 2026-12-19 batch 8 (N22): back from the background, «Just the
+// two of us» showed the seat lobby for seconds until Core answered.
+test('«Just the two of us» shows no lobby while it waits or seats, and the lobby after the game', async () => {
+  const elements = fakePage();
+  let answer: (s: any) => void = () => undefined;
+  let playing = true;
+  const aiko: Aiko = {
+    lang: 'en',
+    table: { guest: false, companion: false, alone: true },
+    call: () => new Promise((done) => (answer = done)),
+  };
+  const client = new TableClient(aiko, { key: 't', text: (k) => k, show: () => undefined, pollMs: 5 });
+  client.run();
+  assert.equal(elements['#lobby'].hidden, true, 'no lobby before Core answers');
+  const owner = { id: 'owner', name: '', kind: 'person', by: 'owner', body: true, gender: '' };
+  answer({ ...state, version: 3, seats: [owner, { ...owner, id: 'her' }], playing, view: { a: 1 } });
+  await wait(20);
+  playing = false;
+  answer({ ...state, version: 4, seats: [owner, { ...owner, id: 'her' }], playing, view: { a: 1 } });
+  await wait(20);
+  client.stop();
+  assert.equal(elements['#lobby'].hidden, false, 'the ended game shows its lobby (New game)');
+});
+
 test('the status line stops where the top-right buttons begin (M238)', async () => {
   const { keepHudClear } = await import('../client.ts');
   const hud = { style: {} as Record<string, string> };
