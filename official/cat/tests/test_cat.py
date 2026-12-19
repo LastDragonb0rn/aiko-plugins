@@ -40,3 +40,13 @@ def test_an_unknown_food_is_ordinary_food_and_the_step_reports(tmp_path, monkeyp
     monkeypatch.setenv("AIKO_HOME", str(tmp_path))
     assert cat.feed("pizza")["fed"] == "food"
     assert cat.feed_step("").startswith("fed food")
+
+
+def test_the_tools_say_it_is_her_own_cat_not_the_persons_pet():
+    """aisuka C102 (after #18): told «у меня кот заболел», she called
+    cat_status and said «гляну, что там с ним»."""
+    import inspect
+
+    assert "never call it about a person's real pet" in " ".join(
+        inspect.getdoc(cat.cat_status).lower().split()
+    )
