@@ -8,6 +8,12 @@
  *
  * The board, the players, the camera and the sounds are the chess board's
  * (`official/chess/page`), so the two games look and feel the same.
+ *
+ * «2D / 3D» (roadmap 6.5.7): a phone held upright starts on the flat board,
+ * seen from above with squares a finger can hit (tap a piece, then a lit
+ * square); a tablet and a PC start in 3D. The choice is kept per device. The
+ * thin «who is winning» bar under the hint shows the pieces left on each
+ * side, the numbers she is told.
  */
 
 import * as THREE from 'three';
@@ -26,6 +32,8 @@ import type { Player } from '../../chess/page/player';
 import { makeDisc, crownPiece, RADIUS, HEIGHT } from './discs';
 import { pathOf, legsOf, behind, hitAt, glide, lostCounts, spot as spotAt, squareOf } from './push';
 import { text } from './words';
+import { chosenView, drawLead, drawViewButton, switchView, type ViewMode } from '../../_table/view.ts';
+import { chooseMove, displayOrder, isDark, lastMoveSquares, movable, piecesLeft, squareSize, targets } from './flat';
 
 declare global {
   interface Window {
@@ -78,6 +86,9 @@ const THINK_MS = [600, 1800];
 const MOVE_LIMIT_MS = 20000;
 /** Extra time a walk or a slide gets past its own length before it ends by itself, ms. */
 const SLACK_MS = 1500;
+
+let mode: ViewMode = chosenView('checkers', window.innerWidth, window.innerHeight);
+document.body.dataset.view = mode;
 
 /** Whether the players walk and push the pieces (the plugin keeps the choice). */
 let walkOn = true;
@@ -605,8 +616,11 @@ function tick(dt: number): void {
     actor.player.update(dt, actor.speed, 0, 0, actor.push);
   }
   moveFlyers(dt);
-  controls.update();
-  renderer.render(scene, camera);
+  // The flat board draws nothing here: the 3D table rests until it is shown again.
+  if (mode === '3d') {
+    controls.update();
+    renderer.render(scene, camera);
+  }
   if (++framesDrawn === 2) document.getElementById('boot')?.remove();
 }
 /** One frame that throws must not stop the board (aisuka M198). */
@@ -620,6 +634,7 @@ function resize(): void {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   fitCamera();
+  drawFlat();
 }
 window.addEventListener('resize', resize);
 
@@ -646,6 +661,11 @@ function mark(square: number, size: number): void {
   scene.add(ring);
 }
 
+function yourMoveWords(mustTake: boolean | undefined): string {
+  if (mode === 'flat') return mustTake ? 'Your move: you must take; tap a piece, then a lit square' : 'Your move: tap a piece, then a lit square';
+  return mustTake ? 'Your move: you must take' : 'Your move';
+}
+
 function showStatus(): void {
   if (!state) return;
   const yourTurn = state.white_to_move !== state.her_white;
@@ -654,16 +674,119 @@ function showStatus(): void {
     : busy
       ? '…'
       : yourTurn
-        ? text(state.must_take ? 'Your move: you must take' : 'Your move')
+        ? text(yourMoveWords(state.must_take))
         : text('Thinking…');
   // Said plainly when the engine had to move for her (roadmap 6.5.5).
   const hers = [...state.moves].reverse().find((m) => m.by === 'her');
   if (hers?.engine && !state.result) status.textContent += ' · ' + text('The engine made this move');
-  history.textContent = state.moves.slice(-6).map((m) => m.san).join('  ');
+  // A phone has room for the last few only; the newest must never be cut off.
+  history.textContent = state.moves.slice(window.innerWidth < 520 ? -4 : -6).map((m) => m.san).join('  ');
+  showLead();
+  drawFlat();
+}
+
+// ---- the «who is winning» bar and the flat board (roadmap 6.5.7) --------------------
+
+const lead = document.querySelector<HTMLDivElement>('#lead')!;
+const flat = document.querySelector<HTMLDivElement>('#flat')!;
+
+/** Pieces left on each side, yours on the left: the numbers she is told. */
+function showLead(): void {
+  if (!state) return;
+  const numbers = piecesLeft(state.squares, !state.her_white);
+  lead.hidden = false;
+  drawLead(lead, numbers.mine, numbers.theirs, text('Pieces left: yours {mine}, hers {theirs}', numbers));
+}
+
+/** The bar just under the hint; the flat board between it and the buttons. */
+function placePanels(): void {
+  const hud = document.querySelector('.hud')!.getBoundingClientRect();
+  const tools = document.querySelector('.tools')!.getBoundingClientRect();
+  const under = Math.max(hud.bottom, tools.bottom) + 8;
+  lead.style.top = `${under}px`;
+  const top = lead.hidden ? under : under + lead.getBoundingClientRect().height;
+  const actions = document.querySelector('.actions')!.getBoundingClientRect();
+  flat.style.top = `${top + 14}px`;
+  flat.style.bottom = `${window.innerHeight - actions.top + 14}px`;
+}
+
+/** What the flat board was last drawn from: the poll brings the same state every 1.5 s. */
+let flatDrawn = '';
+
+function drawFlat(): void {
+  placePanels();
+  if (mode !== 'flat' || !state) {
+    flat.innerHTML = '';
+    flatDrawn = '';
+    return;
+  }
+  const box = flat.getBoundingClientRect();
+  const size = squareSize(box.width - 24, box.height);
+  // Drawn again only when something on it changed: a square rebuilt under a
+  // finger between its press and its release would lose the tap.
+  const drawn = JSON.stringify([size, state.squares, state.legal, state.moves.length, state.result, state.her_white, selected, busy]);
+  if (drawn === flatDrawn && flat.firstChild) return;
+  flatDrawn = drawn;
+  flat.innerHTML = '';
+  const personWhite = !state.her_white;
+  const yourTurn = !state.result && !busy && state.white_to_move !== state.her_white;
+  const legal = yourTurn ? state.legal : [];
+  const can = movable(legal);
+  const to = targets(legal, selected);
+  const last = lastMoveSquares(state.moves);
+  const grid = document.createElement('div');
+  grid.className = 'grid';
+  grid.style.gridTemplateColumns = `repeat(8, ${size}px)`;
+  grid.style.gridTemplateRows = `repeat(8, ${size}px)`;
+  displayOrder(personWhite).forEach((square, i) => {
+    const dark = isDark(square);
+    const node = document.createElement(dark ? 'button' : 'span');
+    node.className = 'sq';
+    node.dataset.square = String(square);
+    const name = String.fromCharCode(97 + (square % 8)) + String(Math.floor(square / 8) + 1);
+    if (dark) node.classList.add('dark');
+    if (last.has(square)) node.classList.add('last');
+    // The letters along the bottom row, the numbers down the left column.
+    if (i >= 56) node.append(coord('file', name[0]));
+    if (i % 8 === 0) node.append(coord('rank', name.slice(1)));
+    const code = state!.squares[square];
+    if (code) {
+      const piece = document.createElement('i');
+      piece.className = `piece ${code === 'w' || code === 'W' ? 'w' : 'b'}${code === 'W' || code === 'B' ? ' king' : ''}`;
+      node.append(piece);
+    }
+    if (selected === square) node.classList.add('picked');
+    else if (selected === null && can.has(square)) node.classList.add('can');
+    if (to.has(square)) node.classList.add('to');
+    if (node instanceof HTMLButtonElement) {
+      node.type = 'button';
+      node.dataset.noRipple = '';
+      node.setAttribute('aria-label', name);
+      node.disabled = !(can.has(square) || to.has(square));
+      node.addEventListener('click', () => {
+        sounds.unlock();
+        tapSquare(square);
+      });
+    }
+    grid.append(node);
+  });
+  flat.append(grid);
+}
+
+function coord(kind: string, value: string): HTMLSpanElement {
+  const mark = document.createElement('span');
+  mark.className = `coord ${kind}`;
+  mark.textContent = value;
+  return mark;
 }
 
 const replay = new Replay<Move>({
   animate: async (move) => {
+    // The flat board shows the move at once: no walk, no push, only the sound.
+    if (mode === 'flat') {
+      sounds.play(move.took?.length ? 'bump' : move.crowned ? 'crown' : 'place', 0.7);
+      return;
+    }
     if (move.by === 'her') await wait(THINK_MS[0] + Math.random() * (THINK_MS[1] - THINK_MS[0]));
     await animateMove(move.by === 'her' ? actors.her : actors.you, move);
   },
@@ -724,7 +847,7 @@ async function refresh(): Promise<void> {
 const pointer = new THREE.Vector2();
 const ray = new THREE.Raycaster();
 canvas.addEventListener('pointerup', (event) => {
-  if (!state || busy || state.result || state.white_to_move === state.her_white) return;
+  if (mode !== '3d') return;
   const box = canvas.getBoundingClientRect();
   pointer.set(((event.clientX - box.left) / box.width) * 2 - 1, -((event.clientY - box.top) / box.height) * 2 + 1);
   ray.setFromCamera(pointer, camera);
@@ -733,15 +856,23 @@ canvas.addEventListener('pointerup', (event) => {
   let node: THREE.Object3D | null = hit.object;
   while (node && node.userData.square === undefined) node = node.parent;
   if (!node) return;
-  const square = node.userData.square as number;
+  tapSquare(node.userData.square as number);
+});
+
+/**
+ * A tap on a square, on either view: a piece that can move is picked (its
+ * squares light up), a lit square plays the move, anything else drops it.
+ */
+function tapSquare(square: number): void {
+  if (!state || busy || state.result || state.white_to_move === state.her_white) return;
   const starts = (m: string, sq: number) => pathOf(m)[0] === sq;
   if (selected !== null) {
     const from = selected;
     // Lines from the chosen piece that end on the tapped square; the longest capture if several.
-    const options = state.legal.filter((m) => starts(m, from) && pathOf(m).at(-1) === square);
-    const uci = options.sort((a, b) => pathOf(b).length - pathOf(a).length)[0];
+    const uci = chooseMove(state.legal, from, square);
     clearMarks();
     selected = null;
+    drawFlat();
     if (uci) {
       const ticket = replay.ticket();
       // An answer that fails or never comes leaves nothing pending: the poll goes on.
@@ -758,6 +889,20 @@ canvas.addEventListener('pointerup', (event) => {
   selected = square;
   mark(square, 0.6);
   for (const m of mine) mark(pathOf(m).at(-1)!, 0.36);
+  drawFlat();
+}
+
+// ---- «2D / 3D» ------------------------------------------------------------------------
+
+const viewButton = document.querySelector<HTMLButtonElement>('#view')!;
+drawViewButton(viewButton, mode, text);
+viewButton.addEventListener('click', () => {
+  sounds.unlock();
+  mode = switchView('checkers', mode);
+  document.body.dataset.view = mode;
+  drawViewButton(viewButton, mode, text);
+  showStatus();
+  drawFlat();
 });
 
 const walkButton = document.querySelector<HTMLButtonElement>('[data-walk]')!;
@@ -806,6 +951,11 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-new]'))
 
 placeHomes(true);
 resize();
+if (typeof ResizeObserver !== 'undefined') {
+  const watch = new ResizeObserver(() => drawFlat());
+  watch.observe(document.querySelector('.hud')!);
+  watch.observe(document.querySelector('.actions')!);
+}
 startFrames();
 void refresh();
 setInterval(() => void refresh(), POLL_MS);

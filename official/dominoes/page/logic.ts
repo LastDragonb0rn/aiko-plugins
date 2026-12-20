@@ -97,3 +97,34 @@ export function homeNews(before: TableState | null, after: TableState, seat: str
 
 /** Where the pips of a number sit on a 3x3 grid (0 is the top left, 8 the bottom right). */
 export const PIPS: number[][] = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
+
+// ---- the flat view and the «who is winning» bar (roadmap 6.5.7) ----------------------
+
+/**
+ * Tiles left in each hand: yours, and the fewest any other player holds (the
+ * one closest to going out). Fewer is better. The counts she is told.
+ */
+export function standingNumbers(state: TableState): { mine: number; theirs: number } | null {
+  const counts = state.view.counts as Record<string, number> | undefined;
+  if (!counts || counts[state.me] === undefined) return null;
+  const others = Object.entries(counts).filter(([id]) => id !== state.me).map(([, n]) => n);
+  if (!others.length) return null;
+  return { mine: counts[state.me], theirs: Math.min(...others) };
+}
+
+/**
+ * The line seen from above in a `width` x `height` box: how many px one
+ * tile unit (half a tile) takes, and the line's middle in tile units. A tile
+ * is two units by one; a unit never grows past `max` px.
+ */
+export function flatFit(laid: Laid[], width: number, height: number, max = 44): { unit: number; cx: number; cz: number } {
+  let minX = -1, maxX = 1, minZ = -1, maxZ = 1;
+  for (const l of laid) {
+    minX = Math.min(minX, l.x - 1.5);
+    maxX = Math.max(maxX, l.x + 1.5);
+    minZ = Math.min(minZ, l.z - 1.5);
+    maxZ = Math.max(maxZ, l.z + 1.5);
+  }
+  const unit = Math.max(8, Math.min(max, width / (maxX - minX), height / (maxZ - minZ)));
+  return { unit, cx: (minX + maxX) / 2, cz: (minZ + maxZ) / 2 };
+}

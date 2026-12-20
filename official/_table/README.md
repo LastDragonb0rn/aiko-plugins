@@ -14,7 +14,9 @@ They speak the protocol of `aiko.sdk.TableGame` (SDK 1.21):
   companions.
 - `view.ts`: the «2D / 3D» switch (flat on a phone held upright, 3D on a
   tablet or a PC, kept per device as `aiko.<game>.view`) and the thin
-  «who is winning» bar (roadmap 6.5.7; Battleship first).
+  «who is winning» bar (roadmap 6.5.7): Battleship, then checkers, reversi,
+  chess, backgammon, dominoes and the cards. `drawLead(..., lowerWins)` is
+  for numbers where less is better (pips to go, tiles or cards left).
 
 Every call to the table is waited on for at most `CALL_LIMIT_MS` (15 s;
 her move from this device's Core `HOME_LIMIT_MS`, 60 s), and each page runs

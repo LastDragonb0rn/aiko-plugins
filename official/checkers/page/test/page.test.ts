@@ -18,7 +18,13 @@ test('every word on the page is translated', () => {
   for (const key of KEYS) {
     assert.notEqual(text(key, 'uk'), key, `uk: ${key}`);
     assert.notEqual(text(key, 'ru'), key, `ru: ${key}`);
+    assert.notEqual(text(key, 'es'), key, `es: ${key}`);
+    assert.notEqual(text(key, 'ja'), key, `ja: ${key}`);
   }
+  for (const key of ['Pieces left: yours {mine}, hers {theirs}', 'Your move: tap a piece, then a lit square', 'Your move: you must take; tap a piece, then a lit square']) {
+    assert.ok(KEYS.includes(key), `untranslated: ${key}`);
+  }
+  assert.equal(text('Pieces left: yours {mine}, hers {theirs}', 'ru', { mine: 9, theirs: 7 }), 'Шашек осталось: ваших 9, её 7');
   const used = [...main.matchAll(/\btext\('([^']+)'\)/g)].map((m) => m[1]);
   for (const key of used) assert.ok(KEYS.includes(key), `untranslated: ${key}`);
   assert.equal(text('Your move: you must take', 'ru'), 'Ваш ход: нужно бить');

@@ -4,6 +4,11 @@
  * the ones it outflanks flip over one after another. The little players of
  * each side stand at the near and far edges. The table protocol, the lobby
  * and a friend's companion are the shared `official/_table` code.
+ *
+ * «2D / 3D» (roadmap 6.5.7): a phone held upright starts on the flat board,
+ * seen from above with cells a finger can hit; a tablet and a PC start in
+ * 3D. The seat tags and the «who is winning» bar (discs on each side) stand
+ * under the hint in both, never on the board.
  */
 import * as THREE from 'three';
 
@@ -12,10 +17,11 @@ import { Sounds } from '../../chess/page/sounds';
 import { everyFrame } from '../../chess/page/loop';
 import { keep, recall } from '../../_table/store.ts';
 import { TableClient, type Aiko } from '../../_table/client.ts';
-import { figureFor, placeLabel } from '../../_table/figures.ts';
+import { figureFor } from '../../_table/figures.ts';
+import { chosenView, drawLead, drawViewButton, switchView, type ViewMode } from '../../_table/view.ts';
 import type { Seat, TableState } from '../../_table/seats.ts';
 import { myTurn, seatName } from '../../_table/seats.ts';
-import { SIZE, canPlace, cellAt, homeNews, mySide, newMove, sideOf } from './logic.ts';
+import { SIZE, canPlace, cellAt, cellName, flatCell, flatOrder, homeNews, mySide, newMove, sideOf, standingNumbers } from './logic.ts';
 import { text } from './words.ts';
 
 declare global {
@@ -27,6 +33,8 @@ declare global {
 const aiko = window.aiko;
 const sounds = new Sounds();
 let soundOn = recall('aiko.reversi.sound') !== 'off';
+let mode: ViewMode = chosenView('reversi', window.innerWidth, window.innerHeight);
+document.body.dataset.view = mode;
 const TILE = 0.36;
 const BOARD = TILE * SIZE;
 const DISC_R = TILE * 0.4;
@@ -91,13 +99,16 @@ function resize(): void {
   const h = window.innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  const distance = camera.aspect < 0.8 ? 8.4 : camera.aspect < 1.2 ? 6.2 : 5.2;
-  camera.position.set(0, distance * 0.82, distance * 0.58);
-  camera.lookAt(0, -0.2, 0.15);
+  // Steep (about 65 degrees down, it was 55), as Battleship's (6.5.7): the far
+  // cells no longer shrink; the tags and the bar take the top, so the board sits lower.
+  const distance = camera.aspect < 0.8 ? Math.max(9.4, 9.4 * (0.52 / camera.aspect)) : camera.aspect < 1.2 ? 7.6 : 6.8;
+  camera.position.set(0, distance * 0.9, distance * 0.42);
+  camera.lookAt(0, 0, -0.15);
   camera.updateProjectionMatrix();
+  placePanels();
+  if (client?.current && mode === 'flat') drawFlat(client.current, null);
 }
 window.addEventListener('resize', resize);
-resize();
 
 /** A cell's centre, seen from `side`: that side's row 0 is the far edge for side 0, the near one for side 1. */
 function cellSpot(cell: number[], side: number, y = 0): THREE.Vector3 {
@@ -184,18 +195,15 @@ function drawBoard(state: TableState, before: TableState | null): void {
 
 interface Figure {
   player: Player;
-  label: HTMLDivElement;
   at: THREE.Vector3;
 }
 const figures = new Map<string, Figure>();
-const labels = document.querySelector<HTMLDivElement>('#labels')!;
 
 function layoutFigures(state: TableState): void {
   const ids = new Set(state.seats.map((s) => s.id));
   for (const [id, figure] of figures) {
     if (!ids.has(id)) {
       scene.remove(figure.player.root);
-      figure.label.remove();
       figures.delete(id);
     }
   }
@@ -207,10 +215,7 @@ function layoutFigures(state: TableState): void {
       const player = figureFor(seat, aiko);
       player.root.scale.setScalar(0.7);
       scene.add(player.root);
-      const label = document.createElement('div');
-      label.className = 'seat';
-      labels.appendChild(label);
-      figure = { player, label, at: new THREE.Vector3() };
+      figure = { player, at: new THREE.Vector3() };
       figures.set(seat.id, figure);
     }
     const side = sides.findIndex((m) => m.includes(seat.id));
@@ -224,23 +229,118 @@ function layoutFigures(state: TableState): void {
   });
 }
 
-function drawLabels(state: TableState): void {
+// ---- seat tags and the «who is winning» bar, under the hint ---------------------------
+
+const standingBox = document.querySelector<HTMLDivElement>('#standing')!;
+const leadBar = document.querySelector<HTMLDivElement>('#lead')!;
+const tagsMine = document.querySelector<HTMLDivElement>('#tags-mine')!;
+const tagsTheirs = document.querySelector<HTMLDivElement>('#tags-theirs')!;
+
+/** Each seat's tag (name, colour, discs), your side left and theirs right, in a row under the hint: never on the board. */
+function drawTags(state: TableState): void {
   const v = state.view;
+  const me = mySide(state);
+  tagsMine.innerHTML = '';
+  tagsTheirs.innerHTML = '';
   for (const seat of state.seats) {
-    const figure = figures.get(seat.id);
-    if (!figure) continue;
-    figure.label.innerHTML = '';
+    const tag = document.createElement('div');
+    tag.className = 'seat';
     const name = document.createElement('strong');
     name.textContent = seatName(seat, text) + (seat.id === state.me ? ` (${text('you')})` : '');
-    figure.label.append(name);
+    tag.append(name);
     const side = sideOf(state, seat.id);
     if (v.counts && side >= 0) {
       const info = document.createElement('span');
       info.textContent = `${side === 0 ? '●' : '○'} ${text('Discs: {n}', { n: v.counts[side] })}`;
-      figure.label.append(info);
+      tag.append(info);
     }
-    figure.label.classList.toggle('waiting', state.waiting.includes(seat.id));
+    tag.classList.toggle('waiting', state.waiting.includes(seat.id));
+    (side >= 0 && side !== me ? tagsTheirs : tagsMine).append(tag);
   }
+}
+
+/** The bar: discs on each side, the very counts she is told. */
+function drawStanding(state: TableState): void {
+  const numbers = state.playing || state.view.over ? standingNumbers(state) : null;
+  leadBar.hidden = !numbers;
+  if (numbers) drawLead(leadBar, numbers.mine, numbers.theirs, text('Discs: yours {mine}, theirs {theirs}', numbers));
+  standingBox.hidden = !state.seats.length;
+}
+
+/** The bar and tags go just under the hint and the buttons; the flat board fills the rest. */
+function placePanels(): void {
+  const hud = document.querySelector('.hud')!.getBoundingClientRect();
+  const tools = document.querySelector('.tools')!.getBoundingClientRect();
+  standingBox.style.top = `${Math.max(hud.bottom, tools.bottom) + 8}px`;
+  const top = standingBox.hidden ? Math.max(hud.bottom, tools.bottom) : standingBox.getBoundingClientRect().bottom;
+  const bottom = document.querySelector('.bottom')!.getBoundingClientRect();
+  flat.style.top = `${top + 14}px`;
+  flat.style.bottom = `${window.innerHeight - (bottom.height > 0 ? bottom.top : window.innerHeight - 12) + 14}px`;
+}
+
+// ---- the flat view ------------------------------------------------------------------
+
+const flat = document.querySelector<HTMLDivElement>('#flat')!;
+
+/** The board from above, as the 3D one shows it from your side: a lit cell is one tap to place. */
+function drawFlat(state: TableState, before: TableState | null): void {
+  flat.innerHTML = '';
+  if (mode !== 'flat' || !state.view.board) return;
+  placePanels();
+  const rect = flat.getBoundingClientRect();
+  const size = flatCell(rect.width - 28, rect.height);
+  const me = mySide(state);
+  const board = state.view.board as number[][];
+  const move = newMove(before, state);
+  const last = state.view.last as Record<string, any> | undefined;
+  const turned = new Set<string>(((move?.turned ?? []) as number[][]).map((c) => c.join()));
+  const placing = myTurn(state);
+  const grid = document.createElement('div');
+  grid.className = 'grid';
+  grid.style.gridTemplateColumns = `repeat(${SIZE}, ${size}px)`;
+  grid.style.gridTemplateRows = `repeat(${SIZE}, ${size}px)`;
+  flatOrder(me).forEach((cell, i) => {
+    const node = document.createElement('button');
+    node.type = 'button';
+    node.className = 'cell';
+    node.dataset.noRipple = '';
+    node.dataset.cell = cell.join();
+    const name = cellName(cell);
+    node.setAttribute('aria-label', name);
+    if (i >= SIZE * (SIZE - 1)) node.append(coord('file', name[0]));
+    if (i % SIZE === 0) node.append(coord('rank', name.slice(1)));
+    const owner = board[cell[0]][cell[1]];
+    if (owner >= 0) {
+      const d = document.createElement('i');
+      d.className = `disc d${owner}`;
+      node.append(d);
+    }
+    if (last?.cell && last.cell[0] === cell[0] && last.cell[1] === cell[1]) node.classList.add('new');
+    if (turned.has(cell.join())) node.classList.add('turned');
+    const can = placing && canPlace(state, cell);
+    if (can) node.classList.add('can');
+    node.disabled = !can;
+    node.addEventListener('click', () => {
+      sounds.unlock();
+      place(cell);
+    });
+    grid.append(node);
+  });
+  flat.append(grid);
+}
+
+function coord(kind: string, value: string): HTMLSpanElement {
+  const mark = document.createElement('span');
+  mark.className = `coord ${kind}`;
+  mark.textContent = value;
+  return mark;
+}
+
+/** Place a disc on `cell`, from either view, when the rules allow it there. */
+function place(cell: [number, number]): void {
+  const state = client.current;
+  if (!state || !myTurn(state) || !canPlace(state, cell)) return;
+  void client.send({ op: 'act', seat: state.me, action: 'place', cell });
 }
 
 // ---- the status line ------------------------------------------------------------------------
@@ -277,8 +377,10 @@ function statusLine(state: TableState): string {
 function show(state: TableState, before: TableState | null): void {
   layoutFigures(state);
   drawBoard(state, before);
-  drawLabels(state);
+  drawTags(state);
+  drawStanding(state);
   status.textContent = statusLine(state);
+  drawFlat(state, before);
   const v = state.view;
   if (v.over && !before?.view.over && before) {
     for (const [id, figure] of figures) figure.player.react(v.winner === -2 ? 'hop' : sideOf(state, id) === v.winner ? 'cheer' : 'sad');
@@ -288,6 +390,18 @@ function show(state: TableState, before: TableState | null): void {
 
 const client = new TableClient(aiko, { key: 'reversi', text, show, news: homeNews });
 
+// ---- «2D / 3D» ------------------------------------------------------------------------
+
+const viewButton = document.querySelector<HTMLButtonElement>('#view')!;
+drawViewButton(viewButton, mode, text);
+viewButton.addEventListener('click', () => {
+  sounds.unlock();
+  mode = switchView('reversi', mode);
+  document.body.dataset.view = mode;
+  drawViewButton(viewButton, mode, text);
+  if (client.current) show(client.current, client.current);
+});
+
 // ---- taps -----------------------------------------------------------------------------------
 
 const ray = new THREE.Raycaster();
@@ -295,7 +409,7 @@ const pointer = new THREE.Vector2();
 
 canvas.addEventListener('pointerup', (event) => {
   const state = client.current;
-  if (!state || !myTurn(state)) return;
+  if (mode !== '3d' || !state || !myTurn(state)) return;
   sounds.unlock();
   const rect = canvas.getBoundingClientRect();
   pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
@@ -305,13 +419,12 @@ canvas.addEventListener('pointerup', (event) => {
   const seen = cellAt(hit.point.x, hit.point.z, TILE);
   if (!seen) return;
   const cell: [number, number] = mySide(state) === 0 ? seen : [SIZE - 1 - seen[0], SIZE - 1 - seen[1]];
-  if (canPlace(state, cell)) void client.send({ op: 'act', seat: state.me, action: 'place', cell });
+  place(cell);
 });
 
 // ---- the loop -------------------------------------------------------------------------------
 
 const clock = new THREE.Clock();
-const projected = new THREE.Vector3();
 const FLIP_S = 0.35;
 
 function loop(): void {
@@ -334,16 +447,16 @@ function loop(): void {
       flips.splice(i, 1);
     }
   }
-  for (const figure of figures.values()) {
-    figure.player.update(dt, 0, 0, 0);
-    projected.copy(figure.at).setY(0.95).project(camera);
-    placeLabel(figure.label, ((projected.x + 1) / 2) * window.innerWidth, ((1 - projected.y) / 2) * window.innerHeight);
-  }
+  // The flat view draws nothing here: the 3D table rests until it is shown again.
+  if (mode !== '3d') return;
+  for (const figure of figures.values()) figure.player.update(dt, 0, 0, 0);
   renderer.render(scene, camera);
 }
 
 document.title = text('Reversi');
 document.querySelector('#boot')?.remove();
+resize();
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => placePanels()).observe(document.querySelector('.hud')!);
 // One frame that throws must not stop the table (aisuka M198).
 everyFrame(loop);
 client.run();

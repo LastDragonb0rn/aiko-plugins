@@ -8,9 +8,9 @@
     font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
   #stage { position: fixed; inset: 0; }
   #board { width: 100%; height: 100%; display: block; touch-action: none; }
-  .hud { position: fixed; left: 16px; right: 16px; top: 14px; display: flex; align-items: center; gap: 12px;
-    pointer-events: none; }
-  #status { padding: 8px 16px; border-radius: 999px; background: color-mix(in srgb, var(--panel, #16171a) 88%, transparent);
+  .hud { position: fixed; left: 16px; right: 120px; top: 14px; display: flex; align-items: center; gap: 4px 12px;
+    flex-wrap: wrap; pointer-events: none; }
+  #status { padding: 8px 16px; border-radius: 18px; box-sizing: border-box; max-width: 100%; overflow-wrap: anywhere; background: color-mix(in srgb, var(--panel, #16171a) 88%, transparent);
     font-weight: 600; }
   #moves { color: var(--muted, #8c8d94); font-variant-numeric: tabular-nums; overflow: hidden; white-space: nowrap; }
   .actions { position: fixed; right: 16px; bottom: 16px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: calc(100% - 32px); }
@@ -18,6 +18,42 @@
     background: color-mix(in srgb, var(--text, #e9e9ec) 8%, var(--panel, #16171a)); color: var(--text, #e9e9ec); }
   .actions button:active { transform: scale(0.97); }
   .actions button[aria-pressed="false"] { color: var(--muted, #8c8d94); }
+  /* «2D / 3D» (roadmap 6.5.7), top right as on every table game. */
+  .tools { position: fixed; right: 16px; top: 14px; }
+  #view { border: 0; border-radius: 999px; padding: 10px 16px; min-height: 44px; font: inherit; cursor: pointer;
+    background: color-mix(in srgb, var(--text, #e9e9ec) 8%, var(--panel, #16171a)); color: var(--text, #e9e9ec); }
+  #view span.on { font-weight: 700; color: var(--text, #e9e9ec); }
+  #view span:not(.on) { color: var(--muted, #8c8d94); }
+  /* The thin «who is winning» bar under the hint, never on the board. */
+  #lead { position: fixed; left: 16px; right: 16px; max-width: 560px; top: 64px; display: flex; align-items: center; gap: 8px; font-size: 12px;
+    font-variant-numeric: tabular-nums; color: var(--muted, #8c8d94); pointer-events: none; }
+  #lead[hidden] { display: none; }
+  #lead b { min-width: 2ch; text-align: center; font-weight: 600; color: var(--text, #e9e9ec); }
+  #lead .track { flex: 1; height: 4px; border-radius: 2px; overflow: hidden;
+    background: color-mix(in srgb, var(--text, #e9e9ec) 16%, transparent); }
+  #lead .track i { display: block; height: 100%; background: var(--text, #e9e9ec); transition: width 0.4s; }
+  /* The flat board: seen from above, the person's side at the bottom, every square a button. */
+  #flat { position: fixed; left: 0; right: 0; display: none; justify-content: center; align-items: center; }
+  body[data-view="flat"] #flat { display: flex; }
+  body[data-view="flat"] #stage { visibility: hidden; }
+  .grid { display: grid; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 6px #3b2316; }
+  .sq { position: relative; box-sizing: border-box; margin: 0; padding: 0; border: 0; border-radius: 0; min-width: 0;
+    background: #d9b07a; color: inherit; font: inherit; }
+  .sq.dark { background: #6e4326; }
+  button.sq { cursor: pointer; }
+  button.sq:disabled { cursor: default; }
+  .sq.last { background: #8a5a33; }
+  .sq .coord { position: absolute; font-size: 10px; line-height: 1; color: rgba(255, 245, 230, 0.7); pointer-events: none; }
+  .sq .file { right: 3px; bottom: 2px; }
+  .sq .rank { left: 3px; top: 2px; }
+  .sq:not(.dark) .coord { color: rgba(60, 35, 20, 0.7); }
+  .piece { position: absolute; inset: 12%; border-radius: 50%; pointer-events: none; }
+  .piece.w { background: radial-gradient(circle at 40% 35%, #f7f1e4, #d8cdb8); box-shadow: 0 2px 3px rgba(0,0,0,0.45), inset 0 0 0 3px #b9ab94; }
+  .piece.b { background: radial-gradient(circle at 40% 35%, #4a413c, #1f1a18); box-shadow: 0 2px 3px rgba(0,0,0,0.55), inset 0 0 0 3px #0f0d0c; }
+  .piece.king::after { content: ""; position: absolute; inset: 28%; border-radius: 50%; border: 3px solid #c9a23a; }
+  .sq.can .piece { outline: 2px solid rgba(255, 255, 255, 0.55); outline-offset: 2px; }
+  .sq.picked .piece { outline: 3px solid #ffffff; outline-offset: 2px; }
+  .sq.to::after { content: ""; position: absolute; inset: 34%; border-radius: 50%; background: rgba(255, 255, 255, 0.7); }
   /* Shown at once, before the big script runs and the first frame is drawn
      (several seconds on a slow phone, which showed plain black: M106). */
   #boot { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; }
@@ -30,7 +66,10 @@
 <body>
 <div id="stage"><canvas id="board"></canvas></div>
 <div id="boot" aria-hidden="true"></div>
+<div id="flat"></div>
 <div class="hud"><span id="status">…</span><span id="moves"></span></div>
+<div class="tools"><button type="button" id="view" data-aiko="view"></button></div>
+<div id="lead" hidden></div>
 <div class="actions"><button type="button" data-walk data-aiko="animations"></button><button type="button" data-sound data-aiko="sound"></button><button type="button" data-new="white" data-aiko="new_white"></button><button type="button" data-new="black" data-aiko="new_black"></button></div>
 <script type="module">/*BUNDLE*/</script>
 </body>

@@ -1,4 +1,5 @@
 /** The page's few words in English, Ukrainian, Russian, Spanish and Japanese (`aiko.lang`). */
+import { VIEW_WORDS } from '../../_table/view.ts';
 
 const WORDS: Record<string, { uk: string; ru: string; es: string; ja: string }> = {
   'Your move': { uk: 'Ваш хід', ru: 'Ваш ход', es: 'Su turno', ja: 'あなたの番です' },
@@ -15,6 +16,11 @@ const WORDS: Record<string, { uk: string; ru: string; es: string; ja: string }> 
   'she won (the person resigned)': { uk: 'Ви здалися', ru: 'Вы сдались', es: 'Se ha rendido', ja: '投了しました' },
   'New game: I play white': { uk: 'Нова гра: я білими', ru: 'Новая игра: я белыми', es: 'Nueva partida: juego con blancas', ja: '新しいゲーム：私が白' },
   'New game: I play black': { uk: 'Нова гра: я чорними', ru: 'Новая игра: я чёрными', es: 'Nueva partida: juego con negras', ja: '新しいゲーム：私が黒' },
+  // The «who is winning» bar and the flat board (roadmap 6.5.7).
+  'Pieces left: yours {mine}, hers {theirs}': { uk: 'Шашок лишилося: ваших {mine}, її {theirs}', ru: 'Шашек осталось: ваших {mine}, её {theirs}', es: 'Piezas restantes: suyas {mine}, de ella {theirs}', ja: '残りの駒：あなた {mine}、相手 {theirs}' },
+  'Your move: tap a piece, then a lit square': { uk: 'Ваш хід: торкніться шашки, потім підсвіченої клітинки', ru: 'Ваш ход: коснитесь шашки, потом подсвеченной клетки', es: 'Su turno: toque una pieza y luego una casilla marcada', ja: 'あなたの番です：駒をタップしてから、印のあるマスをタップしてください' },
+  'Your move: you must take; tap a piece, then a lit square': { uk: 'Ваш хід: треба бити; торкніться шашки, потім підсвіченої клітинки', ru: 'Ваш ход: нужно бить; коснитесь шашки, потом подсвеченной клетки', es: 'Su turno: debe capturar; toque una pieza y luego una casilla marcada', ja: 'あなたの番です：取らなければなりません。駒をタップしてから、印のあるマスをタップしてください' },
+  ...VIEW_WORDS,
 };
 
 const ENGLISH: Record<string, string> = {
@@ -26,7 +32,17 @@ const ENGLISH: Record<string, string> = {
 
 export const KEYS = [...Object.keys(WORDS)];
 
-export function text(key: string, lang = (globalThis as { aiko?: { lang?: string } }).aiko?.lang): string {
+export function text(
+  key: string,
+  lang: string | undefined | Record<string, string | number> = (globalThis as { aiko?: { lang?: string } }).aiko?.lang,
+  values: Record<string, string | number> = {}
+): string {
+  // `text(key, values)` too, as the shared table code calls it.
+  if (lang && typeof lang === 'object') {
+    values = lang;
+    lang = (globalThis as { aiko?: { lang?: string } }).aiko?.lang;
+  }
   const l = lang === 'uk' || lang === 'ru' || lang === 'es' || lang === 'ja' ? lang : 'en';
-  return l === 'en' ? (ENGLISH[key] ?? key) : (WORDS[key]?.[l] ?? ENGLISH[key] ?? key);
+  const raw = l === 'en' ? (ENGLISH[key] ?? key) : (WORDS[key]?.[l] ?? ENGLISH[key] ?? key);
+  return raw.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''));
 }

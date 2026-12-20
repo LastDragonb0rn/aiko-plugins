@@ -1,5 +1,6 @@
 /** The nardy board's own words in English, Ukrainian, Russian, Spanish and Japanese (`aiko.lang`); the lobby's are shared. */
 import { makeText, type Words } from '../../_table/words.ts';
+import { VIEW_WORDS } from '../../_table/view.ts';
 
 const WORDS: Words = {
   Nardy: { uk: 'Нарди', ru: 'Нарды', es: 'Backgammon', ja: 'バックギャモン' },
@@ -16,6 +17,16 @@ const WORDS: Words = {
   'Mars!': { uk: 'Марс!', ru: 'Марс!', es: '¡Mars!', ja: 'マーズ！' },
   'Pips: {n}': { uk: 'Очок до кінця: {n}', ru: 'Очков до конца: {n}', es: 'Puntos: {n}', ja: 'ピップ：{n}' },
   'Off: {n}': { uk: 'Викинуто: {n}', ru: 'Выброшено: {n}', es: 'Fuera: {n}', ja: '上がり：{n}' },
+  // The flat board and the «who is winning» bar (roadmap 6.5.7).
+  'Bear off': { uk: 'Викинути', ru: 'Выбросить', es: 'Sacar', ja: '上がる' },
+  'Pips to go: yours {mine}, theirs {theirs} (fewer is better)': {
+    uk: 'Очок до кінця: ваших {mine}, їхніх {theirs} (менше — краще)',
+    ru: 'Очков до конца: ваших {mine}, их {theirs} (меньше — лучше)',
+    es: 'Puntos por recorrer: suyos {mine}, de ellos {theirs} (menos es mejor)',
+    ja: '残りピップ：あなた {mine}、相手 {theirs}（少ないほど有利）',
+  },
+  'Point {n}': { uk: 'Пункт {n}', ru: 'Пункт {n}', es: 'Punta {n}', ja: 'ポイント {n}' },
+  ...VIEW_WORDS,
 };
 
 const made = makeText(WORDS);

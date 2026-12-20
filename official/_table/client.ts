@@ -254,15 +254,22 @@ export class TableClient {
 /**
  * The status line ends where the buttons at the top right begin, however wide
  * their words are: in Japanese «サウンド：オン» is wider than the fixed gap
- * left for it, and the hint ran under it (aisuka M238).
+ * left for it, and the hint ran under it (aisuka M238). A hint that stands
+ * below the buttons (reversi and nardy on a phone) keeps its full width.
  */
 export function keepHudClear(doc: Document | undefined = globalThis.document, win: Window | undefined = globalThis.window): void {
   const hud = doc?.querySelector<HTMLElement>('.hud');
   const tools = doc?.querySelector<HTMLElement>('.tools');
   if (!hud || !tools || !win || typeof tools.getBoundingClientRect !== 'function') return;
   const fit = () => {
-    const left = tools.getBoundingClientRect().left;
-    if (left > 0) hud.style.right = `${Math.max(16, win.innerWidth - left + 8)}px`;
+    const box = tools.getBoundingClientRect();
+    // A page that puts the hint under the buttons on a phone gives it the full width (roadmap 6.5.7).
+    const hudTop = typeof (hud as any).getBoundingClientRect === 'function' ? hud.getBoundingClientRect().top : -1;
+    if (box.bottom !== undefined && hudTop >= box.bottom) {
+      hud.style.right = '';
+      return;
+    }
+    if (box.left > 0) hud.style.right = `${Math.max(16, win.innerWidth - box.left + 8)}px`;
   };
   fit();
   win.addEventListener('resize', fit);
