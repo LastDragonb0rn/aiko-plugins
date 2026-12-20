@@ -82,6 +82,20 @@ class DominoesGame(TableGame):
     def finished(self):
         return self.game is None or self.game.over
 
+    def outcome(self):
+        """Who won the round, per seat, for the players' ratings (SDK 1.25).
+
+        One seat out first wins; a blocked round shared by fewest pips is a draw among them.
+        """
+        g = self.game
+        if g is None or not g.over or not g.winners:
+            return None
+        shared = len(g.winners) > 1
+        return {
+            s.id: ("draw" if shared else "win") if s.id in g.winners else "loss"
+            for s in self.table.seats
+        }
+
     def bot_move(self, view, seat, legal):
         return dominoes_move(view, seat, legal, self.rng)
 

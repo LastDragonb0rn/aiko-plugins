@@ -3,7 +3,7 @@
 [plugin]
 id = "dominoes"
 name = "Dominoes"
-version = "1.2.2"
+version = "1.2.3"
 author = "aiko"
 description = "Dominoes with friends and companions: two to four players, each with their own hidden hand; a friend joins from their own Aiko app over the home network or Hamachi."
 aiko_api = ">=1.21,<2.0"
@@ -13,5 +13,7 @@ kind = "code"
 server = "dominoes_game:register"
 
 [permissions]
+# Who won each game, for the players' ratings (SDK 1.25); kept on this Core only.
+memory = ["games"]
 # Her own model chooses each of her moves (SDK 1.24); the bot only stands in when her brain is out.
 brain = ["play"]

@@ -107,6 +107,19 @@ class Battleship(TableGame):
     def finished(self):
         return self.battle is None or self.battle.over
 
+    def outcome(self):
+        """Who won, per seat, for the players' ratings (SDK 1.25)."""
+        g = self.battle
+        if g is None or not g.over:
+            return None
+        out = {}
+        for s in self.table.seats:
+            side = g.side_of(s.id)
+            if side < 0:
+                continue
+            out[s.id] = "draw" if g.winner == -2 else "win" if g.winner == side else "loss"
+        return out
+
     def bot_move(self, view, seat, legal):
         return fire_move(view, seat, legal, self.rng)
 
