@@ -4,6 +4,12 @@
  * and set it down. The game itself lives in the chess plugin on Core
  * (`official/chess/server`); this page shows it and sends the
  * person's moves with `aiko.call`.
+ *
+ * «2D / 3D» (roadmap 6.5.7): a phone held upright starts on the flat board,
+ * seen from above with squares a finger can hit (tap a piece, then a lit
+ * square); a tablet and a PC start in 3D. The choice is kept per device.
+ * On the flat view the «who is winning» side bar becomes a thin bar under
+ * the hint, the same numbers in the same colours.
  */
 
 import * as THREE from 'three';
@@ -25,6 +31,8 @@ import { boardPlayers } from './player';
 import type { Player } from './player';
 import { text } from './words';
 import { showBar } from './winbar';
+import { chosenView, drawLead, drawViewButton, switchView, type ViewMode } from '../../_table/view.ts';
+import { chooseMove, displayOrder, isDark, isWhitePiece, lastMoveSquares, movable, nameOf, pieceSvg, shares, squareSize, targets } from './flat';
 
 declare global {
   interface Window {
@@ -63,6 +71,9 @@ interface GameState {
   bar?: boolean;
   white_share?: number | null;
 }
+
+let mode: ViewMode = chosenView('chess', window.innerWidth, window.innerHeight);
+document.body.dataset.view = mode;
 
 const POLL_MS = 1500;
 const WALK_SPEED = 3.2;
@@ -667,8 +678,11 @@ function drawFrame(): void {
     actor.player.update(dt, actor.speed, actor.lift, actor.bend);
   }
   moveShards(dt);
-  controls.update();
-  renderer.render(scene, camera);
+  // The flat board draws nothing here: the 3D table rests until it is shown again.
+  if (mode === '3d') {
+    controls.update();
+    renderer.render(scene, camera);
+  }
   // The first frames compile the shaders; the spinner goes once the board is up (M106).
   if (++framesDrawn === 2) document.getElementById('boot')?.remove();
 }
@@ -680,6 +694,7 @@ function resize(): void {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   fitCamera();
+  drawFlat();
 }
 window.addEventListener('resize', resize);
 
@@ -714,12 +729,120 @@ function showStatus(): void {
     : busy
       ? '…'
       : yourTurn
-        ? text(state.check ? 'Check! Your move' : 'Your move')
+        ? text(yourMoveWords(!!state.check))
         : text('Thinking…');
   // Said plainly when the engine had to move for her (roadmap 6.5.5).
   const hers = [...state.moves].reverse().find((m) => m.by === 'her');
   if (hers?.engine && !state.result) status.textContent += ' · ' + text('The engine made this move');
-  history.textContent = state.moves.slice(-8).map((m) => m.san).join('  ');
+  // A phone has room for the last few only; the newest must never be cut off.
+  history.textContent = state.moves.slice(window.innerWidth < 520 ? -4 : -8).map((m) => m.san).join('  ');
+  drawFlat();
+}
+
+function yourMoveWords(check: boolean): string {
+  if (mode === 'flat') return check ? 'Check! Tap a piece, then a lit square' : 'Your move: tap a piece, then a lit square';
+  return check ? 'Check! Your move' : 'Your move';
+}
+
+// ---- the flat board (roadmap 6.5.7) ----------------------------------------------------
+
+const flat = document.querySelector<HTMLDivElement>('#flat')!;
+const lead = document.querySelector<HTMLDivElement>('#lead')!;
+
+/** The thin bar just under the hint; the flat board between it and the buttons. */
+function placePanels(): void {
+  const hud = document.querySelector('.hud')!.getBoundingClientRect();
+  const tools = document.querySelector('.tools')!.getBoundingClientRect();
+  const under = Math.max(hud.bottom, tools.bottom) + 8;
+  lead.style.top = `${under}px`;
+  const top = lead.hidden ? under : under + lead.getBoundingClientRect().height;
+  const actions = document.querySelector('.actions')!.getBoundingClientRect();
+  flat.style.top = `${top + 14}px`;
+  flat.style.bottom = `${window.innerHeight - actions.top + 14}px`;
+}
+
+/** What the flat board was last drawn from: the poll brings the same state every 1.5 s. */
+let flatDrawn = '';
+
+function drawFlat(): void {
+  placePanels();
+  if (mode !== 'flat' || !state) {
+    flat.innerHTML = '';
+    flatDrawn = '';
+    return;
+  }
+  const box = flat.getBoundingClientRect();
+  const size = squareSize(box.width - 24, box.height);
+  // Drawn again only when something on it changed: a square rebuilt under a
+  // finger between its press and its release would lose the tap.
+  const drawn = JSON.stringify([size, state.squares, state.legal, state.moves.length, state.result, state.her_white, selected, busy]);
+  if (drawn === flatDrawn && flat.firstChild) return;
+  flatDrawn = drawn;
+  flat.innerHTML = '';
+  const yourTurn = !state.result && !busy && state.white_to_move !== state.her_white;
+  const legal = yourTurn ? state.legal : [];
+  const can = movable(legal);
+  const to = targets(legal, selected);
+  const last = lastMoveSquares(state.moves);
+  const personWhite = !state.her_white;
+  const grid = document.createElement('div');
+  grid.className = 'grid';
+  grid.style.setProperty('--sq', `${size}px`);
+  grid.style.gridTemplateColumns = `repeat(8, ${size}px)`;
+  grid.style.gridTemplateRows = `repeat(8, ${size}px)`;
+  displayOrder(personWhite).forEach((square, i) => {
+    const node = document.createElement('button');
+    node.type = 'button';
+    node.className = 'sq';
+    node.dataset.square = String(square);
+    node.dataset.noRipple = '';
+    const name = nameOf(square);
+    node.setAttribute('aria-label', name);
+    if (isDark(square)) node.classList.add('dark');
+    if (last.has(square)) node.classList.add('last');
+    if (i >= 56) node.append(coord('file', name[0]));
+    if (i % 8 === 0) node.append(coord('rank', name.slice(1)));
+    const code = state!.squares[square];
+    if (code) {
+      const piece = document.createElement('span');
+      piece.className = 'pc';
+      piece.innerHTML = pieceSvg(code);
+      node.append(piece);
+      // The king in check: the side to move is yours.
+      if (state!.check && !state!.result && code.toLowerCase() === 'k' && isWhitePiece(code) === state!.white_to_move) node.classList.add('check');
+    }
+    if (selected === square) node.classList.add('picked');
+    else if (selected === null && can.has(square)) node.classList.add('can');
+    if (to.has(square)) node.classList.add('to');
+    if (to.has(square) && code) node.classList.add('taking');
+    node.disabled = !(can.has(square) || to.has(square) || selected === square);
+    node.addEventListener('click', () => {
+      sounds.unlock();
+      tapSquare(square);
+    });
+    grid.append(node);
+  });
+  flat.append(grid);
+}
+
+function coord(kind: string, value: string): HTMLSpanElement {
+  const mark = document.createElement('span');
+  mark.className = `coord ${kind}`;
+  mark.textContent = value;
+  return mark;
+}
+
+/** The bar under the hint on the flat view: your chance left, hers right, from the side bar's numbers. */
+function drawLeadBar(game: GameState): void {
+  const share = barOn ? game.white_share : null;
+  lead.hidden = mode !== 'flat' || typeof share !== 'number';
+  if (typeof share === 'number' && !lead.hidden) {
+    const numbers = shares(share, !game.her_white);
+    lead.classList.toggle('white', !game.her_white);
+    lead.classList.toggle('black', game.her_white);
+    drawLead(lead, numbers.mine, numbers.theirs, text('Chance of winning: yours {mine}%, hers {theirs}%', { mine: String(numbers.mine), theirs: String(numbers.theirs) }));
+  }
+  placePanels();
 }
 
 /** The move count at which the last check chimed, so a poll does not repeat it. */
@@ -728,6 +851,11 @@ let checkShown = -1;
 /** The moves shown one by one, in order, whenever the plugin's answers arrive. */
 const replay = new Replay<Move>({
   animate: async (move) => {
+    // The flat board shows the move at once: no walk, no carry, only the sound.
+    if (mode === 'flat') {
+      sounds.play(move.took ? 'shatter' : 'place', 0.7);
+      return;
+    }
     // She takes a moment over her move, as a person would.
     if (move.by === 'her') await wait(THINK_MS[0] + Math.random() * (THINK_MS[1] - THINK_MS[0]));
     await animateMove(move.by === 'her' ? actors.her : actors.you, move);
@@ -803,7 +931,7 @@ async function refresh(): Promise<void> {
 const pointer = new THREE.Vector2();
 const ray = new THREE.Raycaster();
 canvas.addEventListener('pointerup', (event) => {
-  if (!state || busy || state.result || state.white_to_move === state.her_white) return;
+  if (mode !== '3d') return;
   const box = canvas.getBoundingClientRect();
   pointer.set(((event.clientX - box.left) / box.width) * 2 - 1, -((event.clientY - box.top) / box.height) * 2 + 1);
   ray.setFromCamera(pointer, camera);
@@ -812,15 +940,23 @@ canvas.addEventListener('pointerup', (event) => {
   let node: THREE.Object3D | null = hit.object;
   while (node && node.userData.square === undefined) node = node.parent;
   if (!node) return;
-  const square = node.userData.square as number;
-  const name = (sq: number) => String.fromCharCode(97 + (sq % 8)) + (Math.floor(sq / 8) + 1);
+  tapSquare(node.userData.square as number);
+});
+
+/**
+ * A tap on a square, on either view: a piece that can move is picked (its
+ * squares light up), a lit square plays the move, anything else drops it.
+ */
+function tapSquare(square: number): void {
+  if (!state || busy || state.result || state.white_to_move === state.her_white) return;
+  const name = nameOf;
   if (selected !== null) {
-    const options = state.legal.filter((m) => m.startsWith(name(selected!) + name(square)));
     // A pawn reaching the last rank becomes a queen.
-    const uci = options.find((m) => m.length === 4 || m.endsWith('q'));
+    const uci = chooseMove(state.legal, selected, square);
     clearMarks();
     const from = selected;
     selected = null;
+    drawFlat();
     if (uci) {
       const ticket = replay.ticket();
       // An answer that fails or never comes leaves nothing pending: the poll goes on.
@@ -837,6 +973,20 @@ canvas.addEventListener('pointerup', (event) => {
   selected = square;
   mark(square, 0.6);
   mine.forEach((m) => mark(squareOf(m.slice(2, 4)), 0.36));
+  drawFlat();
+}
+
+// ---- «2D / 3D» ------------------------------------------------------------------------
+
+const viewButton = document.querySelector<HTMLButtonElement>('#view')!;
+drawViewButton(viewButton, mode, text);
+viewButton.addEventListener('click', () => {
+  sounds.unlock();
+  mode = switchView('chess', mode);
+  document.body.dataset.view = mode;
+  drawViewButton(viewButton, mode, text);
+  if (state) drawLeadBar(state);
+  showStatus();
 });
 
 const walkButton = document.querySelector<HTMLButtonElement>('[data-walk]')!;
@@ -878,6 +1028,7 @@ function drawBar(game: GameState): void {
   const share = barOn ? game.white_share : null;
   const white = typeof share === 'number' ? share : 50;
   showBar(barView, share, !game.her_white, text('White {white}%, black {black}%', { white: String(white), black: String(100 - white) }), text);
+  drawLeadBar(game);
 }
 const barButton = document.querySelector<HTMLButtonElement>('[data-bar]')!;
 function showBarButton(): void {
@@ -919,6 +1070,11 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-new]'))
 // sat inside the board, and a pawn filled the screen for seconds (M67).
 placeHomes(true);
 resize();
+if (typeof ResizeObserver !== 'undefined') {
+  const watch = new ResizeObserver(() => drawFlat());
+  watch.observe(document.querySelector('.hud')!);
+  watch.observe(document.querySelector('.actions')!);
+}
 // One frame that throws must not stop the board (M198).
 everyFrame(drawFrame);
 void refresh();
