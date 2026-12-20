@@ -42,7 +42,7 @@ def fire_move(view: dict, seat: str, legal: dict, rng: random.Random) -> dict | 
 
 
 def cell_name(cell: list[int]) -> str:
-    """"Д5" as players say it: column letter (Russian board) and row number."""
+    """ "Д5" as players say it: column letter (Russian board) and row number."""
     letters = "АБВГДЕЖЗИК"
     r, c = cell
     return f"{letters[c]}{r + 1}" if 0 <= c < SIZE else "?"

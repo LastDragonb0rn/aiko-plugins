@@ -41,7 +41,9 @@ def place_fleet(rng: random.Random) -> list[list[Cell]]:
                 r = rng.randrange(SIZE - (length - 1 if down else 0))
                 c = rng.randrange(SIZE - (0 if down else length - 1))
                 cells = [(r + i, c) if down else (r, c + i) for i in range(length)]
-                if any(x in taken for x in cells) or any(x in taken for x in around(cells)):
+                if any(x in taken for x in cells) or any(
+                    x in taken for x in around(cells)
+                ):
                     continue
                 ships.append(cells)
                 taken.update(cells)
@@ -62,8 +64,12 @@ def fleet_problems(ships: list[list[Cell]]) -> str:
             return "a ship is off the sea"
         rows = {r for r, _ in s}
         cols = {c for _, c in s}
-        straight = (len(rows) == 1 and sorted(c for _, c in s) == list(range(min(cols), min(cols) + len(s)))) or (
-            len(cols) == 1 and sorted(r for r, _ in s) == list(range(min(rows), min(rows) + len(s)))
+        straight = (
+            len(rows) == 1
+            and sorted(c for _, c in s) == list(range(min(cols), min(cols) + len(s)))
+        ) or (
+            len(cols) == 1
+            and sorted(r for r, _ in s) == list(range(min(rows), min(rows) + len(s)))
         )
         if not straight:
             return "a ship must be a straight line"
@@ -91,7 +97,7 @@ class Sea:
         return all(self.sunk(s) for s in self.ships)
 
     def fire(self, cell: Cell) -> str:
-        """"miss", "hit" or "sunk"; ValueError for a cell already known."""
+        """ "miss", "hit" or "sunk"; ValueError for a cell already known."""
         r, c = cell
         if not (0 <= r < SIZE and 0 <= c < SIZE):
             raise ValueError("that cell is off the sea")
@@ -111,7 +117,12 @@ class Sea:
         hits = [list(x) for x in sorted(self.shots) if self.ship_at(x)]
         misses = [list(x) for x in sorted(self.shots) if not self.ship_at(x)]
         sunk = [[list(x) for x in s] for s in self.ships if self.sunk(s)]
-        out = {"hits": hits, "misses": misses, "cleared": [list(x) for x in sorted(self.cleared)], "sunk": sunk}
+        out = {
+            "hits": hits,
+            "misses": misses,
+            "cleared": [list(x) for x in sorted(self.cleared)],
+            "sunk": sunk,
+        }
         if own:
             out["ships"] = [[list(x) for x in s] for s in self.ships]
         out["left"] = sum(1 for s in self.ships if not self.sunk(s))
@@ -153,7 +164,9 @@ class Battle:
         if not self.started:
             # Each side's first seat sets the ships or says ready.
             return [self.sides[i][0] for i in (0, 1) if not self.ready[i]]
-        return [self.sides[self.turn][self.shooter[self.turn] % len(self.sides[self.turn])]]
+        return [
+            self.sides[self.turn][self.shooter[self.turn] % len(self.sides[self.turn])]
+        ]
 
     def legal(self, seat: str) -> dict:
         if seat not in self.waiting():
@@ -162,7 +175,11 @@ class Battle:
             return {"shuffle": True, "ready": True}
         sea = self.seas[1 - self.turn]
         known = sea.shots | sea.cleared
-        return {"fire": [[r, c] for r in range(SIZE) for c in range(SIZE) if (r, c) not in known]}
+        return {
+            "fire": [
+                [r, c] for r in range(SIZE) for c in range(SIZE) if (r, c) not in known
+            ]
+        }
 
     def act(self, seat: str, move: dict, rng: random.Random) -> str:
         side = self.side_of(seat)
@@ -193,6 +210,29 @@ class Battle:
             self.turn = 1 - side
         return result
 
+    def standing(self, side: int) -> dict:
+        """How a side's fleet stands, as both sides know it: ships afloat, decks not yet hit."""
+        sea = self.seas[side]
+        hit = sum(1 for x in sea.shots if sea.ship_at(x))
+        wounded = sum(
+            1 for s in sea.ships if not sea.sunk(s) and any(x in sea.shots for x in s)
+        )
+        return {
+            "afloat": sum(1 for s in sea.ships if not sea.sunk(s)),
+            "ships": len(sea.ships),
+            "decks_left": sum(FLEET) - hit,
+            "decks": sum(FLEET),
+            "wounded": wounded,
+        }
+
+    def lead(self, side: int) -> float:
+        """Who is ahead for `side`, -1 (all but lost) to 1 (all but won): decks left on each side."""
+        if self.over:
+            return 1.0 if self.winner == side else -1.0
+        mine = self.standing(side)["decks_left"]
+        theirs = self.standing(1 - side)["decks_left"]
+        return round((mine - theirs) / sum(FLEET), 3)
+
     def view(self, mine: set[str]) -> dict:
         my_sides = {self.side_of(s) for s in mine} - {-1}
         # The game is over: both fleets are shown.
@@ -203,4 +243,6 @@ class Battle:
             "turn": self.turn,
             "last": self.last,
             "winner": self.winner,
+            "standing": [self.standing(0), self.standing(1)],
+            "lead": [self.lead(0), self.lead(1)],
         }
