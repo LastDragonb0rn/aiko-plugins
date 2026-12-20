@@ -154,6 +154,14 @@ test('the flat view: cells big on a phone, buttons a finger wide', () => {
   assert.match(html, /\.fire-row button \{ min-width: 48px; min-height: 48px; \}/);
 });
 
+test('an upright phone keeps the seas stacked when the hint grows (M326)', () => {
+  // The area under a three-line hint is as wide as it is tall: still one sea over the other.
+  const squeezed = flatLayout(378, 380, 22, true);
+  assert.ok(squeezed.stacked);
+  assert.ok(squeezed.cell > squeezed.small);
+  assert.match(main, /flatLayout\(rect\.width - 12, rect\.height, 22, window\.innerWidth < window\.innerHeight\)/);
+});
+
 test('a flat sea shows ships, hits, misses, sunk ships and the cleared cells around them', () => {
   const marks = cellMarks({ ships: [[[0, 0], [0, 1]], [[5, 5]]], hits: [[0, 0], [5, 5]], misses: [[9, 9]], cleared: [[4, 4]], sunk: [[[5, 5]]] });
   assert.equal(marks.get('0,0'), 'hit');
