@@ -3,7 +3,7 @@
 [plugin]
 id = "battleship"
 name = "Battleship"
-version = "1.2.1"
+version = "1.2.2"
 author = "aiko"
 description = "Battleship with friends and companions: you against her, or your side against a friend's, who joins from their own Aiko app over the home network or Hamachi, alone or with their companion."
 aiko_api = ">=1.22,<2.0"
@@ -13,5 +13,7 @@ kind = "code"
 server = "battleship_game:register"
 
 [permissions]
+# Who won each game, for the players' ratings (SDK 1.25); kept on this Core only.
+memory = ["games"]
 # Her own model chooses each of her moves (SDK 1.24); the bot only stands in when her brain is out.
 brain = ["play"]

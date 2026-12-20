@@ -144,6 +144,13 @@ class Poker(SeesTheTable, TableGame):
     def finished(self):
         return self.engine is None or bool(self.engine.winner)
 
+    def outcome(self):
+        """The one who won every chip wins, the rest lose (SDK 1.25)."""
+        e = self.engine
+        if e is None or not e.winner:
+            return None
+        return {s.id: "win" if s.id == e.winner else "loss" for s in self.table.seats}
+
     def bot_move(self, view, seat, legal):
         return holdem_move(view, seat, legal, self.rng)
 
@@ -262,6 +269,16 @@ class DurakGame(SeesTheTable, TableGame):
 
     def finished(self):
         return self.engine is None or self.engine.over
+
+    def outcome(self):
+        """The durak loses, everyone out of cards wins; nobody left with cards is a draw (SDK 1.25)."""
+        e = self.engine
+        if e is None or not e.over:
+            return None
+        return {
+            s.id: ("draw" if not e.durak else "loss" if s.id == e.durak else "win")
+            for s in self.table.seats
+        }
 
     def bot_move(self, view, seat, legal):
         return durak_move(view, seat, legal, self.rng)

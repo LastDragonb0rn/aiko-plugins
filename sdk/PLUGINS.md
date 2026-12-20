@@ -353,6 +353,17 @@ SDK 1.8 lets a plugin bring an app of its own into the Aiko app:
   waiting on her, and the page's poll shows her moves (`settled()` waits
   for them in tests).
 
+- **Who won, for the players' ratings** (SDK 1.25, permission
+  `memory = ["games"]`): `await ctx.record_game(game, players)` keeps one
+  finished game in Core's own memory, each seat as `{"name", "role",
+  "outcome"}` (role `owner`, `her`, `friend`, `companion`; outcome `win`,
+  `loss`, `draw`). Core finds the person behind the owner's seat and a
+  friend's (by name or alias). A `TableGame` does it by itself once
+  `finished()` turns true, when its `outcome()` returns `{seat: outcome}`
+  (the default None keeps nothing). The hub shows a person's record at
+  `GET /api/hub/games/score?person=<id>` (hers with `?her=1`) and the last
+  games at `/api/hub/games/recent`.
+
 A page with code of its own keeps its source in the plugin's `page/` folder,
 with a `package.json` whose `build` script writes the one built HTML file
 into `server/` (the registry's release workflow runs it before packing). The

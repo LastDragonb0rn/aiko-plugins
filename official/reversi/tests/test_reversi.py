@@ -276,3 +276,32 @@ def test_the_end_of_the_game_names_the_winner_and_the_final_score():
     g.act(seat, {"cell": [0, 2]})
     text = game.situation("guest:a1" if g.side_of("guest:a1") == 0 else "owner")
     assert text.endswith("The game is over: your side won, 3:1.") and ": 1 disc." in text
+
+
+class _Kept(_Told):
+    def __init__(self):
+        super().__init__()
+        self.kept = []
+
+    async def record_game(self, game, players):
+        self.kept.append((game, players))
+        return 1
+
+
+def test_a_finished_game_is_kept_for_the_ratings():
+    """SDK 1.25 (aisuka D185): the table reports who won when the game ends."""
+    ctx = _Kept()
+    game = _seated(ctx)
+    g = game.game
+    g.over, g.winner = True, g.side_of("owner")
+
+    async def end():
+        game.changed()
+        await game.settled()
+        game.changed()
+        await game.settled()
+
+    asyncio.run(end())
+    ((name, players),) = ctx.kept
+    by_role = {p["role"]: p["outcome"] for p in players}
+    assert by_role["owner"] == "win" and by_role["her"] == "win" and by_role["friend"] == "loss"

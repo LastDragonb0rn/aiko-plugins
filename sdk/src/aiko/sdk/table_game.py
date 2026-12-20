@@ -38,7 +38,7 @@ import json
 import random
 from typing import Any
 
-from .table import HER, Seat, Table, caller_id, companion_of
+from .table import HER, OWNER, Seat, Table, caller_id, companion_of
 
 # How often she comments on an ordinary move of her own; big moments always.
 CHAT_CHANCE = 0.35
@@ -75,6 +75,8 @@ class TableGame:
         self.plans: dict[str, str] = {}
         self.engine_moved = False
         self._her_turns = asyncio.Lock()
+        # Whether the game that ended was kept for the players' ratings (SDK 1.25).
+        self._recorded = False
 
     # ---- the rules: a subclass fills these in -----------------------------------------
 
@@ -101,6 +103,15 @@ class TableGame:
     def finished(self) -> bool:
         """Whether the game is over."""
         raise NotImplementedError
+
+    def outcome(self) -> dict[str, str] | None:
+        """How the finished game ended for each seat: `win`, `loss` or `draw` (SDK 1.25).
+
+        Asked once, when `finished()` turns true; the table then keeps it
+        for the players' ratings through `ctx.record_game` (needs
+        `memory = ["games"]`). None (the default) keeps nothing.
+        """
+        return None
 
     def bot_move(self, view: dict, seat: str, legal: dict) -> dict | None:
         """A companion's move from what her seat sees. Runs in a thread."""
@@ -196,6 +207,52 @@ class TableGame:
     def changed(self) -> None:
         """Tell pages to draw again: call after any change outside `call`."""
         self.version += 1
+        self._record_if_over()
+
+    def players(self, outcomes: dict[str, str]) -> list[dict]:
+        """The seats as `ctx.record_game` wants them, with each seat's outcome."""
+        out = []
+        for s in self.table.seats:
+            if s.id not in outcomes:
+                continue
+            role = (
+                "owner"
+                if s.id == OWNER
+                else "her"
+                if s.id == HER
+                else "companion"
+                if s.companion
+                else "friend"
+            )
+            out.append({"name": s.name, "role": role, "outcome": outcomes[s.id]})
+        return out
+
+    def _record_if_over(self) -> None:
+        if not self.on or self._recorded or not self.finished():
+            return
+        self._recorded = True
+        record = getattr(self.ctx, "record_game", None) if self.ctx is not None else None
+        if record is None:
+            return
+        try:
+            outcomes = self.outcome()
+        except Exception:  # noqa: BLE001 - a rating is never worth breaking the game
+            return
+        players = self.players(outcomes or {})
+        if len(players) < 2:
+            return
+        try:
+            task = asyncio.get_running_loop().create_task(self._record(record, players))
+        except RuntimeError:
+            return
+        self._telling.add(task)
+        task.add_done_callback(self._telling.discard)
+
+    async def _record(self, record: Any, players: list[dict]) -> None:
+        try:
+            await record(self.name, players)
+        except Exception:  # noqa: BLE001 - no permission or an older Core: the game goes on
+            pass
 
     # ---- requests -----------------------------------------------------------------------
 
@@ -256,6 +313,7 @@ class TableGame:
         self.new_game(list(self.table.seats))
         self.plans = {}
         self.engine_moved = False
+        self._recorded = False
         self.on = True
         self.changed()
         if self.table.seat(HER) is not None:
