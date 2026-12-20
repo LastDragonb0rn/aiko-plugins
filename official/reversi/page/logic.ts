@@ -47,3 +47,34 @@ export function homeNews(before: TableState | null, after: TableState, seat: str
   const result = after.view.winner === -2 ? 'a draw' : after.view.winner === side ? 'your side won' : 'your side lost';
   return { op: 'news', event: 'game', outcome: `${result}, ${dark}:${light}` };
 }
+
+// ---- the flat view and the «who is winning» bar (roadmap 6.5.7) ----------------------
+
+/** The largest cell on the flat board, px. */
+export const MAX_CELL = 76;
+
+/** A cell's side, px, for a flat board in a `width` x `height` box (44+ on a 390 px phone). */
+export function flatCell(width: number, height: number): number {
+  return Math.max(24, Math.floor(Math.min(MAX_CELL, width / SIZE, height / SIZE)));
+}
+
+/**
+ * The cells in the order the flat board draws them, top row first, as the 3D
+ * board shows them from `side`: side 0 sees row 0 at the far edge, side 1
+ * sees the board turned round.
+ */
+export function flatOrder(side: number): [number, number][] {
+  const cells: [number, number][] = [];
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) cells.push(side === 0 ? [r, c] : [SIZE - 1 - r, SIZE - 1 - c]);
+  }
+  return cells;
+}
+
+/** Discs of each side, the viewer's first: the counts she is told, for the bar. */
+export function standingNumbers(state: TableState): { mine: number; theirs: number } | null {
+  const counts = state.view.counts as number[] | undefined;
+  if (!counts || counts.length < 2) return null;
+  const me = mySide(state);
+  return { mine: counts[me], theirs: counts[1 - me] };
+}

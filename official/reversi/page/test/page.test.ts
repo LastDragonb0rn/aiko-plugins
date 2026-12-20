@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { canPlace, cellAt, cellName, homeNews, mySide, newMove } from '../logic.ts';
+import { canPlace, cellAt, cellName, flatCell, flatOrder, homeNews, mySide, newMove, standingNumbers } from '../logic.ts';
 import type { TableState } from '../../../_table/seats.ts';
 
 (globalThis as any).window = { aiko: { lang: 'ru' } };
@@ -69,7 +69,43 @@ test('every word is translated and the page keeps the shared lobby', () => {
     assert.notEqual(text(key), key, `ru: ${key}`);
   }
   for (const m of main.matchAll(/\btext\('([^']+)'/g)) assert.ok(KEYS.includes(m[1]), `untranslated: ${m[1]}`);
-  for (const id of ['lobby', 'lobby-form', 'name', 'with-her', 'sit', 'start', 'up', 'status', 'boot', 'labels', 'actions', 'board']) {
+  for (const id of ['lobby', 'lobby-form', 'name', 'with-her', 'sit', 'start', 'up', 'status', 'boot', 'actions', 'board', 'view', 'standing', 'lead', 'tags-mine', 'tags-theirs', 'flat']) {
     assert.match(html, new RegExp(`id="${id}"`), id);
+  }
+});
+
+// «2D / 3D» (roadmap 6.5.7). Owner, 2026-12-20: small targets on a phone are
+// almost impossible to hit, so a phone held upright starts on a flat board
+// from above, cells 44 px or more on a 390 px screen.
+test('the flat board shows the cells as the 3D board does from your side', () => {
+  const far = flatOrder(0);
+  assert.deepEqual(far[0], [0, 0]);
+  assert.deepEqual(far[63], [7, 7]);
+  const turned = flatOrder(1);
+  assert.deepEqual(turned[0], [7, 7], 'side 1 sees the board turned round');
+  assert.deepEqual(turned[63], [0, 0]);
+  assert.equal(new Set(turned.map((c) => c.join())).size, 64);
+});
+
+test('every flat cell is a finger wide on a phone', () => {
+  assert.ok(flatCell(390 - 28, 560) >= 44);
+  assert.ok(flatCell(1280, 600) <= 76);
+});
+
+test('the bar shows the discs on each side, yours first, the counts she is told', () => {
+  assert.deepEqual(standingNumbers(state({}, { counts: [20, 9] })), { mine: 9, theirs: 20 });
+  assert.deepEqual(standingNumbers(state({ me: 'owner' }, { counts: [20, 9] })), { mine: 20, theirs: 9 });
+  assert.equal(standingNumbers(state({}, { counts: undefined })), null);
+});
+
+test('the switch is kept per device, tags stand under the hint, never on the board', () => {
+  assert.match(main, /chosenView\('reversi'/);
+  assert.match(main, /switchView\('reversi'/);
+  assert.match(main, /drawLead\(/);
+  assert.doesNotMatch(main, /placeLabel/);
+  assert.match(html, /body\[data-view="flat"\] #stage \{ visibility: hidden; \}/);
+  for (const lang of ['uk', 'ru', 'es', 'ja']) {
+    (globalThis as any).window.aiko.lang = lang;
+    for (const key of ['Discs: yours {mine}, theirs {theirs}', 'Show in 3D', 'Show flat, from above']) assert.notEqual(text(key), key, `${lang}: ${key}`);
   }
 });
