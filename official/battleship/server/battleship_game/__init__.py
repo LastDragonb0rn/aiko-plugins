@@ -15,6 +15,8 @@ import random
 from pathlib import Path
 from typing import Any
 
+from pipecat.services.llm_service import FunctionCallParams
+
 from aiko.sdk import PluginContext, Sensor, TableGame, two_sides
 from aiko.sdk.table import HER
 
@@ -22,11 +24,35 @@ from .bot import cell_name, fire_move
 from .fleet import Battle
 
 PAGE = Path(__file__).with_name("sea.html")
-TITLE = {"en": "Battleship", "uk": "Морський бій", "ru": "Морской бой", "es": "Batalla naval", "ja": "バトルシップ"}
+TITLE = {
+    "en": "Battleship",
+    "uk": "Морський бій",
+    "ru": "Морской бой",
+    "es": "Batalla naval",
+    "ja": "バトルシップ",
+}
 PLACES = {
-    "sit": {"en": "Sit down", "uk": "Сісти", "ru": "Сесть", "es": "Sentarse", "ja": "席に着く"},
-    "start": {"en": "Start", "uk": "Почати", "ru": "Начать", "es": "Empezar", "ja": "開始"},
-    "shuffle": {"en": "Shuffle the ships", "uk": "Перемішати кораблі", "ru": "Перемешать корабли", "es": "Recolocar los barcos", "ja": "船を並べ直す"},
+    "sit": {
+        "en": "Sit down",
+        "uk": "Сісти",
+        "ru": "Сесть",
+        "es": "Sentarse",
+        "ja": "席に着く",
+    },
+    "start": {
+        "en": "Start",
+        "uk": "Почати",
+        "ru": "Начать",
+        "es": "Empezar",
+        "ja": "開始",
+    },
+    "shuffle": {
+        "en": "Shuffle the ships",
+        "uk": "Перемішати кораблі",
+        "ru": "Перемешать корабли",
+        "es": "Recolocar los barcos",
+        "ja": "船を並べ直す",
+    },
 }
 
 _ctx: PluginContext | None = None
@@ -87,7 +113,72 @@ class Battleship(TableGame):
     def describe(self, move):
         if move.get("action") == "fire":
             return f"fired at {cell_name(move['cell'])}"
-        return "set your ships" if move.get("action") == "ready" else str(move.get("action", ""))
+        return (
+            "set your ships"
+            if move.get("action") == "ready"
+            else str(move.get("action", ""))
+        )
+
+    def situation(self, seat: str = HER) -> str:
+        """The battle in plain words for `seat`'s side: what she answers "how am I doing?" from."""
+        b = self.battle
+        if b is None:
+            return "No game of Battleship is going on."
+        side = b.side_of(seat)
+        names = {
+            s.id: ("you" if s.id == seat else s.name or "the owner")
+            for s in self.table.seats
+        }
+        if side < 0:
+            sides = [
+                " and ".join(names.get(x, x) for x in members) for members in b.sides
+            ]
+            side, own, other = 0, f"{sides[0]}'s fleet", f"{sides[1]}'s fleet"
+        else:
+            other_names = " and ".join(names.get(x, x) for x in b.sides[1 - side])
+            own, other = "Your side's fleet", f"{other_names}'s fleet"
+
+        def line(label: str, st: dict) -> str:
+            text = (
+                f"{label}: {st['afloat']} of {st['ships']} ships afloat, "
+                f"{st['decks_left']} of {st['decks']} decks not hit"
+            )
+            if st["wounded"]:
+                text += f", {st['wounded']} hit but not sunk"
+            return text + "."
+
+        parts = [line(own, b.standing(side)), line(other, b.standing(1 - side))]
+        if not b.started:
+            parts.append("The ships are still being set.")
+        elif b.over:
+            parts.append(
+                "The game is over: "
+                + ("this side won." if b.winner == side else "this side lost.")
+            )
+        else:
+            lead = b.lead(side)
+            word = (
+                "far ahead"
+                if lead >= 0.4
+                else "ahead"
+                if lead >= 0.1
+                else "far behind"
+                if lead <= -0.4
+                else "behind"
+                if lead <= -0.1
+                else "about even"
+            )
+            parts.append(f"This side is {word}.")
+            shooter = b.waiting()
+            if shooter:
+                parts.append(f"Next to fire: {names.get(shooter[0], shooter[0])}.")
+        return " ".join(parts)
+
+    def tell(self, text: str, speak: bool) -> None:
+        # Every line she hears about the battle carries where it stands, so she never guesses counts.
+        if self.battle is not None and HER in self.table.ids():
+            text = f"{text} Now: {self.situation(HER)}"
+        super().tell(text, speak)
 
     def news(self):
         b = self.battle
@@ -104,13 +195,21 @@ class Battleship(TableGame):
         big = False
         if last["result"] == "sunk":
             if last["side"] == her_side:
-                lines.append(f"{names.get(last['seat'], 'your side').capitalize()} sank a ship of the other side.")
+                lines.append(
+                    f"{names.get(last['seat'], 'your side').capitalize()} sank a ship of the other side."
+                )
             elif her_side >= 0:
-                lines.append(f"{names.get(last['seat'], 'they')} sank one of your ships.")
+                lines.append(
+                    f"{names.get(last['seat'], 'they')} sank one of your ships."
+                )
             big = True
         if b.over:
             won = b.winner == her_side
-            lines.append("The game is over: your side won." if won else "The game is over: your side lost.")
+            lines.append(
+                "The game is over: your side won."
+                if won
+                else "The game is over: your side lost."
+            )
             big = True
         return lines, big
 
@@ -129,6 +228,15 @@ async def _call(request: dict[str, Any]) -> dict:
     return await game().call(request)
 
 
+async def battleship_situation(params: FunctionCallParams):
+    """How the Battleship game stands: ships and decks left on each side, who is ahead, whose shot.
+
+    Call it whenever someone asks how the game is going, how many ships are
+    left, or who is winning; answer only from what it returns.
+    """
+    await params.result_callback({"situation": game().situation(HER)})
+
+
 class SeaWatch(Sensor):
     """Keeps the plugin able to tell her about the battle while a conversation runs."""
 
@@ -143,5 +251,13 @@ def register(ctx: PluginContext) -> None:
     global _ctx
     _ctx = ctx
     ctx.add_sensor(SeaWatch())
+    ctx.add_tool(battleship_situation)
     if PAGE.exists():
-        ctx.add_app("battleship", TITLE, PAGE.read_text("utf-8"), _call, places=PLACES, guests=True)
+        ctx.add_app(
+            "battleship",
+            TITLE,
+            PAGE.read_text("utf-8"),
+            _call,
+            places=PLACES,
+            guests=True,
+        )
