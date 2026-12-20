@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --experimental-strip-types --no-warnings --test 'test/*.test.ts'"
+    "test": "node --experimental-strip-types --no-warnings --test 'test/*.test.ts' '../../_table/test/*.test.ts'"
   },
   "devDependencies": {
     "@pixiv/three-vrm": "3.5.5",
