@@ -12,8 +12,9 @@
     pointer-events: none; }
   #status { padding: 8px 16px; border-radius: 18px; background: color-mix(in srgb, var(--panel, #16171a) 88%, transparent);
     font-weight: 600; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; }
+  /* A phone: the hint gets the full width under the buttons, not a sliver beside them. */
   @media (max-width: 520px) {
-    .hud { right: 128px; }
+    .hud { top: 70px; right: 16px; }
     #status { padding: 6px 12px; font-size: 14px; }
   }
   /* The «who is winning» bar and the seat tags, under the hint and off the board (roadmap 6.5.7). */

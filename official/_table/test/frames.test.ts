@@ -123,3 +123,13 @@ test('the status line stops where the top-right buttons begin (M238)', async () 
   keepHudClear(doc, win);
   assert.equal(hud.style.right, '170px');
 });
+
+test('a hint standing under the buttons keeps the full width (roadmap 6.5.7)', async () => {
+  const { keepHudClear } = await import('../client.ts');
+  const hud = { style: { right: '170px' } as Record<string, string>, getBoundingClientRect: () => ({ top: 70 }) };
+  const tools = { getBoundingClientRect: () => ({ left: 140, bottom: 58 }) };
+  const doc = { querySelector: (s: string) => (s === '.hud' ? hud : s === '.tools' ? tools : null) } as unknown as Document;
+  const win = { innerWidth: 390, addEventListener: () => undefined } as unknown as Window;
+  keepHudClear(doc, win);
+  assert.equal(hud.style.right, '');
+});
