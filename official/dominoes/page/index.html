@@ -8,20 +8,60 @@
     font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
   #stage { position: fixed; inset: 0; }
   #board { width: 100%; height: 100%; display: block; touch-action: none; }
-  #labels { position: fixed; inset: 0; pointer-events: none; }
-  .seat { position: absolute; transform: translate(-50%, -100%); padding: 4px 10px; border-radius: 12px;
-    background: color-mix(in srgb, var(--panel, #16171a) 86%, transparent); text-align: center; white-space: nowrap;
-    border: 2px solid transparent; transition: border-color 0.2s; }
-  .seat strong { display: block; font-size: 13px; }
-  .seat span { font-size: 12px; color: var(--muted, #8c8d94); font-variant-numeric: tabular-nums; }
-  .seat.waiting { border-color: var(--text, #e9e9ec); }
   .hud { position: fixed; left: 16px; right: 140px; top: 14px; display: flex; align-items: center; gap: 12px;
     pointer-events: none; }
-  #status { padding: 8px 16px; border-radius: 999px; background: color-mix(in srgb, var(--panel, #16171a) 88%, transparent);
-    font-weight: 600; }
+  #status { padding: 8px 16px; border-radius: 18px; background: color-mix(in srgb, var(--panel, #16171a) 88%, transparent);
+    font-weight: 600; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; }
+  /* A phone: the hint gets the full width under the buttons, not a sliver beside them. */
+  @media (max-width: 520px) {
+    .hud { top: 70px; right: 16px; }
+    #status { padding: 6px 12px; font-size: 14px; }
+  }
+  /* The «who is winning» bar and the seat tags, under the hint and off the board (roadmap 6.5.7). */
+  #standing { position: fixed; left: 16px; right: 16px; top: 64px; display: flex; flex-direction: column; gap: 6px;
+    pointer-events: none; }
+  #standing[hidden] { display: none; }
+  #lead { display: flex; max-width: 560px; align-items: center; gap: 8px; font-size: 12px; font-variant-numeric: tabular-nums;
+    color: var(--muted, #8c8d94); }
+  #lead[hidden] { display: none; }
+  #lead b { min-width: 2ch; text-align: center; font-weight: 600; color: var(--text, #e9e9ec); }
+  #lead .track { flex: 1; height: 4px; border-radius: 2px; overflow: hidden;
+    background: color-mix(in srgb, var(--text, #e9e9ec) 16%, transparent); }
+  #lead .track i { display: block; height: 100%; background: var(--text, #e9e9ec); transition: width 0.4s; }
+  #tags { display: flex; justify-content: space-between; gap: 8px; }
+  #tags > div { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+  #tags > div:last-child { justify-content: flex-end; }
+  .seat { padding: 3px 10px; border-radius: 12px; white-space: nowrap; border: 2px solid transparent;
+    background: color-mix(in srgb, var(--panel, #16171a) 86%, transparent); transition: border-color 0.2s; }
+  .seat strong { font-size: 13px; }
+  .seat span { margin-left: 6px; font-size: 12px; color: var(--muted, #8c8d94); font-variant-numeric: tabular-nums; }
+  @media (max-width: 520px) {
+    .seat { white-space: normal; line-height: 1.25; }
+    .seat strong { display: block; }
+    .seat span { display: block; margin-left: 0; }
+    #tags-theirs .seat { text-align: right; }
+  }
+  .seat.waiting { border-color: var(--text, #e9e9ec); }
+  #view span.on { font-weight: 700; color: var(--text, #e9e9ec); }
+  #view span:not(.on) { color: var(--muted, #8c8d94); }
+  /* The flat view: the line from above on the felt. */
+  #flat { position: fixed; left: 0; right: 0; display: none; justify-content: center; align-items: center; }
+  body[data-view="flat"] #flat { display: flex; }
+  body[data-view="flat"] #stage { visibility: hidden; }
+  .felt { position: relative; width: 100%; height: 100%; border-radius: 24px; background: #2b5e48;
+    box-shadow: inset 0 0 0 6px #22493a; overflow: hidden; }
+  .felt .laid { position: absolute; display: flex; border-radius: 5px; background: #f6f3ea; box-shadow: 0 1px 3px rgba(0,0,0,0.5);
+    transform-origin: 50% 50%; }
+  .felt .laid i { flex: 1; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 10%; }
+  .felt .laid i + i { border-left: 2px solid #b9b2a2; }
+  .felt .laid b { width: 62%; height: 62%; margin: auto; border-radius: 50%; background: #23211e; }
+  .felt .laid.fresh { outline: 3px solid #f2c94c; }
+  .felt .end { position: absolute; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; padding: 0;
+    background: rgba(242, 201, 76, 0.85); color: #1c1816; font-weight: 700; }
+  .felt .pile { position: absolute; right: 14px; bottom: 10px; font-size: 12px; color: rgba(255,255,255,0.75); }
   .bottom { position: fixed; left: 12px; right: 12px; bottom: 12px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
   #hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 100%; }
-  .tile { display: flex; flex-direction: column; width: 34px; height: 68px; padding: 0; border-radius: 7px;
+  .tile { display: flex; flex-direction: column; width: 44px; height: 84px; padding: 0; border-radius: 7px;
     background: #f6f3ea; box-shadow: 0 2px 4px rgba(0,0,0,0.4); transition: transform 0.15s; }
   .tile i { flex: 1; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 4px; }
   .tile i + i { border-top: 2px solid #b9b2a2; }
@@ -54,10 +94,11 @@
 </head>
 <body>
 <div id="stage"><canvas id="board"></canvas></div>
-<div id="labels"></div>
+<div id="flat"></div>
 <div id="boot" aria-hidden="true"></div>
 <div class="hud"><span id="status">…</span></div>
-<div class="tools"><button type="button" data-sound data-aiko="sound"></button></div>
+<div class="tools"><button type="button" id="view" data-aiko="view"></button><button type="button" data-sound data-aiko="sound"></button></div>
+<div id="standing" hidden><div id="lead" hidden></div><div id="tags"><div id="tags-mine"></div><div id="tags-theirs"></div></div></div>
 <div id="lobby">
   <div id="lobby-form">
     <input id="name" type="text" maxlength="24" autocomplete="nickname">

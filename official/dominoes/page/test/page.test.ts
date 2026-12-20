@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { REACH, endsFor, homeNews, layout, newMove, type Tile } from '../logic.ts';
+import { REACH, endsFor, flatFit, homeNews, layout, newMove, standingNumbers, type Tile } from '../logic.ts';
 import type { TableState } from '../../../_table/seats.ts';
 
 (globalThis as any).window = { aiko: { lang: 'ru' } };
@@ -102,7 +102,45 @@ test('every word is translated and the page keeps the shared lobby', () => {
     assert.notEqual(text(key), key, `ru: ${key}`);
   }
   for (const m of main.matchAll(/\btext\('([^']+)'/g)) assert.ok(KEYS.includes(m[1]), `untranslated: ${m[1]}`);
-  for (const id of ['lobby', 'lobby-form', 'name', 'with-her', 'sit', 'start', 'up', 'status', 'boot', 'labels', 'actions', 'hand', 'board']) {
+  for (const id of ['lobby', 'lobby-form', 'name', 'with-her', 'sit', 'start', 'up', 'status', 'boot', 'actions', 'hand', 'board', 'view', 'standing', 'lead', 'tags-mine', 'tags-theirs', 'flat']) {
     assert.match(html, new RegExp(`id="${id}"`), id);
   }
+});
+
+// «2D / 3D» (roadmap 6.5.7). Owner, 2026-12-20: small targets on a phone are
+// almost impossible to hit, so your tiles are 44 px wide buttons and a
+// phone held upright starts on the flat view, the line from above.
+test('your tiles are a finger wide and both ends of the line are big buttons', () => {
+  assert.match(html, /\.tile \{ display: flex; flex-direction: column; width: 44px; height: 84px;/);
+  assert.match(html, /\.felt \.end \{ position: absolute; width: 48px; height: 48px;/);
+});
+
+test('the flat line fits its box and stays readable', () => {
+  const chain: Tile[] = [[2, 5], [5, 5], [5, 1], [1, 3], [3, 3], [3, 6], [6, 4], [4, 4], [4, 0], [0, 2], [2, 2], [2, 6]];
+  const { laid } = layout(chain, 4);
+  const { unit, cx } = flatFit(laid, 310, 560);
+  const xs = laid.flatMap((l) => [(l.x - cx - 1) * unit, (l.x - cx + 1) * unit]);
+  assert.ok(Math.max(...xs.map(Math.abs)) <= 155, 'the line stays inside the box');
+  assert.ok(unit >= 12);
+  assert.equal(flatFit([], 2000, 2000).unit, 44, 'one tile is never a wall');
+});
+
+test('the bar shows tiles left: yours and the fewest any other holds; fewer is better', () => {
+  const s = state({ me: 'a' }, { counts: { a: 4, b: 6, c: 2 } });
+  assert.deepEqual(standingNumbers(s), { mine: 4, theirs: 2 });
+  assert.equal(standingNumbers(state({ me: 'a' }, { counts: { a: 4 } })), null);
+  assert.match(main, /drawLead\(leadBar, numbers\.mine, numbers\.theirs, [^;]+, true\)/);
+});
+
+test('the switch is kept per device and the tags stand under the hint', () => {
+  assert.match(main, /chosenView\('dominoes'/);
+  assert.match(main, /switchView\('dominoes'/);
+  assert.doesNotMatch(main, /placeLabel/);
+  for (const lang of ['uk', 'ru', 'es', 'ja']) {
+    (globalThis as any).window.aiko.lang = lang;
+    for (const key of ['Tiles left: yours {mine}, the fewest of the others {theirs} (fewer is better)', 'Show in 3D', 'Show flat, from above']) {
+      assert.notEqual(text(key), key, `${lang}: ${key}`);
+    }
+  }
+  (globalThis as any).window.aiko.lang = 'ru';
 });

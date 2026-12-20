@@ -5,6 +5,11 @@
  * Tap a tile that fits; when it fits both ends, pick the end. The table
  * protocol, the lobby and a friend's companion are the shared
  * `official/_table` code.
+ *
+ * «2D / 3D» (roadmap 6.5.7): a phone held upright starts on the flat view,
+ * the line seen from above; a tablet and a PC start in 3D. Your tiles are
+ * buttons a finger can hit (44 px wide) in both. The seat tags and the «who
+ * is winning» bar (tiles left) stand under the hint, never on the table.
  */
 import * as THREE from 'three';
 
@@ -13,10 +18,11 @@ import { Sounds } from '../../chess/page/sounds';
 import { everyFrame } from '../../chess/page/loop';
 import { keep, recall } from '../../_table/store.ts';
 import { TableClient, type Aiko } from '../../_table/client.ts';
-import { figureFor, placeLabel } from '../../_table/figures.ts';
+import { figureFor } from '../../_table/figures.ts';
+import { chosenView, drawLead, drawViewButton, switchView, type ViewMode } from '../../_table/view.ts';
 import type { Seat, TableState } from '../../_table/seats.ts';
 import { aroundMe, myTurn, seatAngles, seatName } from '../../_table/seats.ts';
-import { PIPS, endsFor, homeNews, layout, newMove, places, type Tile } from './logic.ts';
+import { PIPS, endsFor, flatFit, homeNews, layout, newMove, places, standingNumbers, type Tile } from './logic.ts';
 import { text } from './words.ts';
 
 declare global {
@@ -28,6 +34,8 @@ declare global {
 const aiko = window.aiko;
 const sounds = new Sounds();
 let soundOn = recall('aiko.dominoes.sound') !== 'off';
+let mode: ViewMode = chosenView('dominoes', window.innerWidth, window.innerHeight);
+document.body.dataset.view = mode;
 const RX = 2.2;
 const RZ = 1.4;
 
@@ -64,13 +72,16 @@ function resize(): void {
   const h = window.innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  const distance = camera.aspect < 0.8 ? 8.2 : camera.aspect < 1.2 ? 6.4 : 5.4;
-  camera.position.set(0, distance * 0.85, distance * 0.55);
-  camera.lookAt(0, -0.3, 0.25);
+  // Steeper (about 65 degrees down, it was 57), as Battleship's (6.5.7): the line's
+  // far tiles no longer shrink; the tags and the bar take the top, so the table sits lower.
+  const distance = camera.aspect < 0.8 ? Math.max(8.6, 8.6 * (0.52 / camera.aspect)) : camera.aspect < 1.2 ? 6.6 : 5.8;
+  camera.position.set(0, distance * 0.9, distance * 0.42);
+  camera.lookAt(0, 0, 0.05);
   camera.updateProjectionMatrix();
+  placePanels();
+  if (client?.current && mode === 'flat') drawFlat(client.current, null);
 }
 window.addEventListener('resize', resize);
-resize();
 
 // ---- tiles ------------------------------------------------------------------------------
 
@@ -207,11 +218,9 @@ function drawTable(state: TableState, before: TableState | null): void {
 
 interface Figure {
   player: Player;
-  label: HTMLDivElement;
   at: THREE.Vector3;
 }
 const figures = new Map<string, Figure>();
-const labels = document.querySelector<HTMLDivElement>('#labels')!;
 
 function layoutFigures(state: TableState): void {
   const order = aroundMe(state.seats, state.me);
@@ -220,7 +229,6 @@ function layoutFigures(state: TableState): void {
   for (const [id, figure] of figures) {
     if (!ids.has(id)) {
       scene.remove(figure.player.root);
-      figure.label.remove();
       figures.delete(id);
     }
   }
@@ -230,10 +238,7 @@ function layoutFigures(state: TableState): void {
       const player = figureFor(seat, aiko);
       player.root.scale.setScalar(0.75);
       scene.add(player.root);
-      const label = document.createElement('div');
-      label.className = 'seat';
-      labels.appendChild(label);
-      figure = { player, label, at: new THREE.Vector3() };
+      figure = { player, at: new THREE.Vector3() };
       figures.set(seat.id, figure);
     }
     figure.at = seatSpot(angles[i], 1.16);
@@ -242,22 +247,121 @@ function layoutFigures(state: TableState): void {
   });
 }
 
-function drawLabels(state: TableState): void {
+// ---- seat tags and the «who is winning» bar, under the hint ---------------------------
+
+const standingBox = document.querySelector<HTMLDivElement>('#standing')!;
+const leadBar = document.querySelector<HTMLDivElement>('#lead')!;
+const tagsMine = document.querySelector<HTMLDivElement>('#tags-mine')!;
+const tagsTheirs = document.querySelector<HTMLDivElement>('#tags-theirs')!;
+
+/** Each seat's tag (name, tiles, points), yours left and the others right, in a row under the hint: never on the table. */
+function drawTags(state: TableState): void {
   const v = state.view;
-  for (const seat of state.seats) {
-    const figure = figures.get(seat.id);
-    if (!figure) continue;
-    figure.label.innerHTML = '';
+  tagsMine.innerHTML = '';
+  tagsTheirs.innerHTML = '';
+  for (const seat of aroundMe(state.seats, state.me)) {
+    const tag = document.createElement('div');
+    tag.className = 'seat';
     const name = document.createElement('strong');
     name.textContent = seatName(seat, text) + (seat.id === state.me ? ` (${text('you')})` : '');
-    figure.label.append(name);
+    tag.append(name);
     if (v.counts?.[seat.id] !== undefined) {
       const info = document.createElement('span');
       const score = v.scores?.[seat.id] ? ` · ${text('Points: {n}', { n: v.scores[seat.id] })}` : '';
       info.textContent = text('Tiles: {n}', { n: v.counts[seat.id] }) + score;
-      figure.label.append(info);
+      tag.append(info);
     }
-    figure.label.classList.toggle('waiting', state.waiting.includes(seat.id));
+    tag.classList.toggle('waiting', state.waiting.includes(seat.id));
+    (seat.id === state.me || state.mine.includes(seat.id) ? tagsMine : tagsTheirs).append(tag);
+  }
+}
+
+/** The bar: tiles left in your hand and the fewest any other holds, the counts she is told; fewer is better. */
+function drawStanding(state: TableState): void {
+  const numbers = state.playing || state.view.over ? standingNumbers(state) : null;
+  leadBar.hidden = !numbers;
+  if (numbers) drawLead(leadBar, numbers.mine, numbers.theirs, text('Tiles left: yours {mine}, the fewest of the others {theirs} (fewer is better)', numbers), true);
+  standingBox.hidden = !state.seats.length;
+}
+
+/** The bar and tags go just under the hint and the buttons; the flat table fills the rest, above your tiles. */
+function placePanels(): void {
+  const hud = document.querySelector('.hud')!.getBoundingClientRect();
+  const tools = document.querySelector('.tools')!.getBoundingClientRect();
+  standingBox.style.top = `${Math.max(hud.bottom, tools.bottom) + 8}px`;
+  const top = standingBox.hidden ? Math.max(hud.bottom, tools.bottom) : standingBox.getBoundingClientRect().bottom;
+  const bottom = document.querySelector('.bottom')!.getBoundingClientRect();
+  flat.style.top = `${top + 12}px`;
+  flat.style.bottom = `${window.innerHeight - (bottom.height > 0 ? bottom.top : window.innerHeight - 12) + 12}px`;
+  flat.style.left = flat.style.right = '12px';
+}
+
+// ---- the flat view ------------------------------------------------------------------
+
+const flat = document.querySelector<HTMLDivElement>('#flat')!;
+
+/** A tile's face: two halves of pips. */
+function faceHalves(node: HTMLElement, t: Tile): void {
+  for (const n of t) {
+    const half = document.createElement('i');
+    for (let cell = 0; cell < 9; cell++) {
+      const dot = document.createElement(PIPS[n].includes(cell) ? 'b' : 'span');
+      dot.style.gridArea = `${Math.floor(cell / 3) + 1} / ${(cell % 3) + 1}`;
+      half.appendChild(dot);
+    }
+    node.appendChild(half);
+  }
+}
+
+/** The line from above; when a chosen tile fits both ends, each end is a big round button. */
+function drawFlat(state: TableState, before: TableState | null): void {
+  flat.innerHTML = '';
+  const v = state.view;
+  if (mode !== 'flat' || !v.order) return;
+  placePanels();
+  const rect = flat.getBoundingClientRect();
+  const felt = document.createElement('div');
+  felt.className = 'felt';
+  flat.append(felt);
+  const { laid, ends } = layout((v.chain ?? []) as Tile[], v.origin ?? 0);
+  // Room round the line for the 48 px end buttons.
+  const { unit, cx, cz } = flatFit(laid, rect.width - 56, rect.height - 56);
+  const px = (x: number, z: number) => ({ left: rect.width / 2 + (x - cx) * unit, top: rect.height / 2 + (z - cz) * unit });
+  const move = newMove(before, state);
+  const fresh = move?.action === 'place' ? (move.end === 'left' ? 0 : (v.chain as Tile[]).length - 1) : -1;
+  for (const l of laid) {
+    const node = document.createElement('div');
+    node.className = `laid${l.index === fresh ? ' fresh' : ''}`;
+    const at = px(l.x, l.z);
+    node.style.width = `${unit * 2 - 2}px`;
+    node.style.height = `${unit - 2}px`;
+    node.style.left = `${at.left - unit + 1}px`;
+    node.style.top = `${at.top - unit / 2 + 1}px`;
+    // three turns +x towards -z (up on the screen): counter-clockwise from above.
+    node.style.transform = `rotate(${(-l.rot * 180) / Math.PI}deg)`;
+    faceHalves(node, l.tile);
+    felt.append(node);
+  }
+  if (chosen && v.chain?.length) {
+    for (const end of endsFor(state, chosen)) {
+      const at = px(ends[end][0], ends[end][1]);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'end';
+      b.dataset.end = end;
+      b.style.left = `${Math.min(rect.width - 26, Math.max(26, at.left))}px`;
+      b.style.top = `${Math.min(rect.height - 26, Math.max(26, at.top))}px`;
+      b.textContent = end === 'left' ? '←' : '→';
+      b.setAttribute('aria-label', text(end === 'left' ? 'On the left' : 'On the right'));
+      b.addEventListener('click', () => put(chosen!, end));
+      felt.append(b);
+    }
+  }
+  if (v.boneyard !== undefined && !v.over) {
+    const pile = document.createElement('span');
+    pile.className = 'pile';
+    pile.textContent = text('Boneyard: {n}', { n: v.boneyard });
+    felt.append(pile);
   }
 }
 
@@ -377,9 +481,11 @@ function show(state: TableState, before: TableState | null): void {
   if (!myTurn(state)) chosen = null;
   layoutFigures(state);
   drawTable(state, before);
-  drawLabels(state);
+  drawTags(state);
+  drawStanding(state);
   drawHand(state);
   status.textContent = statusLine(state);
+  drawFlat(state, before);
   const v = state.view;
   if (v.over && before && !before.view.over) {
     for (const [id, figure] of figures) figure.player.react((v.winners ?? []).includes(id) ? 'cheer' : 'sad');
@@ -389,10 +495,21 @@ function show(state: TableState, before: TableState | null): void {
 
 const client = new TableClient(aiko, { key: 'dominoes', text, show, news: homeNews });
 
+// ---- «2D / 3D» ------------------------------------------------------------------------
+
+const viewButton = document.querySelector<HTMLButtonElement>('#view')!;
+drawViewButton(viewButton, mode, text);
+viewButton.addEventListener('click', () => {
+  sounds.unlock();
+  mode = switchView('dominoes', mode);
+  document.body.dataset.view = mode;
+  drawViewButton(viewButton, mode, text);
+  if (client.current) show(client.current, client.current);
+});
+
 // ---- the loop -------------------------------------------------------------------------------
 
 const clock = new THREE.Clock();
-const projected = new THREE.Vector3();
 
 function loop(): void {
   const dt = Math.min(0.05, clock.getDelta());
@@ -405,16 +522,20 @@ function loop(): void {
       drops.splice(i, 1);
     }
   }
-  for (const figure of figures.values()) {
-    figure.player.update(dt, 0, 0, 0);
-    projected.copy(figure.at).setY(0.95).project(camera);
-    placeLabel(figure.label, ((projected.x + 1) / 2) * window.innerWidth, ((1 - projected.y) / 2) * window.innerHeight);
-  }
+  // The flat view draws nothing here: the 3D table rests until it is shown again.
+  if (mode !== '3d') return;
+  for (const figure of figures.values()) figure.player.update(dt, 0, 0, 0);
   renderer.render(scene, camera);
 }
 
 document.title = text('Dominoes');
 document.querySelector('#boot')?.remove();
+resize();
+if (typeof ResizeObserver !== 'undefined') {
+  const watch = new ResizeObserver(() => placePanels());
+  watch.observe(document.querySelector('.hud')!);
+  watch.observe(document.querySelector('.bottom')!);
+}
 // One frame that throws must not stop the table (aisuka M198).
 everyFrame(loop);
 client.run();
