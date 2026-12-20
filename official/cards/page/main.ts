@@ -9,6 +9,11 @@
  * with a companion (`aiko.table.companion`), it also plays her seat: it asks
  * the cards plugin on this device's own Core what she does
  * (`aiko.home({op: "decide"})`) and plays that move at the friend's table.
+ *
+ * «2D / 3D» (roadmap 6.5.7): a phone held upright starts on the flat view,
+ * the middle of the table from above with cards as big as the hand's; a
+ * tablet and a PC start in 3D. The seat tags and the «who is winning» bar
+ * (poker: chips; durak: cards in hand) stand under the hint, never on the table.
  */
 
 import * as THREE from 'three';
@@ -18,7 +23,8 @@ import { Sounds } from '../../chess/page/sounds';
 import { everyFrame } from '../../chess/page/loop';
 import { keep, recall } from '../../_table/store.ts';
 import { TableClient, type Aiko } from '../../_table/client.ts';
-import { figureFor, placeLabel } from '../../_table/figures.ts';
+import { figureFor } from '../../_table/figures.ts';
+import { chosenView, drawLead, drawViewButton, switchView, type ViewMode } from '../../_table/view.ts';
 import {
   aroundMe,
   cardFace,
@@ -27,8 +33,9 @@ import {
   homeNews,
   myTurn,
   pokerButtons,
+  cameraPose,
   seatAngles,
-  tableDistance,
+  standingNumbers,
 } from './logic';
 import type { Seat, TableState } from './logic';
 import { text } from './words';
@@ -45,6 +52,8 @@ const FLY_MS = 380;
 const aiko = window.aiko;
 const sounds = new Sounds();
 const client = new TableClient(aiko, { key: 'cards', text, show: (state, before) => show(state, before), news: homeNews });
+let mode: ViewMode = chosenView(GAME, window.innerWidth, window.innerHeight);
+document.body.dataset.view = mode;
 const send = (request: Record<string, unknown>) => client.send(request);
 let soundOn = recall('aiko.cards.sound') !== 'off';
 
@@ -93,13 +102,13 @@ function resize(): void {
   camera.aspect = w / h;
   // A narrow phone screen needs the camera further back to see the whole oval;
   // 7.6 fit a tablet held upright (0.62), a phone (0.45) cut the deck off (N6).
-  const distance = tableDistance(camera.aspect);
-  camera.position.set(0, distance * 0.82, distance * 0.62);
-  camera.lookAt(0, -0.2, 0.25);
+  const pose = cameraPose(camera.aspect);
+  camera.position.set(...pose.at);
+  camera.lookAt(...pose.look);
   camera.updateProjectionMatrix();
+  placePanels();
 }
 window.addEventListener('resize', resize);
-resize();
 
 // ---- cards -------------------------------------------------------------------------
 
@@ -190,11 +199,9 @@ function chips(count: number, at: THREE.Vector3): void {
 
 interface Figure {
   player: Player;
-  label: HTMLDivElement;
   at: THREE.Vector3;
 }
 const figures = new Map<string, Figure>();
-const labels = document.querySelector<HTMLDivElement>('#labels')!;
 
 function seatSpot(angle: number, scale = 1.18): THREE.Vector3 {
   // Angle 0 is the near side, where the person stands.
@@ -208,7 +215,6 @@ function layoutFigures(seats: Seat[]): void {
   for (const [id, figure] of figures) {
     if (!ids.has(id)) {
       scene.remove(figure.player.root);
-      figure.label.remove();
       figures.delete(id);
     }
   }
@@ -218,10 +224,7 @@ function layoutFigures(seats: Seat[]): void {
       const player = figureFor(seat, aiko);
       player.root.scale.setScalar(0.75);
       scene.add(player.root);
-      const label = document.createElement('div');
-      label.className = 'seat';
-      labels.appendChild(label);
-      figure = { player, label, at: new THREE.Vector3() };
+      figure = { player, at: new THREE.Vector3() };
       figures.set(seat.id, figure);
     }
     figure.at = seatSpot(angles[i]);
@@ -276,9 +279,11 @@ function cardButton(card: string, playable: boolean, onClick: () => void): HTMLB
 
 function show(state: TableState, before: TableState | null): void {
   layoutFigures(state.seats);
-  drawLabels(state);
+  drawTags(state);
+  drawStanding(state);
   drawTable(state, before);
   drawHand(state);
+  drawFlat(state);
   react(before, state);
 }
 
@@ -286,24 +291,124 @@ function playerView(state: TableState, seat: string): Record<string, any> | unde
   return (state.view.players as Record<string, any>[] | undefined)?.find((p) => p.seat === seat);
 }
 
-function drawLabels(state: TableState): void {
-  for (const seat of state.seats) {
-    const figure = figures.get(seat.id);
-    if (!figure) continue;
+// ---- seat tags and the «who is winning» bar, under the hint ---------------------------
+
+const standingBox = document.querySelector<HTMLDivElement>('#standing')!;
+const leadBar = document.querySelector<HTMLDivElement>('#lead')!;
+const tagsMine = document.querySelector<HTMLDivElement>('#tags-mine')!;
+const tagsTheirs = document.querySelector<HTMLDivElement>('#tags-theirs')!;
+
+/** Each seat's tag (name; chips and bet, or cards held), yours left and the others right, under the hint: never on the table. */
+function drawTags(state: TableState): void {
+  tagsMine.innerHTML = '';
+  tagsTheirs.innerHTML = '';
+  for (const seat of aroundMe(state.seats, state.me)) {
     const p = playerView(state, seat.id);
-    const waiting = state.waiting.includes(seat.id);
     let extra = '';
     if (p && GAME === 'poker') extra = `${p.stack}${p.bet ? ` · ${p.bet}` : ''}${p.folded ? ' · ✕' : ''}`;
     if (p && GAME === 'durak') extra = `${p.count} 🂠${p.out ? ' ✓' : ''}`;
-    const me = seat.id === state.me ? ` (${text('you')})` : '';
-    figure.label.innerHTML = '';
+    const tag = document.createElement('div');
+    tag.className = 'seat';
     const name = document.createElement('strong');
-    name.textContent = seatName(seat, text) + me;
+    name.textContent = seatName(seat, text) + (seat.id === state.me ? ` (${text('you')})` : '');
     const info = document.createElement('span');
     info.textContent = extra;
-    figure.label.append(name, info);
-    figure.label.classList.toggle('waiting', waiting);
+    tag.append(name, info);
+    tag.classList.toggle('waiting', state.waiting.includes(seat.id));
+    (seat.id === state.me || state.mine.includes(seat.id) ? tagsMine : tagsTheirs).append(tag);
   }
+}
+
+/** The bar: your chips and the most any other has (poker), or your cards and the fewest any other holds (durak). */
+function drawStanding(state: TableState): void {
+  const numbers = standingNumbers(state, GAME);
+  leadBar.hidden = !numbers;
+  if (numbers) {
+    const label = GAME === 'poker' ? 'Chips: yours {mine}, the most of the others {theirs}' : 'Cards in hand: yours {mine}, the fewest of the others {theirs} (fewer is better)';
+    drawLead(leadBar, numbers.mine, numbers.theirs, text(label, numbers), numbers.lowerWins);
+  }
+  standingBox.hidden = !state.seats.length;
+  placePanels();
+}
+
+/** The bar and tags go just under the hint and the buttons; the flat table fills the rest, above your hand. */
+function placePanels(): void {
+  const hud = document.querySelector('.hud')!.getBoundingClientRect();
+  const tools = document.querySelector('.tools')!.getBoundingClientRect();
+  standingBox.style.top = `${Math.max(hud.bottom, tools.bottom) + 8}px`;
+  const top = standingBox.hidden ? Math.max(hud.bottom, tools.bottom) : standingBox.getBoundingClientRect().bottom;
+  const bottom = document.querySelector('.bottom')!.getBoundingClientRect();
+  flat.style.top = `${top + 12}px`;
+  flat.style.bottom = `${window.innerHeight - (bottom.height > 0 ? bottom.top : window.innerHeight - 12) + 12}px`;
+}
+
+// ---- the flat view ------------------------------------------------------------------
+
+const flat = document.querySelector<HTMLDivElement>('#flat')!;
+
+/** A card on the flat table, face up or its back. */
+function flatCard(card: string): HTMLElement {
+  const node = document.createElement('span');
+  if (card === '??') {
+    node.className = 'card back';
+    return node;
+  }
+  const face = cardFace(card);
+  node.className = `card${face.red ? ' red' : ''}`;
+  node.innerHTML = `<b>${face.rank}</b><span>${face.suit}</span>`;
+  return node;
+}
+
+/** The middle of the table from above: the board and the pot (poker), the pairs, the deck and the trump (durak). */
+function drawFlat(state: TableState): void {
+  flat.innerHTML = '';
+  if (mode !== 'flat' || !state.seats.length) return;
+  placePanels();
+  const v = state.view;
+  const felt = document.createElement('div');
+  felt.className = 'felt';
+  const row = (...cards: HTMLElement[]) => {
+    const r = document.createElement('div');
+    r.className = 'row';
+    r.append(...cards);
+    return r;
+  };
+  const note = (words: string) => {
+    const n = document.createElement('span');
+    n.className = 'note';
+    n.textContent = words;
+    return n;
+  };
+  if (GAME === 'poker') {
+    if (v.board?.length) felt.append(row(...(v.board as string[]).map(flatCard)));
+    if (v.pot) felt.append(note(text('Pot {n}', { n: v.pot })));
+    // Cards the others show (the showdown), each under its owner's name.
+    for (const seat of aroundMe(state.seats, state.me)) {
+      const p = playerView(state, seat.id);
+      if (seat.id === state.me || !p?.cards?.length || (p.cards as string[]).every((c) => c === '??')) continue;
+      felt.append(note(seatName(seat, text)), row(...(p.cards as string[]).map(flatCard)));
+    }
+  } else {
+    if (v.table?.length) {
+      felt.append(
+        row(
+          ...(v.table as { attack: string; defend: string }[]).map((pair) => {
+            const p = document.createElement('div');
+            p.className = 'pair';
+            p.append(flatCard(pair.attack));
+            if (pair.defend) p.append(flatCard(pair.defend));
+            return p;
+          })
+        )
+      );
+    }
+    const bits: string[] = [];
+    if (v.deck) bits.push(text('Deck: {n}', { n: v.deck }));
+    if (v.trump) bits.push(`${text('Trump')} ${cardFace('x' + v.trump).suit}`);
+    if (v.trump_card && v.deck) felt.append(row(flatCard(v.trump_card)));
+    if (bits.length) felt.append(note(bits.join(' · ')));
+  }
+  flat.append(felt);
 }
 
 function drawTable(state: TableState, before: TableState | null): void {
@@ -426,7 +531,6 @@ function react(before: TableState | null, state: TableState): void {
 // ---- the loop ------------------------------------------------------------------------
 
 const clock = new THREE.Clock();
-const projected = new THREE.Vector3();
 
 function frame(): void {
   const dt = Math.min(0.05, clock.getDelta());
@@ -439,18 +543,32 @@ function frame(): void {
     f.mesh.position.y += Math.sin(k * Math.PI) * 0.25;
     if (k >= 1) flights.splice(i, 1);
   }
-  for (const figure of figures.values()) {
-    figure.player.update(dt, 0, 0, 0);
-    projected.copy(figure.at).setY(1.05).project(camera);
-    const x = ((projected.x + 1) / 2) * window.innerWidth;
-    const y = ((1 - projected.y) / 2) * window.innerHeight;
-    placeLabel(figure.label, x, y);
-  }
+  // The flat view draws nothing here: the 3D table rests until it is shown again.
+  if (mode !== '3d') return;
+  for (const figure of figures.values()) figure.player.update(dt, 0, 0, 0);
   renderer.render(scene, camera);
 }
 
 
 document.querySelector('#boot')?.remove();
+
+// ---- «2D / 3D» ------------------------------------------------------------------------
+
+const viewButton = document.querySelector<HTMLButtonElement>('#view')!;
+drawViewButton(viewButton, mode, text);
+viewButton.addEventListener('click', () => {
+  sounds.unlock();
+  mode = switchView(GAME, mode);
+  document.body.dataset.view = mode;
+  drawViewButton(viewButton, mode, text);
+  if (client.current) show(client.current, client.current);
+});
+resize();
+if (typeof ResizeObserver !== 'undefined') {
+  const watch = new ResizeObserver(() => placePanels());
+  watch.observe(document.querySelector('.hud')!);
+  watch.observe(document.querySelector('.bottom')!);
+}
 document.querySelector<HTMLSpanElement>('#chips-note')!.textContent = GAME === 'poker' ? text('Play chips only') : '';
 document.title = text(GAME === 'poker' ? 'Poker' : 'Durak');
 // One frame that throws must not stop the table (aisuka M198).

@@ -85,3 +85,32 @@ export function tableDistance(aspect: number): number {
   if (aspect >= 0.8) return 6;
   return Math.max(7.6, 4.75 / aspect);
 }
+
+/**
+ * Where the camera stands and looks for a screen of this width / height:
+ * steep, about 65 degrees down (roadmap 6.5.7, as Battleship's), so the far
+ * cards do not shrink to slivers; far enough back (`tableDistance`) that the
+ * deck at the oval's left edge stays on screen (N6).
+ */
+export function cameraPose(aspect: number): { at: [number, number, number]; look: [number, number, number] } {
+  const distance = tableDistance(aspect);
+  return { at: [0, distance * 0.9, distance * 0.42], look: [0, 0, 0.05] };
+}
+
+/**
+ * The «who is winning» bar (roadmap 6.5.7), from the numbers she is told:
+ * poker, your chips and the most any other player has; durak, the cards in
+ * your hand and the fewest any other player holds (fewer is better, a
+ * player who is out holds none).
+ */
+export function standingNumbers(state: TableState, game: 'poker' | 'durak'): { mine: number; theirs: number; lowerWins: boolean } | null {
+  const players = (state.view.players ?? []) as Record<string, any>[];
+  const me = players.find((p) => p.seat === state.me);
+  const others = players.filter((p) => p.seat !== state.me);
+  if (!me || !others.length) return null;
+  if (game === 'poker') {
+    return { mine: Number(me.stack ?? 0), theirs: Math.max(...others.map((p) => Number(p.stack ?? 0))), lowerWins: false };
+  }
+  const held = (p: Record<string, any>) => Number(p.count ?? (p.cards as string[] | undefined)?.length ?? 0);
+  return { mine: held(me), theirs: Math.min(...others.map(held)), lowerWins: true };
+}

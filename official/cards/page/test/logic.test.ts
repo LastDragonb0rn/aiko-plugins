@@ -13,6 +13,7 @@ import {
   myTurn,
   pokerButtons,
   seatAngles,
+  standingNumbers,
   type Seat,
   type TableState,
 } from '../logic.ts';
@@ -82,4 +83,13 @@ test('her news at home: once per finished hand or game, never mid-hand', () => {
   const d1 = state({ game: 'durak', view: { over: true, durak: 'owner' } });
   assert.deepEqual(homeNews(d0, d1, 'guest:1:companion'), { op: 'news', event: 'game', outcome: 'owner is the durak' });
   assert.equal(homeNews(d0, d1, ''), null);
+});
+
+test('the «who is winning» bar: poker chips, the most of the others; durak cards, the fewest (6.5.7)', () => {
+  const base = { game: 'poker', version: 1, me: 'a', mine: ['a'], seats: [], playing: true, waiting: [], legal: {} } as unknown as TableState;
+  const poker = { ...base, view: { players: [{ seat: 'a', stack: 500 }, { seat: 'b', stack: 640 }, { seat: 'c', stack: 260 }] } } as TableState;
+  assert.deepEqual(standingNumbers(poker, 'poker'), { mine: 500, theirs: 640, lowerWins: false });
+  const durak = { ...base, view: { players: [{ seat: 'a', count: 6, cards: ['6s'] }, { seat: 'b', count: 4 }, { seat: 'c', count: 0, out: true }] } } as TableState;
+  assert.deepEqual(standingNumbers(durak, 'durak'), { mine: 6, theirs: 0, lowerWins: true });
+  assert.equal(standingNumbers({ ...base, view: { players: [{ seat: 'a', stack: 1 }] } } as TableState, 'poker'), null);
 });

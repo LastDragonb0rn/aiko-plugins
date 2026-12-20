@@ -45,3 +45,23 @@ test('the person\'s own win is said to them, not about them', () => {
   assert.equal(say('ru', 'You won {n}', { n: 40 }), 'Вы выигрываете 40');
   assert.match(main, /seat === state\.me \? text\('You won \{n\}'/);
 });
+
+// «2D / 3D» (roadmap 6.5.7). Owner, 2026-12-20: small targets on a phone are
+// almost impossible to hit, so a phone held upright starts on the flat view;
+// the cards in the hand and the buttons are a finger big in both views.
+test('the hand and the buttons are a finger big; the view switch is kept per game', () => {
+  assert.match(html, /\.card \{ width: 52px; height: 74px;/);
+  assert.match(html, /#actions button \{ min-height: 44px; \}/);
+  assert.match(main, /chosenView\(GAME, /);
+  assert.match(main, /switchView\(GAME, mode\)/);
+  assert.doesNotMatch(main, /placeLabel/);
+  for (const id of ['view', 'standing', 'lead', 'tags-mine', 'tags-theirs', 'flat']) assert.match(html, new RegExp(`id="${id}"`), id);
+});
+
+test('the new words are in uk, ru, es and ja', () => {
+  for (const lang of ['uk', 'ru', 'es', 'ja']) {
+    for (const key of ['Chips: yours {mine}, the most of the others {theirs}', 'Cards in hand: yours {mine}, the fewest of the others {theirs} (fewer is better)', 'Deck: {n}', 'Show in 3D', 'Show flat, from above']) {
+      assert.notEqual(say(lang, key), key, `${lang}: ${key}`);
+    }
+  }
+});
