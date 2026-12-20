@@ -1,4 +1,5 @@
 /** The page's few words in English, Ukrainian, Russian, Spanish and Japanese (`aiko.lang`). */
+import { VIEW_WORDS } from '../../_table/view.ts';
 
 const WORDS: Record<string, { uk: string; ru: string; es: string; ja: string }> = {
   'Your move': { uk: 'Ваш хід', ru: 'Ваш ход', es: 'Su turno', ja: 'あなたの番です' },
@@ -20,6 +21,11 @@ const WORDS: Record<string, { uk: string; ru: string; es: string; ja: string }> 
   'she won (the person resigned)': { uk: 'Ви здалися', ru: 'Вы сдались', es: 'Se ha rendido', ja: '投了しました' },
   'New game: I play white': { uk: 'Нова гра: я білими', ru: 'Новая игра: я белыми', es: 'Nueva partida: juego con blancas', ja: '新しいゲーム：私が白' },
   'New game: I play black': { uk: 'Нова гра: я чорними', ru: 'Новая игра: я чёрными', es: 'Nueva partida: juego con negras', ja: '新しいゲーム：私が黒' },
+  // The flat board and its bar under the hint (roadmap 6.5.7).
+  'Chance of winning: yours {mine}%, hers {theirs}%': { uk: 'Шанс на перемогу: ваш {mine}%, її {theirs}%', ru: 'Шанс на победу: ваш {mine}%, её {theirs}%', es: 'Probabilidad de ganar: suya {mine} %, de ella {theirs} %', ja: '勝つ見込み：あなた {mine}%、相手 {theirs}%' },
+  'Your move: tap a piece, then a lit square': { uk: 'Ваш хід: торкніться фігури, потім підсвіченої клітинки', ru: 'Ваш ход: коснитесь фигуры, потом подсвеченной клетки', es: 'Su turno: toque una pieza y luego una casilla marcada', ja: 'あなたの番です：駒をタップしてから、印のあるマスをタップしてください' },
+  'Check! Tap a piece, then a lit square': { uk: 'Шах! Торкніться фігури, потім підсвіченої клітинки', ru: 'Шах! Коснитесь фигуры, потом подсвеченной клетки', es: '¡Jaque! Toque una pieza y luego una casilla marcada', ja: '王手！駒をタップしてから、印のあるマスをタップしてください' },
+  ...VIEW_WORDS,
 };
 
 const ENGLISH: Record<string, string> = {

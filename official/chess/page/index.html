@@ -8,9 +8,9 @@
     font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
   #stage { position: fixed; inset: 0; }
   #board { width: 100%; height: 100%; display: block; touch-action: none; }
-  .hud { position: fixed; left: 16px; right: 16px; top: 14px; display: flex; align-items: center; gap: 12px;
-    pointer-events: none; }
-  #status { padding: 8px 16px; border-radius: 999px; background: color-mix(in srgb, var(--panel, #16171a) 88%, transparent);
+  .hud { position: fixed; left: 16px; right: 120px; top: 14px; display: flex; align-items: center; gap: 4px 12px;
+    flex-wrap: wrap; pointer-events: none; }
+  #status { padding: 8px 16px; border-radius: 18px; box-sizing: border-box; max-width: 100%; overflow-wrap: anywhere; background: color-mix(in srgb, var(--panel, #16171a) 88%, transparent);
     font-weight: 600; }
   #moves { color: var(--muted, #8c8d94); font-variant-numeric: tabular-nums; overflow: hidden; white-space: nowrap; }
   .actions { position: fixed; right: 16px; bottom: 16px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: calc(100% - 32px); }
@@ -27,10 +27,59 @@
   #winbar .white { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: #ecedef;
     transition: height 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
   #winbar.flipped .white { bottom: auto; top: 0; }
-  #winlabel { position: fixed; left: 8px; width: 24px; text-align: center; font-size: 11px; font-weight: 700;
+  /* One line: a two-word label ("Белые 58%") wrapped onto the bar's top. */
+  #winlabel { position: fixed; left: 8px; white-space: nowrap; text-align: left; font-size: 11px; font-weight: 700;
     font-variant-numeric: tabular-nums; color: var(--muted, #8c8d94); pointer-events: none;
     top: calc(50% - min(26vh, 210px) - 22px); }
   #winlabel[hidden] { display: none; }
+  /* «2D / 3D» (roadmap 6.5.7), top right as on every table game. */
+  .tools { position: fixed; right: 16px; top: 14px; }
+  #view { border: 0; border-radius: 999px; padding: 10px 16px; min-height: 44px; font: inherit; cursor: pointer;
+    background: color-mix(in srgb, var(--text, #e9e9ec) 8%, var(--panel, #16171a)); color: var(--text, #e9e9ec); }
+  #view span.on { font-weight: 700; color: var(--text, #e9e9ec); }
+  #view span:not(.on) { color: var(--muted, #8c8d94); }
+  /* On the flat view the side bar moves under the hint, thin, in the same colours:
+     at the screen's edge it would lie on the board. */
+  body[data-view="flat"] #winbar, body[data-view="flat"] #winlabel { display: none; }
+  #lead { position: fixed; left: 16px; right: 16px; max-width: 560px; top: 64px; display: flex; align-items: center; gap: 8px;
+    font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted, #8c8d94); pointer-events: none; }
+  #lead[hidden] { display: none; }
+  #lead b { min-width: 3ch; text-align: center; font-weight: 600; color: var(--text, #e9e9ec); }
+  #lead b::after { content: "%"; }
+  #lead .track { flex: 1; height: 6px; border-radius: 999px; overflow: hidden; background: #202227;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--text, #e9e9ec) 14%, transparent); }
+  #lead .track i { display: block; height: 100%; transition: width 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  #lead.white .track i { background: #ecedef; }
+  #lead.black .track { background: #ecedef; }
+  #lead.black .track i { background: #202227; }
+  /* The flat board: seen from above, the person's side at the bottom, every square a button. */
+  #flat { position: fixed; left: 0; right: 0; display: none; justify-content: center; align-items: center; }
+  body[data-view="flat"] #flat { display: flex; }
+  body[data-view="flat"] #stage { visibility: hidden; }
+  .grid { display: grid; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 6px #3b2316; }
+  .sq { position: relative; box-sizing: border-box; margin: 0; padding: 0; border: 0; border-radius: 0; min-width: 0;
+    background: #d9b07a; color: inherit; font: inherit; display: grid; place-items: center; }
+  .sq.dark { background: #8a5a36; }
+  button.sq { cursor: pointer; }
+  button.sq:disabled { cursor: default; }
+  .sq.last { box-shadow: inset 0 0 0 100px rgba(255, 220, 120, 0.28); }
+  .sq .coord { position: absolute; font-size: 10px; line-height: 1; color: rgba(255, 245, 230, 0.75); pointer-events: none; }
+  .sq .file { right: 3px; bottom: 2px; }
+  .sq .rank { left: 3px; top: 2px; }
+  .sq:not(.dark) .coord { color: rgba(60, 35, 20, 0.7); }
+  .pc { width: 84%; height: 84%; pointer-events: none; }
+  .pc svg { width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45)); }
+  .pc svg.w { fill: #f6f1e6; stroke: #2b211a; }
+  .pc svg.b { fill: #221d1a; stroke: #0b0908; }
+  .pc svg * { stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
+  .pc svg.b [fill="none"] { stroke: #b9ab94; }
+  .pc svg.w .eye { fill: #2b211a; stroke: none; }
+  .pc svg.b .eye { fill: #e9e2d4; stroke: none; }
+  .sq.can .pc svg { filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.95)); }
+  .sq.picked { box-shadow: inset 0 0 0 3px #ffffff; }
+  .sq.to::after { content: ""; position: absolute; inset: 36%; border-radius: 50%; background: rgba(20, 20, 20, 0.45); }
+  .sq.to.taking::after { inset: 4%; background: none; border: 4px solid rgba(20, 20, 20, 0.45); }
+  .sq.check { background-image: radial-gradient(circle, rgba(224, 80, 45, 0.95) 0%, rgba(224, 80, 45, 0.7) 35%, transparent 72%); }
   /* Shown at once, before the big script runs and the first frame is drawn
      (several seconds on a slow phone, which showed plain black: M106). */
   #boot { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; }
@@ -45,7 +94,10 @@
 <div id="boot" aria-hidden="true"></div>
 <div id="winbar" data-aiko="win_bar" role="img" hidden><div class="white"></div></div>
 <div id="winlabel" aria-hidden="true" hidden></div>
+<div id="flat"></div>
 <div class="hud"><span id="status">…</span><span id="moves"></span></div>
+<div class="tools"><button type="button" id="view" data-aiko="view"></button></div>
+<div id="lead" hidden></div>
 <div class="actions"><button type="button" data-walk data-aiko="animations"></button><button type="button" data-sound data-aiko="sound"></button><button type="button" data-bar></button><button type="button" data-new="white" data-aiko="new_white"></button><button type="button" data-new="black" data-aiko="new_black"></button></div>
 <script type="module">/*BUNDLE*/</script>
 </body>

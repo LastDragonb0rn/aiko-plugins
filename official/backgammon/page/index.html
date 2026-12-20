@@ -8,22 +8,82 @@
     font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
   #stage { position: fixed; inset: 0; }
   #board { width: 100%; height: 100%; display: block; touch-action: none; }
-  #labels { position: fixed; inset: 0; pointer-events: none; }
-  .seat { position: absolute; transform: translate(-50%, -100%); padding: 4px 10px; border-radius: 12px;
-    background: color-mix(in srgb, var(--panel, #16171a) 86%, transparent); text-align: center; white-space: nowrap;
-    border: 2px solid transparent; transition: border-color 0.2s; }
-  .seat strong { display: block; font-size: 13px; }
-  .seat span { font-size: 12px; color: var(--muted, #8c8d94); font-variant-numeric: tabular-nums; }
-  .seat.waiting { border-color: var(--text, #e9e9ec); }
   .hud { position: fixed; left: 16px; right: 140px; top: 14px; display: flex; align-items: center; gap: 12px;
     pointer-events: none; }
-  #status { padding: 8px 16px; border-radius: 999px; background: color-mix(in srgb, var(--panel, #16171a) 88%, transparent);
-    font-weight: 600; }
+  #status { padding: 8px 16px; border-radius: 18px; background: color-mix(in srgb, var(--panel, #16171a) 88%, transparent);
+    font-weight: 600; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; }
+  /* A phone: the hint gets the full width under the buttons, not a sliver beside them. */
+  @media (max-width: 520px) {
+    .hud { top: 70px; right: 16px; }
+    #status { padding: 6px 12px; font-size: 14px; }
+  }
+  /* The «who is winning» bar and the seat tags, under the hint and off the board (roadmap 6.5.7). */
+  #standing { position: fixed; left: 16px; right: 16px; top: 64px; display: flex; flex-direction: column; gap: 6px;
+    pointer-events: none; }
+  #standing[hidden] { display: none; }
+  #lead { display: flex; max-width: 560px; align-items: center; gap: 8px; font-size: 12px; font-variant-numeric: tabular-nums;
+    color: var(--muted, #8c8d94); }
+  #lead[hidden] { display: none; }
+  #lead b { min-width: 2ch; text-align: center; font-weight: 600; color: var(--text, #e9e9ec); }
+  #lead .track { flex: 1; height: 4px; border-radius: 2px; overflow: hidden;
+    background: color-mix(in srgb, var(--text, #e9e9ec) 16%, transparent); }
+  #lead .track i { display: block; height: 100%; background: var(--text, #e9e9ec); transition: width 0.4s; }
+  #tags { display: flex; justify-content: space-between; gap: 8px; }
+  #tags > div { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+  #tags > div:last-child { justify-content: flex-end; }
+  .seat { padding: 3px 10px; border-radius: 12px; white-space: nowrap; border: 2px solid transparent;
+    background: color-mix(in srgb, var(--panel, #16171a) 86%, transparent); transition: border-color 0.2s; }
+  .seat strong { font-size: 13px; }
+  .seat span { margin-left: 6px; font-size: 12px; color: var(--muted, #8c8d94); font-variant-numeric: tabular-nums; }
+  @media (max-width: 520px) {
+    .seat { white-space: normal; line-height: 1.25; }
+    .seat strong { display: block; }
+    .seat span { display: block; margin-left: 0; }
+    #tags-theirs .seat { text-align: right; }
+  }
+  .seat.waiting { border-color: var(--text, #e9e9ec); }
+  #view span.on { font-weight: 700; color: var(--text, #e9e9ec); }
+  #view span:not(.on) { color: var(--muted, #8c8d94); }
+  /* The flat board: upright, each point a full-width row, the track up the right and down the left. */
+  #flat { position: fixed; left: 0; right: 0; display: none; justify-content: center; align-items: center; }
+  body[data-view="flat"] #flat { display: flex; }
+  body[data-view="flat"] #stage { visibility: hidden; }
+  .nardy { display: grid; grid-template-columns: 1fr 1fr; column-gap: 6px; padding: 6px; border-radius: 8px;
+    background: #d2bb8f; box-shadow: 0 0 0 6px #4a2f1d; }
+  .nardy .bar { grid-column: 1 / -1; margin: 0 -6px; background: #7a4424; display: flex; justify-content: center; align-items: center; gap: 10px; }
+  .die { width: 26px; height: 26px; border-radius: 6px; background: #f6f1e6; color: #1c1816; display: grid; place-items: center;
+    font-weight: 700; font-size: 15px; box-shadow: 0 1px 2px rgba(0,0,0,0.5); }
+  .die.spent { opacity: 0.4; }
+  .pt { position: relative; box-sizing: border-box; margin: 0; padding: 0 4px; border: 0; border-radius: 0; min-width: 0;
+    display: flex; align-items: center; gap: 0; background: transparent; color: inherit; font: inherit; overflow: hidden; }
+  button.pt { cursor: pointer; }
+  button.pt:disabled { cursor: default; opacity: 1; }
+  button.pt:active { transform: none; }
+  .pt::before { content: ""; position: absolute; top: 2px; bottom: 2px; width: 92%; background: #a33a28; pointer-events: none; }
+  .pt.alt::before { background: #2f2622; }
+  .pt.right { flex-direction: row-reverse; }
+  .pt.right::before { right: 0; clip-path: polygon(100% 0, 100% 100%, 0 50%); }
+  .pt.left::before { left: 0; clip-path: polygon(0 0, 0 100%, 100% 50%); }
+  .pt .ck { position: relative; flex: none; border-radius: 50%; margin-right: -14%; box-shadow: 0 1px 2px rgba(0,0,0,0.55); }
+  .pt.right .ck { margin-right: 0; margin-left: -14%; }
+  .ck.s0 { background: radial-gradient(circle at 40% 35%, #ffffff, #dcd6ca); }
+  .ck.s1 { background: radial-gradient(circle at 40% 35%, #4a423e, #171412); box-shadow: 0 1px 2px rgba(0,0,0,0.55), inset 0 0 0 1px #6a605a; }
+  .pt .n { position: relative; z-index: 1; font-size: 12px; font-weight: 700; padding: 0 6px; color: #f6f1e6; text-shadow: 0 1px 2px #000; }
+  .pt .num { position: absolute; font-size: 10px; color: rgba(60, 35, 20, 0.7); pointer-events: none; }
+  .pt.left .num { right: 4px; }
+  .pt.right .num { left: 4px; }
+  .pt.can .ck:last-of-type { outline: 2px solid rgba(255, 255, 255, 0.7); outline-offset: 1px; }
+  .pt.picked .ck:last-of-type { outline: 3px solid #f2c94c; outline-offset: 1px; }
+  .pt.to { box-shadow: inset 0 0 0 3px #f2c94c; }
+  .pt.fresh { box-shadow: inset 0 0 0 2px rgba(242, 201, 76, 0.55); }
+  #actions button.off { min-height: 48px; padding: 10px 22px; font-weight: 700; background: #f2c94c; color: #1c1816; }
   .bottom { position: fixed; left: 12px; right: 12px; bottom: 12px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
   #actions, .tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
   button { border: 0; border-radius: 999px; padding: 10px 16px; font: inherit; cursor: pointer;
     background: color-mix(in srgb, var(--text, #e9e9ec) 8%, var(--panel, #16171a)); color: var(--text, #e9e9ec); }
   button:active { transform: scale(0.97); }
+  /* A finger's height at least (roadmap 6.5.7). */
+  #actions button { min-height: 44px; }
   button:disabled { opacity: 0.45; cursor: default; }
   button[aria-pressed="false"] { color: var(--muted, #8c8d94); }
   .tools { position: fixed; right: 16px; top: 14px; }
@@ -45,10 +105,11 @@
 </head>
 <body>
 <div id="stage"><canvas id="board"></canvas></div>
-<div id="labels"></div>
+<div id="flat"></div>
 <div id="boot" aria-hidden="true"></div>
 <div class="hud"><span id="status">…</span></div>
-<div class="tools"><button type="button" data-sound data-aiko="sound"></button></div>
+<div class="tools"><button type="button" id="view" data-aiko="view"></button><button type="button" data-sound data-aiko="sound"></button></div>
+<div id="standing" hidden><div id="lead" hidden></div><div id="tags"><div id="tags-mine"></div><div id="tags-theirs"></div></div></div>
 <div id="lobby">
   <div id="lobby-form">
     <input id="name" type="text" maxlength="24" autocomplete="nickname">

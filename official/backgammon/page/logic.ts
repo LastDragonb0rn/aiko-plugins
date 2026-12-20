@@ -66,3 +66,31 @@ export function homeNews(before: TableState | null, after: TableState, seat: str
   const won = w === sideOf(after, seat);
   return { op: 'news', event: 'game', outcome: (won ? 'your side won' : 'your side lost') + (after.view.mars ? ' with a mars' : '') };
 }
+
+// ---- the flat view and the «who is winning» bar (roadmap 6.5.7) ----------------------
+
+/**
+ * Where a slot stands on the flat board, which is upright so each point is a
+ * full-width row a finger can hit (44 px or more on a 390 x 844 phone; 24
+ * points side by side would be 28 px). The near row of the 3D board is the
+ * right column, its head (slot 0) at the bottom; the far row is the left
+ * column, slot 12 at the top, so the track runs up the right and down the
+ * left to its home at the bottom left. `row` counts from the top, 0-11; the
+ * bar lies between rows 5 and 6.
+ */
+export function flatPlace(slot: number): { column: 'left' | 'right'; row: number } {
+  return slot < 12 ? { column: 'right', row: 11 - slot } : { column: 'left', row: slot - 12 };
+}
+
+/** A point's row height, px, when 12 rows share `height` (the bar not counted). */
+export function flatRow(height: number): number {
+  return Math.max(24, Math.min(64, Math.floor(height / 12)));
+}
+
+/** Pips left to go on each side, the viewer's first: the numbers she is told (fewer is better). */
+export function standingNumbers(state: TableState): { mine: number; theirs: number } | null {
+  const pips = state.view.pips as number[] | undefined;
+  if (!pips || pips.length < 2) return null;
+  const me = mySide(state);
+  return { mine: pips[me], theirs: pips[1 - me] };
+}

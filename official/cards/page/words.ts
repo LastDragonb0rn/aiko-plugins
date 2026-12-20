@@ -1,5 +1,6 @@
 /** The card table's own words in English, Ukrainian, Russian, Spanish and Japanese (`aiko.lang`); the lobby's are shared. */
 import { makeText, type Words } from '../../_table/words.ts';
+import { VIEW_WORDS } from '../../_table/view.ts';
 
 const WORDS: Words = {
   Poker: { uk: 'Покер', ru: 'Покер', es: 'Póquer', ja: 'ポーカー' },
@@ -24,6 +25,21 @@ const WORDS: Words = {
   'You won {n}': { uk: 'Ви виграєте {n}', ru: 'Вы выигрываете {n}', es: 'Ha ganado {n}', ja: '{n}を獲得しました' },
   'You are the durak': { uk: 'Ви — дурень', ru: 'Вы — дурак', es: 'Usted es el durak', ja: 'あなたがドゥラク（負け）です' },
   'You won the game': { uk: 'Ви виграєте гру', ru: 'Вы выигрываете игру', es: 'Ha ganado la partida', ja: 'ゲームに勝ちました' },
+  // The flat view and the «who is winning» bar (roadmap 6.5.7).
+  'Chips: yours {mine}, the most of the others {theirs}': {
+    uk: 'Фішки: ваші {mine}, найбільше в інших {theirs}',
+    ru: 'Фишки: ваши {mine}, больше всех у других {theirs}',
+    es: 'Fichas: suyas {mine}, el que más tiene de los demás {theirs}',
+    ja: 'チップ：あなた {mine}、他の人の最多 {theirs}',
+  },
+  'Cards in hand: yours {mine}, the fewest of the others {theirs} (fewer is better)': {
+    uk: 'Карт у руці: ваших {mine}, найменше в інших {theirs} (менше — краще)',
+    ru: 'Карт на руках: ваших {mine}, меньше всех у других {theirs} (меньше — лучше)',
+    es: 'Cartas en mano: suyas {mine}, el que menos tiene de los demás {theirs} (menos es mejor)',
+    ja: '手札：あなた {mine}、他の人の最少 {theirs}（少ないほど有利）',
+  },
+  'Deck: {n}': { uk: 'Колода: {n}', ru: 'Колода: {n}', es: 'Mazo: {n}', ja: '山札：{n}' },
+  ...VIEW_WORDS,
 };
 
 const made = makeText(WORDS);

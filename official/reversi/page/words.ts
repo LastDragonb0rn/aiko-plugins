@@ -1,5 +1,6 @@
 /** Reversi's own words in English, Ukrainian, Russian, Spanish and Japanese (`aiko.lang`); the lobby's are shared. */
 import { makeText, type Words } from '../../_table/words.ts';
+import { VIEW_WORDS } from '../../_table/view.ts';
 
 const WORDS: Words = {
   Reversi: { uk: 'Реверсі', ru: 'Реверси', es: 'Reversi', ja: 'リバーシ' },
@@ -9,6 +10,9 @@ const WORDS: Words = {
   'Your side lost': { uk: 'Ваша сторона програла', ru: 'Ваша сторона проиграла', es: 'Su lado perdió', ja: 'あなたの側の負けです' },
   Draw: { uk: 'Нічия', ru: 'Ничья', es: 'Empate', ja: '引き分け' },
   'Discs: {n}': { uk: 'Фішок: {n}', ru: 'Фишек: {n}', es: 'Fichas: {n}', ja: '石：{n}' },
+  // The «who is winning» bar (roadmap 6.5.7).
+  'Discs: yours {mine}, theirs {theirs}': { uk: 'Фішки: ваші {mine}, їхні {theirs}', ru: 'Фишки: ваши {mine}, их {theirs}', es: 'Fichas: suyas {mine}, de ellos {theirs}', ja: '石：あなた {mine}、相手 {theirs}' },
+  ...VIEW_WORDS,
 };
 
 const made = makeText(WORDS);

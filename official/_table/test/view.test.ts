@@ -40,3 +40,23 @@ test('the switch speaks every language of the table pages', () => {
     for (const lang of ['uk', 'ru', 'es', 'ja'] as const) assert.ok(words[lang] && words[lang] !== key, `${lang}: ${key}`);
   }
 });
+
+test('a bar where less is better (pips to go) fills by the other side\'s number', async () => {
+  const { drawLead } = await import('../view.ts');
+  // Just enough of a DOM for the bar.
+  const el = () => {
+    const node: any = { children: [] as any[], style: {} as Record<string, string>, attrs: {} as Record<string, string>, textContent: '', className: '' };
+    node.append = (...kids: any[]) => node.children.push(...kids);
+    node.setAttribute = (k: string, v: string) => (node.attrs[k] = v);
+    Object.defineProperty(node, 'innerHTML', { set: () => (node.children = []) });
+    return node;
+  };
+  (globalThis as any).document = { createElement: el };
+  const bar = el();
+  drawLead(bar, 60, 140, 'Pips', true);
+  assert.equal(bar.children[0].textContent, '60', 'your own number stays on the left');
+  assert.equal(bar.children[1].children[0].style.width, '70.0%', 'fewer pips: the longer part');
+  drawLead(bar, 60, 140, 'Discs');
+  assert.equal(bar.children[1].children[0].style.width, '30.0%');
+  delete (globalThis as any).document;
+});

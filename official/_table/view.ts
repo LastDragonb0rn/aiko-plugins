@@ -59,10 +59,12 @@ export function drawViewButton(button: HTMLElement, mode: ViewMode, text: (key: 
 /**
  * The thin bar: the viewer's side fills from the left, with its number at
  * the left end and the other side's at the right. `label` is said to a
- * screen reader and shown on hover.
+ * screen reader and shown on hover. `lowerWins` for numbers where less is
+ * better (backgammon's pips left to go): the bar then fills by the other
+ * side's number, so the side ahead still has the longer part.
  */
-export function drawLead(bar: HTMLElement, mine: number, theirs: number, label: string): void {
-  const share = leadShare(mine, theirs);
+export function drawLead(bar: HTMLElement, mine: number, theirs: number, label: string, lowerWins = false): void {
+  const share = lowerWins ? leadShare(theirs, mine) : leadShare(mine, theirs);
   bar.innerHTML = '';
   const left = document.createElement('b');
   left.textContent = String(mine);
