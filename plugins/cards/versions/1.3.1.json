@@ -1,0 +1,27 @@
+{
+  "schema": "aiko.registry.version/1",
+  "id": "cards",
+  "version": "1.3.1",
+  "published_at": "2026-12-20T23:08:31Z",
+  "review": "reviewed",
+  "release": {
+    "repo": "LastDragonb0rn/aiko-plugins",
+    "tag": "cards-v1.3.1",
+    "commit": "53d06c88088c62d1d21569e8c7808161fe7eaf57"
+  },
+  "artifact": {
+    "url": "https://github.com/LastDragonb0rn/aiko-plugins/releases/download/cards-v1.3.1/cards-1.3.1.aiko",
+    "sha256": "0922e455fe90dc3be8e2a2cfeeec7ef08cad5cd2d6544cf4362449e43bdb4bcb",
+    "size": 218779
+  },
+  "aiko_api": ">=1.21,<2.0",
+  "kind": "code",
+  "experimental": false,
+  "device": false,
+  "permissions": {
+    "brain": [
+      "play"
+    ]
+  },
+  "findings": []
+}
