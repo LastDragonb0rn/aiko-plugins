@@ -167,3 +167,112 @@ def test_every_move_the_engine_could_make_for_her_is_offered_to_her():
                 break
 
     asyncio.run(go())
+
+
+# Roadmap 6.5 item 6 "She sees the whole game" (owner bug 2026-12-20: in Battleship she
+# named a wrong number of his ships): every line she hears carries the score, and a tool
+# answers "how am I doing?" from the real board.
+
+
+class _Told:
+    def __init__(self):
+        self.told = []
+
+    async def publish(self, text, **_):
+        self.told.append(text)
+
+
+class _Params:
+    async def result_callback(self, value):
+        self.value = value
+
+
+def _play_a_few(game, rng, moves=6):
+    async def go():
+        for _ in range(moves):
+            await game.settled()
+            if not game.playing:
+                break
+            seat = next(s for s in game.waiting() if s != "her")
+            caller = OWNER if seat == "owner" else PASHA
+            cells = game.legal(seat)["place"]
+            await game.call({**caller, "op": "act", "seat": seat, "action": "place", "cell": rng.choice(cells)})
+        await game.settled()
+
+    asyncio.run(go())
+
+
+def _seated(ctx):
+    game = rv.ReversiGame(random.Random(4), ctx)
+    call(game, OWNER, op="sit", name="Nazar", companion=True)
+    call(game, PASHA, op="sit", name="Pasha")
+    call(game, OWNER, op="start")
+    return game
+
+
+def test_every_line_she_hears_carries_the_real_disc_count():
+    ctx = _Told()
+    game = _seated(ctx)
+    _play_a_few(game, random.Random(1))
+    dark, light = bd.counts(game.game.board)
+    mine = game.game.side_of("her")
+    text = game.situation("her")
+    assert f"Your side ({rv.COLOURS[mine]}, you and Nazar): {(dark, light)[mine]} discs." in text
+    assert f"Pasha's side ({rv.COLOURS[1 - mine]}): {(dark, light)[1 - mine]} discs." in text
+    assert f"{64 - dark - light} cells empty." in text
+    gap = (dark, light)[mine] - (dark, light)[1 - mine]
+    if gap:
+        leader = "Your side" if gap > 0 else "Pasha's side"
+        assert f"{leader} leads by {abs(gap)} disc" in text
+    else:
+        assert "The discs are even." in text
+    who = game.game.player()
+    assert f"Next to move: {'you' if who == 'her' else {'owner': 'Nazar', 'guest:a1': 'Pasha'}[who]}." in text
+    lines = [t for t in ctx.told if t.startswith("At the reversi table")]
+    assert lines and all(" Now: Your side (" in t for t in lines)
+    assert ctx.told[0].startswith("A game of reversi starts") and " Now: " in ctx.told[0]
+
+
+def test_the_situation_is_told_from_each_players_side():
+    game = _seated(None)
+    _play_a_few(game, random.Random(2), moves=4)
+    dark, light = bd.counts(game.game.board)
+    pasha = game.game.side_of("guest:a1")
+    for_owner = game.situation("owner")
+    for_pasha = game.situation("guest:a1")
+    assert f"Your side ({rv.COLOURS[1 - pasha]}, you and Aiko)" in for_owner and "Pasha's side" in for_owner
+    assert "Nazar and Aiko's side" in for_pasha and "you and" not in for_pasha
+    assert f"Your side ({rv.COLOURS[pasha]}): {(dark, light)[pasha]} discs." in for_pasha
+
+
+def test_her_situation_tool_answers_from_the_board_and_says_when_no_game_is_on():
+    rv.GAME = rv.ReversiGame(random.Random(1))
+    params = _Params()
+    asyncio.run(rv.reversi_situation(params))
+    assert params.value == {"situation": "No game of reversi is going on."}
+    rv.GAME = _seated(None)
+    asyncio.run(rv.reversi_situation(params))
+    assert "you and Nazar" in params.value["situation"] and "2 discs" in params.value["situation"]
+    rv.GAME = None
+
+
+def test_she_hears_no_score_of_a_game_at_a_friends_table():
+    ctx = _Told()
+    game = _seated(ctx)
+    asyncio.run(game.call({"op": "news", "host": "Pasha", "event": "game", "outcome": "you won"}))
+    asyncio.run(game.settled())
+    assert "Now:" not in ctx.told[-1]
+
+
+def test_the_end_of_the_game_names_the_winner_and_the_final_score():
+    game = _seated(None)
+    g = game.game
+    g.board = [[bd.EMPTY] * 8 for _ in range(8)]
+    g.board[0][0], g.board[0][1] = 0, 1
+    g.board[7][7] = 1
+    g.turn = 0
+    g.mover = [0, 0]
+    seat = g.player()
+    g.act(seat, {"cell": [0, 2]})
+    text = game.situation("guest:a1" if g.side_of("guest:a1") == 0 else "owner")
+    assert text.endswith("The game is over: your side won, 3:1.") and ": 1 disc." in text

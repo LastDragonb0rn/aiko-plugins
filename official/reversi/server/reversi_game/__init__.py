@@ -14,6 +14,8 @@ import random
 from pathlib import Path
 from typing import Any
 
+from pipecat.services.llm_service import FunctionCallParams
+
 from aiko.sdk import PluginContext, Sensor, TableGame, two_sides
 from aiko.sdk.table import HER
 
@@ -28,6 +30,31 @@ PLACES = {
 }
 
 _ctx: PluginContext | None = None
+COLOURS = ("dark", "light")
+
+
+def side_names(table, sides: list[list[str]], seat: str) -> tuple[int, list[str], list[str]]:
+    """`seat`'s side (-1 when it does not play), how each side is named to it, and who plays it.
+
+    "your side" for its own, the other side by the names on it; the second
+    list is each side's players as `seat` says them ("you and Aiko").
+    """
+    names = {s.id: s.name or "the owner" for s in table.seats}
+    mine = next((i for i, m in enumerate(sides) if seat in m), -1)
+    labels, players = [], []
+    for i, members in enumerate(sides):
+        said = ["you" for x in members if x == seat] + [names.get(x, x) for x in members if x != seat]
+        players.append(" and ".join(said))
+        labels.append("your side" if i == mine else " and ".join(said) + "'s side")
+    return mine, labels, players
+
+
+def cap(text: str) -> str:
+    return text[:1].upper() + text[1:]
+
+
+def plural(n: int, word: str) -> str:
+    return f"{n} {word}" + ("" if n == 1 else "s")
 
 
 class ReversiGame(TableGame):
@@ -79,6 +106,46 @@ class ReversiGame(TableGame):
         turned = len(self.game.last.get("turned", [])) if self.game else 0
         return f"put a disc on {cell_name(move.get('cell', [0, 0]))} and turned {turned}"
 
+    def situation(self, seat: str = HER) -> str:
+        """The game in plain words for `seat`: what she answers "how am I doing?" from."""
+        g = self.game
+        if g is None or not self.on:
+            return "No game of reversi is going on."
+        side, labels, players = side_names(self.table, g.sides, seat)
+        discs = g.view(set())["counts"]
+        empty = 64 - sum(discs)
+        parts = [
+            f"{cap(labels[i])} ({COLOURS[i]}" + (f", {players[i]}" if i == side and players[i] != "you" else "")
+            + f"): {plural(discs[i], 'disc')}."
+            for i in (0, 1)
+        ]
+        parts.append(f"{plural(empty, 'cell')} empty.")
+        first = max(side, 0)
+        gap = discs[first] - discs[1 - first]
+        if g.over:
+            if g.winner == -2:
+                parts.append(f"The game is over: a draw, {discs[0]}:{discs[1]}.")
+            else:
+                parts.append(f"The game is over: {labels[g.winner]} won, {discs[g.winner]}:{discs[1 - g.winner]}.")
+        else:
+            if gap == 0:
+                parts.append("The discs are even.")
+            else:
+                ahead = first if gap > 0 else 1 - first
+                parts.append(f"{cap(labels[ahead])} leads by {plural(abs(gap), 'disc')}.")
+            parts.append("Discs turn over fast in reversi: a lead now can flip by the end.")
+            mover = g.player()
+            names = {s.id: s.name for s in self.table.seats}
+            parts.append(f"Next to move: {'you' if mover == seat else names.get(mover, mover)}.")
+        return " ".join(parts)
+
+    def tell(self, text: str, speak: bool) -> None:
+        # Every line she hears about this table carries where it stands, so she never guesses the score.
+        home = text.startswith((f"At the {self.name} table", f"A game of {self.name} starts"))
+        if home and self.game is not None and HER in self.table.ids():
+            text = f"{text} Now: {self.situation(HER)}"
+        super().tell(text, speak)
+
     def news(self):
         g = self.game
         if g is None or not g.over or self.told_end:
@@ -108,6 +175,15 @@ async def _call(request: dict[str, Any]) -> dict:
     return await game().call(request)
 
 
+async def reversi_situation(params: FunctionCallParams):
+    """How the reversi game at the owner's table stands: discs on each side, who leads, whose move.
+
+    Call it whenever someone asks how the game is going, what the score is,
+    or who is winning; answer only from what it returns.
+    """
+    await params.result_callback({"situation": game().situation(HER)})
+
+
 class BoardWatch(Sensor):
     """Keeps the plugin able to tell her about the game while a conversation runs."""
 
@@ -122,5 +198,6 @@ def register(ctx: PluginContext) -> None:
     global _ctx
     _ctx = ctx
     ctx.add_sensor(BoardWatch())
+    ctx.add_tool(reversi_situation)
     if PAGE.exists():
         ctx.add_app("reversi", TITLE, PAGE.read_text("utf-8"), _call, places=PLACES, guests=True)

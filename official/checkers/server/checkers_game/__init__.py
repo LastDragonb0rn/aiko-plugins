@@ -38,6 +38,66 @@ _ctx: PluginContext | None = None
 _rng = random.Random()
 
 
+def _side_count(left: dict, white: bool) -> tuple[int, int]:
+    """Pieces and kings of one colour."""
+    men, kings = ("w", "W") if white else ("b", "B")
+    return left[men] + left[kings], left[kings]
+
+
+def _plural(n: int) -> str:
+    return f"{n} piece" + ("" if n == 1 else "s")
+
+
+def _pieces(n: int, kings: int) -> str:
+    word = "piece" if n == 1 else "pieces"
+    crowned = "no kings" if not kings else "1 king" if kings == 1 else f"{kings} kings"
+    return f"{n} {word} ({crowned})"
+
+
+def situation(board: Board | None = None) -> str:
+    """The game in plain words from her side: what she answers "how am I doing?" from."""
+    board = board if board is not None else _state["board"]
+    if board is None:
+        return "No game of draughts is going on."
+    her_white = _state["her_white"]
+    left = board.count()
+    mine, my_kings = _side_count(left, her_white)
+    theirs, their_kings = _side_count(left, not her_white)
+    parts = [
+        f"You play {'white' if her_white else 'black'}, the person plays {'black' if her_white else 'white'}.",
+        f"Your pieces: {_pieces(mine, my_kings)}. The person's pieces: {_pieces(theirs, their_kings)}.",
+    ]
+    result = _state["result"]
+    if result:
+        parts.append(f"The game is over: {RESULT_FOR_HER.get(result, result)}.")
+        return " ".join(parts)
+    # A king is worth about three men, as players count it.
+    mine_worth, theirs_worth = mine + 2 * my_kings, theirs + 2 * their_kings
+    kings_note = ", counting a king as three men" if my_kings or their_kings else ""
+    if mine_worth == theirs_worth:
+        parts.append(f"Material is even{kings_note}.")
+    else:
+        who = "You are" if mine_worth > theirs_worth else "The person is"
+        gap = abs(mine_worth - theirs_worth)
+        unit = "man" if gap == 1 else "men"
+        parts.append(f"{who} ahead by {gap} {unit}{kings_note}." if kings_note else f"{who} ahead by {_plural(gap)}.")
+    hers = board.white_to_move == her_white
+    legal = board.legal_moves()
+    parts.append("Your move." if hers else "The person's move.")
+    if legal and legal[0].taken:
+        parts.append(("You" if hers else "The person") + " must take.")
+    return " ".join(parts)
+
+
+# The end of a game as she hears it: "you" is her.
+RESULT_FOR_HER = {
+    "she won": "you won",
+    "she won (the person resigned)": "you won, the person resigned",
+    "the person won": "the person won",
+    "draw": "a draw",
+}
+
+
 def _summary(board: Board) -> dict:
     her_white = _state["her_white"]
     left = board.count()
@@ -51,6 +111,8 @@ def _summary(board: Board) -> dict:
         "white_left": left["w"] + left["W"],
         "black_left": left["b"] + left["B"],
         "result": _state["result"],
+        # Where the game stands in words: answer "how am I doing?" only from this.
+        "situation": situation(board),
     }
 
 
@@ -274,7 +336,9 @@ async def _tell_her(text: str, *, speak: bool = True, delay_s: float = 0.0) -> N
         pass
 
 
-def board_news(moves: list[dict], result: str, rng: random.Random = _rng, plan: str = "") -> tuple[str, bool]:
+def board_news(
+    moves: list[dict], result: str, rng: random.Random = _rng, plan: str = "", now: str = ""
+) -> tuple[str, bool]:
     """What she is told about the latest moves, and whether to answer out loud.
 
     She always reacts to a piece taken, a new king or the end of the game;
@@ -298,6 +362,9 @@ def board_news(moves: list[dict], result: str, rng: random.Random = _rng, plan: 
         lines.append(f"The game is over: {result}.")
     if plan and not result:
         lines.append(f"Your plan, as you chose your move: {plan}")
+    if now:
+        # Every line she hears carries where the game stands, so she never guesses the count.
+        lines.append(f"Now: {now}")
     speak = worth or rng.random() < CHAT_CHANCE
     ask = (
         " React the way you would at a real board, in your own character, in one short line."
@@ -320,7 +387,8 @@ async def app_call(request: dict) -> dict:
         board = Board.start()
         _start(board, str(request.get("person_plays") or "white"), _state["level"])
         await _tell_her(
-            "The person started a new game of draughts with you on the 3D board. Say something short to start."
+            "The person started a new game of draughts with you on the 3D board. "
+            f"Now: {situation(board)} Say something short to start."
         )
         # She thinks over her first move while the board waits (a poll picks it up).
         _later(_answer_on_board(board, 0))
@@ -356,7 +424,9 @@ async def _answer_on_board(board: Board, before: int) -> None:
     if _state["board"] is not board or not moves:
         return
     hers = any(m["by"] == "her" and not m.get("engine") for m in moves)
-    text, speak = board_news(moves, _state["result"], plan=_state["plan"] if hers else "")
+    text, speak = board_news(
+        moves, _state["result"], plan=_state["plan"] if hers else "", now=situation(board)
+    )
     await _tell_her(text, speak=speak, delay_s=SHOW_S[bool(_settings["walk"])])
 
 
@@ -396,6 +466,15 @@ async def checkers_board(params: FunctionCallParams):
     """Show the current draughts game: the board, the recent moves, the result if over."""
     board = _state["board"]
     await params.result_callback(_summary(board) if board else {"error": "no game in progress"})
+
+
+async def checkers_situation(params: FunctionCallParams):
+    """How the draughts game stands: pieces and kings on each side, who is ahead, whose move.
+
+    Call it whenever the person asks how the game is going, how many pieces
+    are left, or who is winning; answer only from what it returns.
+    """
+    await params.result_callback({"situation": situation()})
 
 
 async def checkers_resign(params: FunctionCallParams):
@@ -440,6 +519,7 @@ def register(ctx: PluginContext) -> None:
     ctx.add_tool(checkers_move)
     ctx.add_tool(checkers_board)
     ctx.add_tool(checkers_resign)
+    ctx.add_tool(checkers_situation)
     ctx.add_widget("game", TITLE, checkers_tile)
     ctx.add_sensor(BoardWatch())
     if PAGE.exists():

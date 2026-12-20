@@ -3,7 +3,7 @@
 [plugin]
 id = "reversi"
 name = "Reversi"
-version = "1.2.0"
+version = "1.2.1"
 author = "aiko"
 description = "Reversi with friends and companions: you against her, or your side against a friend's, who joins from their own Aiko app over the home network or Hamachi."
 aiko_api = ">=1.22,<2.0"

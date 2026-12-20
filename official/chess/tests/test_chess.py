@@ -685,3 +685,87 @@ def test_a_first_move_said_with_the_request_is_played_at_once():
     asyncio.run(chess.chess_new_game(Params(), person_plays="white", first_move="e4"))
     assert got[0]["person_move"] == "e4" and got[0]["your_move"]
     assert [m["san"] for m in chess._state["moves"]][:1] == ["e4"]
+
+
+# Roadmap 6.5 item 6 "She sees the whole game" (owner bug 2026-12-20: in Battleship she
+# named a wrong number of his ships): every line she hears carries the material, and a
+# tool answers "how am I doing?" from the real board, never naming a square.
+
+
+class _Params:
+    async def result_callback(self, value):
+        self.value = value
+
+
+def test_the_situation_matches_the_board_after_a_few_moves(monkeypatch):
+    monkeypatch.setattr(chess, "_ctx", None)
+    start("white", "easy")
+    play("e4")
+    play("d4")
+    reply = play("Nc3")
+    board = chess._state["board"]
+    text = reply["situation"]
+    assert text == chess.situation()
+    black = [p for p in board.squares if p and p.islower()]
+    white = [p for p in board.squares if p and p.isupper()]
+    worth = {"p": 1, "n": 3, "b": 3, "r": 5, "q": 9, "k": 0}
+    mine = sum(worth[p] for p in black)
+    theirs = sum(worth[p.lower()] for p in white)
+    assert "You play black, the person plays white." in text
+    assert "Your pieces: king, " in text and f"({mine} points of material)" in text
+    assert f"({theirs} points)" in text
+    if mine == theirs:
+        assert "Material is even." in text
+    assert "The bar: your chances " in text and text.endswith(("The person's move.", "The person is in check."))
+    assert not SQUARE.findall(text), text
+
+
+def test_the_situation_is_told_from_her_side_whichever_colour_she_plays(monkeypatch):
+    monkeypatch.setattr(chess, "_ctx", None)
+    start("black")  # she plays white
+    chess._state["board"] = _board_from({"e1": "K", "e8": "k", "d1": "Q", "a2": "P", "h7": "p", "b8": "n"}, False)
+    text = chess.situation()
+    assert "You play white, the person plays black." in text
+    assert "Your pieces: king, queen, pawn (10 points of material)." in text
+    assert "The person's pieces: king, knight, pawn (4 points)." in text
+    assert "You are ahead by 6 points of material." in text and text.endswith("The person's move.")
+    start("white")  # she plays black
+    chess._state["board"] = _board_from({"e1": "K", "e8": "k", "a1": "R", "h1": "R", "b7": "r"}, False)
+    text = chess.situation()
+    assert "Your pieces: king, rook (5 points of material)." in text
+    assert "The person's pieces: king, 2 rooks (10 points)." in text
+    assert "The person is ahead by 5 points of material." in text and text.endswith("Your move.")
+    chess._state["board"] = _board_from({"e1": "K", "e8": "k", "e2": "Q"}, False)
+    assert chess.situation().endswith("Your move. You are in check.")
+    chess._state["result"] = "she won (the person resigned)"
+    assert chess.situation().endswith("The game is over: you won, the person resigned.")
+
+
+def test_every_board_line_she_hears_ends_with_the_material(tmp_path, monkeypatch):
+    brain = Brain(tmp_path, [{"move": "e5", "plan": "Fight for the centre."}])
+    monkeypatch.setattr(chess, "_ctx", brain)
+    monkeypatch.setattr(chess, "SHOW_S", {True: 0, False: 0})
+    asyncio_run(chess.app_call({"op": "new", "person_plays": "white"}))
+    assert "Now: You play black, the person plays white. Your pieces: king, queen, 2 rooks" in brain.told[-1]
+
+    async def move(uci):
+        await chess.app_call({"op": "move", "uci": uci})
+        await chess.settled()
+
+    asyncio_run(move("e2e4"))
+    told = brain.told[-1]
+    assert "Now: You play black" in told and "Material is even." in told
+    ask = told.find(" React") if " React" in told else told.find(" Just keep it in mind")
+    assert 0 < told.index("Now:") < ask
+    assert not SQUARE.findall(told.split("never name a square")[0]), told
+
+
+def test_her_situation_tool_answers_from_the_board(monkeypatch):
+    monkeypatch.setattr(chess, "_ctx", None)
+    monkeypatch.setitem(chess._state, "board", None)
+    params = _Params()
+    asyncio_run(chess.chess_situation(params))
+    assert params.value == {"situation": "No game of chess is going on."}
+    start("white")
+    asyncio_run(chess.chess_situation(params))
+    assert "Your pieces: king, queen, 2 rooks, 2 bishops, 2 knights, 8 pawns (39 points of material)." in params.value["situation"]

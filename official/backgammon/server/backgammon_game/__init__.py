@@ -14,11 +14,13 @@ import random
 from pathlib import Path
 from typing import Any
 
+from pipecat.services.llm_service import FunctionCallParams
+
 from aiko.sdk import PluginContext, Sensor, TableGame, two_sides
 from aiko.sdk.table import HER
 
 from .bot import nardy_move, point_name
-from .nardy import Nardy
+from .nardy import CHECKERS, HOME, Nardy
 
 PAGE = Path(__file__).with_name("board.html")
 TITLE = {"en": "Nardy", "uk": "Нарди", "ru": "Нарды", "es": "Backgammon", "ja": "バックギャモン"}
@@ -28,6 +30,30 @@ PLACES = {
 }
 
 _ctx: PluginContext | None = None
+
+
+def side_names(table, sides: list[list[str]], seat: str) -> tuple[int, list[str], list[str]]:
+    """`seat`'s side (-1 when it does not play), how each side is named to it, and who plays it.
+
+    "your side" for its own, the other side by the names on it; the second
+    list is each side's players as `seat` says them ("you and Aiko").
+    """
+    names = {s.id: s.name or "the owner" for s in table.seats}
+    mine = next((i for i, m in enumerate(sides) if seat in m), -1)
+    labels, players = [], []
+    for i, members in enumerate(sides):
+        said = ["you" for x in members if x == seat] + [names.get(x, x) for x in members if x != seat]
+        players.append(" and ".join(said))
+        labels.append("your side" if i == mine else " and ".join(said) + "'s side")
+    return mine, labels, players
+
+
+def cap(text: str) -> str:
+    return text[:1].upper() + text[1:]
+
+
+def plural(n: int, word: str) -> str:
+    return f"{n} {word}" + ("" if n == 1 else "s")
 
 
 class NardyGame(TableGame):
@@ -81,6 +107,45 @@ class NardyGame(TableGame):
             return "could not move and passed"
         return f"moved a checker {move.get('die')} from {point_name(move.get("at", 0))}"
 
+    def situation(self, seat: str = HER) -> str:
+        """The game in plain words for `seat`: what she answers "how am I doing?" from."""
+        g = self.game
+        if g is None or not self.on:
+            return "No game of nardy is going on."
+        side, labels, players = side_names(self.table, g.sides, seat)
+        pips = g.view(set())["pips"]
+        parts = []
+        for i in (0, 1):
+            home = sum(g.pos.checkers[i][HOME:])
+            who = f" ({players[i]})" if i == side and players[i] != "you" else ""
+            parts.append(
+                f"{cap(labels[i])}{who}: {g.pos.off[i]} of {CHECKERS} checkers borne off, "
+                f"{home} more in the home, {plural(pips[i], 'pip')} left to go."
+            )
+        if g.over:
+            mars = " with a «марс» (the other side bore off none)" if g.mars else ""
+            parts.append(f"The game is over: {labels[g.winner]} won{mars}.")
+        else:
+            first = max(side, 0)
+            gap = pips[1 - first] - pips[first]
+            if gap == 0:
+                parts.append("The race is even.")
+            else:
+                ahead = first if gap > 0 else 1 - first
+                parts.append(f"{cap(labels[ahead])} is ahead in the race by {plural(abs(gap), 'pip')}.")
+            names = {s.id: s.name for s in self.table.seats}
+            mover = g.player()
+            dice = "-".join(str(d) for d in g.rolled)
+            parts.append(f"Next to move: {'you' if mover == seat else names.get(mover, mover)}, with {dice} rolled.")
+        return " ".join(parts)
+
+    def tell(self, text: str, speak: bool) -> None:
+        # Every line she hears about this table carries where it stands, so she never guesses the score.
+        home = text.startswith((f"At the {self.name} table", f"A game of {self.name} starts"))
+        if home and self.game is not None and HER in self.table.ids():
+            text = f"{text} Now: {self.situation(HER)}"
+        super().tell(text, speak)
+
     def news(self):
         g = self.game
         if g is None or not g.over or self.told_end:
@@ -108,6 +173,15 @@ async def _call(request: dict[str, Any]) -> dict:
     return await game().call(request)
 
 
+async def nardy_situation(params: FunctionCallParams):
+    """How the nardy game at the owner's table stands: checkers off and pips left on each side, who leads, whose roll.
+
+    Call it whenever someone asks how the game is going, how many checkers
+    are off, or who is winning; answer only from what it returns.
+    """
+    await params.result_callback({"situation": game().situation(HER)})
+
+
 class BoardWatch(Sensor):
     """Keeps the plugin able to tell her about the game while a conversation runs."""
 
@@ -122,5 +196,6 @@ def register(ctx: PluginContext) -> None:
     global _ctx
     _ctx = ctx
     ctx.add_sensor(BoardWatch())
+    ctx.add_tool(nardy_situation)
     if PAGE.exists():
         ctx.add_app("nardy", TITLE, PAGE.read_text("utf-8"), _call, places=PLACES, guests=True)

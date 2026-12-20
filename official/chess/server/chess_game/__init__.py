@@ -69,6 +69,54 @@ def standing(board: Board) -> str:
     return f"your chances {her}%, the person's {100 - her}%"
 
 
+# Material as players count it: a pawn 1, a knight or a bishop 3, a rook 5, a queen 9.
+POINTS = {"P": 1, "N": 3, "B": 3, "R": 5, "Q": 9, "K": 0}
+COUNTED = (("Q", "queen", "queens"), ("R", "rook", "rooks"), ("B", "bishop", "bishops"),
+           ("N", "knight", "knights"), ("P", "pawn", "pawns"))
+
+
+def material(board: Board, white: bool) -> tuple[str, int]:
+    """One side's pieces in words ("king, queen, 2 rooks, 7 pawns") and their points."""
+    have = [p.upper() for p in board.squares if p and p.isupper() == white]
+    words = ["king"]
+    for letter, one, many in COUNTED:
+        n = have.count(letter)
+        if n:
+            words.append(one if n == 1 else f"{n} {many}")
+    return ", ".join(words), sum(POINTS[p] for p in have)
+
+
+def situation(board: Board | None = None) -> str:
+    """The game in plain words from her side, no squares: what she answers "how am I doing?" from."""
+    board = board if board is not None else _state["board"]
+    if board is None:
+        return "No game of chess is going on."
+    her_white = _state["her_white"]
+    mine, my_points = material(board, her_white)
+    theirs, their_points = material(board, not her_white)
+    parts = [
+        f"You play {'white' if her_white else 'black'}, the person plays {'black' if her_white else 'white'}.",
+        f"Your pieces: {mine} ({my_points} points of material).",
+        f"The person's pieces: {theirs} ({their_points} points).",
+    ]
+    gap = my_points - their_points
+    if gap == 0:
+        parts.append("Material is even.")
+    else:
+        who = "You are" if gap > 0 else "The person is"
+        parts.append(f"{who} ahead by {abs(gap)} point{'s' if abs(gap) != 1 else ''} of material.")
+    result = _state["result"]
+    if result:
+        parts.append(f"The game is over: {RESULT_FOR_HER.get(result, result)}.")
+        return " ".join(parts)
+    parts.append(f"The bar: {standing(board)}.")
+    hers = board.white_to_move == her_white
+    parts.append("Your move." if hers else "The person's move.")
+    if board.in_check():
+        parts.append("You are in check." if hers else "The person is in check.")
+    return " ".join(parts)
+
+
 def _summary(board: Board) -> dict:
     her_white = _state["her_white"]
     return {
@@ -83,6 +131,8 @@ def _summary(board: Board) -> dict:
         "result": _state["result"],
         # The same numbers as the bar beside the board (white's chance of winning).
         "standing": standing(board),
+        # Where the game stands in words: answer "how am I doing?" only from this.
+        "situation": situation(board),
     }
 
 
@@ -449,6 +499,7 @@ def board_news(
     rng: random.Random = _rng,
     swing: tuple[int, int] | None = None,
     plan: str = "",
+    now: str = "",
 ) -> tuple[str, bool]:
     """What she is told about the latest moves, and whether to answer out loud.
 
@@ -471,6 +522,9 @@ def board_news(
         lines.append(f"The game is over: {RESULT_FOR_HER.get(result, result)}.")
     if plan and not result:
         lines.append(f"Your plan, as you chose your move: {plan}")
+    if now:
+        # Every line she hears carries where the game stands, so she never guesses the material.
+        lines.append(f"Now: {now}")
     speak = worth or rng.random() < CHAT_CHANCE
     ask = (
         " React the way you would at a real board, in your own character, in one short line."
@@ -502,8 +556,10 @@ async def app_call(request: dict) -> dict:
     if op == "new":
         board = Board.start()
         _start(board, str(request.get("person_plays") or "white"), _state["level"])
+        now_words = await asyncio.to_thread(situation, board)
         await _tell_her(
-            "The person started a new chess game with you on the 3D board. Say something short to start."
+            "The person started a new chess game with you on the 3D board. "
+            f"Now: {now_words} Say something short to start."
         )
         # She thinks over her first move while the board shows "Thinking…" (a poll picks it up).
         _later(_answer_on_board(board, 0, None))
@@ -545,8 +601,13 @@ async def _answer_on_board(board: Board, before: int, was: int | None) -> None:
     if not moves:
         return
     hers = any(m["by"] == "her" and not m.get("engine") for m in moves)
+    now_words = await asyncio.to_thread(situation, board)
     text, speak = board_news(
-        moves, _state["result"], swing=swing, plan=_state["plan"] if hers else ""
+        moves,
+        _state["result"],
+        swing=swing,
+        plan=_state["plan"] if hers else "",
+        now=now_words,
     )
     await _tell_her(text, speak=speak, delay_s=SHOW_S[bool(_settings["walk"])])
 
@@ -614,6 +675,16 @@ async def chess_board(params: FunctionCallParams):
     )
 
 
+async def chess_situation(params: FunctionCallParams):
+    """How the chess game stands: the pieces and material on each side, who is ahead, the bar's chances, whose move.
+
+    Call it whenever the person asks how the game is going, what pieces are
+    left, or who is winning; answer only from what it returns, and never
+    name a square.
+    """
+    await params.result_callback({"situation": await asyncio.to_thread(situation)})
+
+
 async def chess_resign(params: FunctionCallParams):
     """The person resigns the chess game."""
     board = _state["board"]
@@ -669,6 +740,7 @@ def register(ctx: PluginContext) -> None:
     ctx.add_tool(chess_move)
     ctx.add_tool(chess_board)
     ctx.add_tool(chess_resign)
+    ctx.add_tool(chess_situation)
     ctx.add_widget("game", {"en": "Chess", "uk": "Шахи", "ru": "Шахматы", "es": "Ajedrez", "ja": "チェス"}, chess_tile)
     ctx.add_sensor(BoardWatch())
     if PAGE.exists():

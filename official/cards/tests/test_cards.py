@@ -3,6 +3,7 @@
 import asyncio
 import importlib.util
 import random
+import re
 import sys
 from pathlib import Path
 
@@ -293,3 +294,153 @@ def test_her_poker_choices_cover_fold_call_and_raises_from_least_to_all_in():  #
         "raise to 200",
     ]
     assert game.options("her", {"fold": False, "check": True}) == [{"action": "check"}]
+
+
+# Roadmap 6.5 item 6 "She sees the whole game" (owner bug 2026-12-20: in Battleship she
+# named a wrong number of his ships): every line she hears carries the table as it stands,
+# and a tool answers "how am I doing?" from it, never naming a card in anyone's hand.
+
+
+class _Told:
+    def __init__(self):
+        self.told = []
+
+    async def publish(self, text, **_):
+        self.told.append(text)
+
+
+class _Params:
+    async def result_callback(self, value):
+        self.value = value
+
+
+def _seated(game, ctx, seed):
+    room = cards.GAMES[game](random.Random(seed), ctx)
+    run(room.call({**OWNER, "op": "sit", "companion": True, "name": "Назар"}))
+    run(room.call({**PASHA, "op": "sit", "name": "Паша"}))
+    run(room.call({**OWNER, "op": "start"}))
+    return room
+
+
+def _play_a_few(room, rng, moves):
+    async def go():
+        for _ in range(moves):
+            await room.settled()
+            if not room.playing:
+                break
+            seat = next((s for s in room.waiting() if s != "her"), None)
+            if seat is None:
+                break
+            caller = OWNER if seat == "owner" else PASHA
+            move = room.bot_move(room.view({seat}), seat, room.legal(seat))
+            await room.call({**caller, "op": "act", "seat": seat, **move})
+        await room.settled()
+
+    run(go())
+
+
+def _no_card_in_any_hand(text, hands):
+    tokens = set(re.findall(r"\b[2-9TJQKA][shdc]\b", text))
+    assert not tokens & {c for hand in hands for c in hand}, tokens
+
+
+def test_poker_every_line_she_hears_carries_the_real_chips():
+    ctx = _Told()
+    room = _seated("poker", ctx, 11)
+    _play_a_few(room, random.Random(1), 3)
+    e = room.engine
+    text = room.situation("her")
+    stacks = {p.seat: p.stack for p in e.players}
+    assert text.startswith(f"Chips (not counting the pot): you {stacks['her']}")
+    assert f"Назар {stacks['owner']}" in text and f"Паша {stacks['guest:a1']}" in text
+    if e.in_progress:
+        assert f"the pot is {e.pot()} chip" in text and f"Hand {e.hand_no}, {e.street}" in text
+    _no_card_in_any_hand(text, [p.cards for p in e.players])
+    lines = [t for t in ctx.told if t.startswith(("At the poker table", "A game of poker starts"))]
+    assert lines and all(" Now: Chips (not counting the pot): you " in t for t in lines)
+    for t in lines:
+        _no_card_in_any_hand(t.split(" Now: ")[1], [p.cards for p in e.players])
+
+
+def test_poker_situation_is_told_from_each_players_side_and_hides_every_hand():
+    room = _seated("poker", None, 12)
+    e = room.engine
+    for seat, first in (("owner", "Chips (not counting the pot): you "), ("guest:a1", "Chips (not counting the pot): you "), ("her", "Chips (not counting the pot): you ")):
+        text = room.situation(seat)
+        assert text.startswith(first + str(e.player(seat).stack))
+        _no_card_in_any_hand(text, [p.cards for p in e.players])
+    assert "Айко" in room.situation("owner") and "Назар" in room.situation("guest:a1")
+    assert "Next to act: " in room.situation("owner")
+
+
+def test_poker_says_who_leads_and_who_won():
+    room = _seated("poker", None, 13)
+    e = room.engine
+    e.player("guest:a1").stack += 500
+    assert "Most chips: Паша." in room.situation("her")
+    assert "Most chips: you." in room.situation("guest:a1")
+    for p in e.players:
+        p.stack, p.cards, p.folded = (3000 if p.seat == "her" else 0), [], False
+    e.street = "showdown"
+    assert "The game is over: you won every chip." in room.situation("her")
+    assert "The game is over: Айко won every chip." in room.situation("owner")
+
+
+def test_durak_every_line_she_hears_carries_the_real_table():
+    ctx = _Told()
+    room = _seated("durak", ctx, 21)
+    _play_a_few(room, random.Random(2), 8)
+    e = room.engine
+    text = room.situation("her")
+    n = {p.seat: len(p.hand) for p in e.players}
+    assert text.startswith(f"Cards in hand: you {n['her']}, Назар {n['owner']}, Паша {n['guest:a1']}.")
+    assert f"Trumps are {cards.SUIT_NAMES[e.trump]}" in text
+    if e.deck:
+        assert f"The deck has {len(e.deck)} card" in text
+    _no_card_in_any_hand(text, [p.hand for p in e.players])
+    lines = [t for t in ctx.told if t.startswith(("At the durak table", "A game of durak starts"))]
+    assert lines and all(" Now: Cards in hand: you " in t for t in lines)
+    for t in lines[-1:]:
+        _no_card_in_any_hand(t.split(" Now: ")[1], [p.hand for p in e.players])
+
+
+def test_durak_situation_is_told_from_each_players_side_and_hides_every_hand():
+    room = _seated("durak", None, 22)
+    e = room.engine
+    for seat in ("owner", "guest:a1", "her"):
+        text = room.situation(seat)
+        assert text.startswith(f"Cards in hand: you {len(e.player(seat).hand)}, ")
+        _no_card_in_any_hand(text, [p.hand for p in e.players])
+    attacker = room.situation(e.attacker)
+    assert "You attack, " in attacker
+
+
+def test_durak_names_the_durak_at_the_end():
+    room = _seated("durak", None, 23)
+    e = room.engine
+    e.over, e.durak, e.order = True, "owner", ["her", "guest:a1"]
+    assert "The game is over: you are the durak." in room.situation("owner")
+    assert "The game is over: Назар is the durak." in room.situation("her")
+    assert "Out of the game (no cards left): you, Паша." in room.situation("her")
+
+
+def test_her_situation_tools_answer_from_the_tables():
+    cards.ROOMS.clear()
+    params = _Params()
+    run(cards.poker_situation(params))
+    assert params.value == {"situation": "No game of poker is going on."}
+    run(cards.durak_situation(params))
+    assert params.value == {"situation": "No game of durak is going on."}
+    cards.ROOMS["durak"] = _seated("durak", None, 24)
+    run(cards.durak_situation(params))
+    e = cards.ROOMS["durak"].engine
+    assert params.value["situation"].startswith(f"Cards in hand: you {len(e.player('her').hand)}, Назар 6, Паша 6.")
+    cards.ROOMS.clear()
+
+
+def test_she_hears_no_score_of_a_game_at_a_friends_table():
+    ctx = _Told()
+    room = _seated("durak", ctx, 25)
+    run(room.call({"op": "news", "host": "Паша", "event": "game", "outcome": "you won"}))
+    run(room.settled())
+    assert "Now:" not in ctx.told[-1]
