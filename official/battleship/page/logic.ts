@@ -57,84 +57,84 @@ export function homeNews(before: TableState | null, after: TableState, seat: str
   return { op: 'news', event: 'game', outcome: won ? 'your side won' : 'your side lost' };
 }
 
-/** A box on the screen, in pixels. */
-export interface Box {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
+/** What is left on each side, as she is told it (`view.standing`): decks not hit, the viewer's side first. */
+export function standingNumbers(state: TableState): { mine: number; theirs: number; decks: number } | null {
+  const standing = state.view.standing as { decks_left: number; decks: number }[] | undefined;
+  if (!standing || standing.length !== 2) return null;
+  const mine = mySide(state);
+  return { mine: standing[mine].decks_left, theirs: standing[1 - mine].decks_left, decks: standing[mine].decks };
 }
 
-const GAP = 6;
-
-function overlaps(a: Box, b: Box): boolean {
-  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+/** Whether the battle has begun: both fleets set (the bar shows from then on). */
+export function battleOn(state: TableState): boolean {
+  const ready = state.view.ready as boolean[] | undefined;
+  return !!ready && ready.length > 0 && ready.every(Boolean);
 }
+
+// ---- the flat view ------------------------------------------------------------------
+
+/** The width of the letters row and the numbers column of a flat sea, px. */
+export const GUTTER = 18;
+/** The biggest a flat cell gets, px. */
+const MAX_CELL = 56;
+/** A tap target, px (Material: 48; never under 44). */
+export const TAP = 48;
 
 /**
- * Where a seat's label goes so it never lies over a sea (aisuka M179): it
- * covered the last rows of your own sea and the first of theirs on a phone.
- * `y` is the label's bottom edge; a label over a sea moves just below it, or
- * just above it when below would run past `maxBottom`. Returns the new bottom.
+ * Cell sizes of the flat view in a `width` x `height` area. Upright: their sea
+ * as wide as the screen allows, yours smaller under it; else side by side, the
+ * same size. `caption` is the height of the words above each sea.
  */
-export function clearOfSeas(
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  seas: Box[],
-  minTop: number,
-  maxBottom: number
-): number {
-  const at = (top: number) => ({ left: x - width / 2, right: x + width / 2, top: top - height, bottom: top });
-  const free = (top: number) => top - height >= minTop && top <= maxBottom && !seas.some((s) => overlaps(at(top), s));
-  const wanted = y;
-  for (let tries = 0; tries < seas.length + 1; tries += 1) {
-    const sea = seas.find((s) => overlaps(at(y), s));
-    if (!sea) return y;
-    const below = sea.bottom + GAP + height;
-    const above = sea.top - GAP;
-    if (below <= maxBottom && below > y) y = below;
-    else if (above - height >= minTop && above < y) y = above;
-    else break;
+export function flatLayout(width: number, height: number, caption = 22): { stacked: boolean; cell: number; small: number } {
+  const stacked = width < height;
+  if (!stacked) {
+    const cell = Math.floor(Math.min(MAX_CELL, (width - 2 * GUTTER - 24) / (2 * SIZE), (height - GUTTER - caption) / SIZE));
+    return { stacked, cell, small: cell };
   }
-  if (!seas.some((s) => overlaps(at(y), s))) return y;
-  // Boxed in (a label placed before took the gap, N5): the nearest free spot
-  // just above or below anything in the way, else where it was.
-  const spots = seas.flatMap((s) => [s.bottom + GAP + height, s.top - GAP]).filter(free);
-  spots.sort((a, b) => Math.abs(a - wanted) - Math.abs(b - wanted));
-  return spots[0] ?? y;
+  const gap = 12;
+  let cell = Math.floor(Math.min(MAX_CELL, (width - GUTTER) / SIZE));
+  const room = (c: number) => (height - c * SIZE - 2 * GUTTER - 2 * caption - gap) / SIZE;
+  // Your own sea needs 12 px cells at least; their sea gives up height for it.
+  while (cell > 12 && room(cell) < 12) cell -= 1;
+  const small = Math.max(8, Math.floor(Math.min(cell * 0.62, room(cell))));
+  return { stacked, cell, small };
+}
+
+/** A cell as a key. */
+export const key = (cell: number[]) => `${cell[0]},${cell[1]}`;
+
+/** What each cell of a sea shows on the flat view. */
+export function cellMarks(sea: Record<string, any>): Map<string, 'ship' | 'sunk' | 'hit' | 'miss' | 'dot'> {
+  const marks = new Map<string, 'ship' | 'sunk' | 'hit' | 'miss' | 'dot'>();
+  for (const s of (sea.ships ?? []) as number[][][]) for (const c of s) marks.set(key(c), 'ship');
+  for (const c of (sea.cleared ?? []) as number[][]) marks.set(key(c), 'dot');
+  for (const c of (sea.misses ?? []) as number[][]) marks.set(key(c), 'miss');
+  for (const c of (sea.hits ?? []) as number[][]) marks.set(key(c), 'hit');
+  for (const s of (sea.sunk ?? []) as number[][][]) for (const c of s) marks.set(key(c), 'sunk');
+  return marks;
 }
 
 /**
- * Where a label goes across: where it is, unless it lies on a label placed
- * before it; then just beside that one, on whichever side keeps it on screen
- * and off the seas. With no room beside it, the two share the row, each moved
- * half the way (`moved` is the new centre of the label placed before).
- * M237: on a phone both labels were pushed to the same spot between the seas.
+ * The flat view aims first and fires on «Fire» (a wrong tap on a small cell
+ * only moves the aim). The aim stays while that cell can still be fired at.
  */
-export function besideLabels(
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  taken: Box[],
-  seas: Box[],
-  screenWidth: number
-): { x: number; moved?: { index: number; x: number } } {
-  const at = (cx: number) => ({ left: cx - width / 2, right: cx + width / 2, top: y - height, bottom: y });
-  const onScreen = (left: number, right: number) => left >= 4 && right <= screenWidth - 4;
-  const clear = (cx: number) => onScreen(cx - width / 2, cx + width / 2) && ![...taken, ...seas].some((b) => overlaps(at(cx), b));
-  const hit = taken.findIndex((b) => overlaps(at(x), b));
-  if (hit < 0) return { x };
-  const spots = taken.flatMap((b) => [b.right + GAP + width / 2, b.left - GAP - width / 2]).filter(clear);
-  spots.sort((a, b) => Math.abs(a - x) - Math.abs(b - x));
-  if (spots.length) return { x: spots[0] };
-  const other = taken[hit];
-  const otherWidth = other.right - other.left;
-  const total = otherWidth + GAP + width;
-  const start = Math.max(4, Math.min(screenWidth - 4 - total, (other.left + other.right) / 2 - total / 2));
-  // The one placed before keeps its side: left when the new one came from its right, else right.
-  if (x >= (other.left + other.right) / 2) return { x: start + otherWidth + GAP + width / 2, moved: { index: hit, x: start + otherWidth / 2 } };
-  return { x: start + width / 2, moved: { index: hit, x: start + width + GAP + otherWidth / 2 } };
+export function aimAt(state: TableState | null, cell: [number, number] | null): [number, number] | null {
+  return state && cell && canFire(state, cell) ? cell : null;
+}
+
+/** The aim moved one open cell in a direction, past cells already shot; where it was if none. */
+export function nudge(state: TableState, aim: [number, number], dr: number, dc: number): [number, number] {
+  let [r, c] = aim;
+  for (;;) {
+    r += dr;
+    c += dc;
+    if (r < 0 || r >= SIZE || c < 0 || c >= SIZE) return aim;
+    if (canFire(state, [r, c])) return [r, c];
+  }
+}
+
+/** The move «Fire» sends: only at a cell aimed at and still open, on the person's turn. */
+export function fireMove(state: TableState | null, aim: [number, number] | null): Record<string, unknown> | null {
+  if (!state || !aim || !state.playing || !state.waiting.includes(state.me) || !canFire(state, aim)) return null;
+  return { op: 'act', seat: state.me, action: 'fire', cell: aim };
 }

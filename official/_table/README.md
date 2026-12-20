@@ -12,6 +12,9 @@ They speak the protocol of `aiko.sdk.TableGame` (SDK 1.21):
 - `words.ts`: the lobby's words in en/uk/ru and `makeText` for a page's own;
 - `figures.ts`: the little players (the chess board's) for people and
   companions.
+- `view.ts`: the «2D / 3D» switch (flat on a phone held upright, 3D on a
+  tablet or a PC, kept per device as `aiko.<game>.view`) and the thin
+  «who is winning» bar (roadmap 6.5.7; Battleship first).
 
 Every call to the table is waited on for at most `CALL_LIMIT_MS` (15 s;
 her move from this device's Core `HOME_LIMIT_MS`, 60 s), and each page runs
