@@ -3,7 +3,7 @@
 [plugin]
 id = "dominoes"
 name = "Dominoes"
-version = "1.2.1"
+version = "1.2.2"
 author = "aiko"
 description = "Dominoes with friends and companions: two to four players, each with their own hidden hand; a friend joins from their own Aiko app over the home network or Hamachi."
 aiko_api = ">=1.21,<2.0"

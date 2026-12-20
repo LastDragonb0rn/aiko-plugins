@@ -83,10 +83,17 @@ export const TAP = 48;
 /**
  * Cell sizes of the flat view in a `width` x `height` area. Upright: their sea
  * as wide as the screen allows, yours smaller under it; else side by side, the
- * same size. `caption` is the height of the words above each sea.
+ * same size. `caption` is the height of the words above each sea. `upright`
+ * is the screen's own shape: the area shrinks when the hint grows to three
+ * lines, and the seas must not jump side by side then (M326).
  */
-export function flatLayout(width: number, height: number, caption = 22): { stacked: boolean; cell: number; small: number } {
-  const stacked = width < height;
+export function flatLayout(
+  width: number,
+  height: number,
+  caption = 22,
+  upright = width < height
+): { stacked: boolean; cell: number; small: number } {
+  const stacked = upright;
   if (!stacked) {
     const cell = Math.floor(Math.min(MAX_CELL, (width - 2 * GUTTER - 24) / (2 * SIZE), (height - GUTTER - caption) / SIZE));
     return { stacked, cell, small: cell };

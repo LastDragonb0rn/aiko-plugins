@@ -528,7 +528,7 @@ function drawFlat(state: TableState): void {
   if (mode !== 'flat' || !state.view.seas) return;
   placePanels();
   const rect = flat.getBoundingClientRect();
-  const { stacked: upright, cell, small } = flatLayout(rect.width - 12, rect.height);
+  const { stacked: upright, cell, small } = flatLayout(rect.width - 12, rect.height, 22, window.innerWidth < window.innerHeight);
   flat.classList.toggle('stacked', upright);
   const mine = mySide(state);
   // Their sea first (on top when upright): that is where the person fires.
