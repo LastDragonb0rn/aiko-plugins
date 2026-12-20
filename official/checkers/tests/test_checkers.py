@@ -327,7 +327,7 @@ def test_the_board_registers_its_tools_and_app_also_on_an_older_core(monkeypatch
     monkeypatch.setattr(checkers, "_load_settings", lambda: None)
     new = _Ctx()
     checkers.register(new)
-    assert new.tools == ["checkers_new_game", "checkers_move", "checkers_board", "checkers_resign"]
+    assert new.tools == ["checkers_new_game", "checkers_move", "checkers_board", "checkers_resign", "checkers_situation"]
     assert new.apps == {"board": (checkers.TITLE, checkers.PLACES)}
     old = _Ctx(old=True)
     checkers.register(old)
@@ -417,3 +417,90 @@ def test_a_move_she_chose_for_a_game_now_gone_is_dropped(monkeypatch):
 def test_the_plugin_asks_for_her_brain_to_play():
     toml = (ROOT.parent / "plugin.toml").read_text("utf-8")
     assert 'brain = ["play"]' in toml
+
+
+# Roadmap 6.5 item 6 "She sees the whole game" (owner bug 2026-12-20: in Battleship she
+# named a wrong number of his ships): every line she hears carries the count, and a tool
+# answers "how am I doing?" from the real board.
+
+
+class _Params:
+    async def result_callback(self, value):
+        self.value = value
+
+
+def test_the_situation_matches_the_board_after_a_few_moves(monkeypatch):
+    monkeypatch.setattr(checkers, "_ctx", None)
+    checkers._rng.seed(3)
+    start("white", "easy")
+    rng = random.Random(4)
+    for _ in range(6):
+        board = checkers._state["board"]
+        if checkers._state["result"]:
+            break
+        reply = play(rng.choice(board.legal_moves()).text)
+    board = checkers._state["board"]
+    left = board.count()
+    text = reply["situation"]
+    assert text == checkers.situation()
+    assert "You play black, the person plays white." in text
+    assert f"Your pieces: {left['b'] + left['B']} piece" in text
+    assert f"The person's pieces: {left['w'] + left['W']} piece" in text
+    gap = (left["b"] + 3 * left["B"]) - (left["w"] + 3 * left["W"])
+    if gap > 0:
+        assert "You are ahead by" in text
+    elif gap < 0:
+        assert "The person is ahead by" in text
+    else:
+        assert "Material is even" in text
+    if not checkers._state["result"]:
+        assert text.endswith(("The person's move.", "The person must take."))
+
+
+def test_the_situation_is_told_from_her_side_whichever_colour_she_plays(monkeypatch):
+    monkeypatch.setattr(checkers, "_ctx", None)
+    start("black")  # she plays white and has moved
+    checkers._state["board"] = _board({"c3": "w", "e3": "W", "d6": "b"}, False)
+    text = checkers.situation()
+    assert "You play white, the person plays black." in text
+    assert "Your pieces: 2 pieces (1 king). The person's pieces: 1 piece (no kings)." in text
+    assert "You are ahead by 3 men, counting a king as three men." in text
+    assert text.endswith("The person's move.")
+    start("white")
+    checkers._state["board"] = _board({"c3": "w", "a7": "b", "c7": "b", "e7": "b"}, False)
+    text = checkers.situation()
+    assert "You play black" in text and "Your pieces: 3 pieces (no kings)." in text
+    assert "You are ahead by 2 pieces." in text and text.endswith("Your move.")
+    checkers._state["board"] = _board({"c3": "w", "d4": "b"}, False)
+    assert checkers.situation().endswith("Your move. You must take.")
+    checkers._state["result"] = "the person won"
+    assert checkers.situation().endswith("The game is over: the person won.")
+
+
+def test_every_board_line_she_hears_ends_with_the_count(tmp_path, monkeypatch):
+    brain = Brain(tmp_path, [{"move": "f6-g5", "plan": "Trade on the flank."}])
+    monkeypatch.setattr(checkers, "_ctx", brain)
+    monkeypatch.setattr(checkers, "SHOW_S", {True: 0, False: 0})
+    asyncio.run(checkers.app_call({"op": "new", "person_plays": "white"}))
+    assert "Now: You play black, the person plays white. Your pieces: 12 pieces (no kings)." in brain.told[-1]
+
+    async def move(uci):
+        await checkers.app_call({"op": "move", "uci": uci})
+        await checkers.settled()
+
+    asyncio.run(move("c3-d4"))
+    assert "Now: You play black" in brain.told[-1] and "Material is even." in brain.told[-1]
+    told = brain.told[-1]
+    ask = told.find(" React") if " React" in told else told.find(" Just keep it in mind")
+    assert 0 < told.index("Now:") < ask
+
+
+def test_her_situation_tool_answers_from_the_board(monkeypatch):
+    monkeypatch.setattr(checkers, "_ctx", None)
+    monkeypatch.setitem(checkers._state, "board", None)
+    params = _Params()
+    asyncio.run(checkers.checkers_situation(params))
+    assert params.value == {"situation": "No game of draughts is going on."}
+    start("white")
+    asyncio.run(checkers.checkers_situation(params))
+    assert "Your pieces: 12 pieces (no kings). The person's pieces: 12 pieces (no kings)." in params.value["situation"]
