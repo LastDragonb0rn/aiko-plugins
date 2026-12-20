@@ -3,6 +3,7 @@
 import asyncio
 import importlib.util
 import random
+import re
 import sys
 from pathlib import Path
 
@@ -223,3 +224,116 @@ def test_every_move_the_engine_could_make_for_her_is_offered_to_her():
                 break
 
     asyncio.run(go())
+
+
+# Roadmap 6.5 item 6 "She sees the whole game" (owner bug 2026-12-20: in Battleship she
+# named a wrong number of his ships): every line she hears carries the table as everyone
+# sees it, and a tool answers "how am I doing?" from it, never naming a tile in a hand.
+
+
+class _Told:
+    def __init__(self):
+        self.told = []
+
+    async def publish(self, text, **_):
+        self.told.append(text)
+
+
+class _Params:
+    async def result_callback(self, value):
+        self.value = value
+
+
+def _seated(ctx, seed=4):
+    game = dm.DominoesGame(random.Random(seed), ctx)
+    call(game, OWNER, op="sit", name="Nazar", companion=True)
+    call(game, PASHA, op="sit", name="Pasha")
+    call(game, OWNER, op="start")
+    return game
+
+
+def _play_a_few(game, rng, moves=6):
+    async def go():
+        for _ in range(moves):
+            await game.settled()
+            if not game.playing:
+                break
+            seat = next(s for s in game.waiting() if s != "her")
+            caller = OWNER if seat == "owner" else PASHA
+            move = rng.choice(game.options(seat, game.legal(seat)))
+            await game.call({**caller, "op": "act", "seat": seat, **move})
+        await game.settled()
+
+    asyncio.run(go())
+
+
+def test_every_line_she_hears_carries_the_real_table():
+    ctx = _Told()
+    game = _seated(ctx)
+    _play_a_few(game, random.Random(1))
+    g = game.game
+    text = game.situation("her")
+    n = {s: len(h) for s, h in g.hands.items()}
+    assert f"Tiles in hand: you {n['her']}, Nazar {n['owner']}, Pasha {n['guest:a1']}." in text
+    assert f"The boneyard has {len(g.boneyard)} tile" in text
+    if g.chain:
+        assert f"{len(g.chain)} tile" in text and f"open ends {g.ends()[0]} and {g.ends()[1]}." in text
+    if not g.over:
+        who = {"her": "you", "owner": "Nazar", "guest:a1": "Pasha"}[g.seat]
+        assert f"Next to move: {who}." in text
+    lines = [t for t in ctx.told if t.startswith(("At the dominoes table", "A game of dominoes starts"))]
+    assert lines and all(" Now: Tiles in hand: you " in t for t in lines)
+
+
+def test_the_situation_never_names_a_tile_in_anyones_hand():
+    game = _seated(_Told())
+    _play_a_few(game, random.Random(3), moves=4)
+    g = game.game
+    assert not g.over
+    for seat in ("her", "owner", "guest:a1"):
+        text = game.situation(seat)
+        for hand in g.hands.values():
+            for a, b in hand:
+                assert f"{a}:{b}" not in text and f"{b}:{a}" not in text
+        assert "pips" not in text.lower()
+    now = game.ctx.told[-1].split(" Now: ")[1]
+    assert not re.search(r"\d:\d", now)
+
+
+def test_the_situation_is_told_from_each_players_side():
+    game = _seated(None)
+    for_owner = game.situation("owner")
+    for_pasha = game.situation("guest:a1")
+    assert for_owner.startswith("Tiles in hand: you 5, Aiko 5, Pasha 5.")
+    assert for_pasha.startswith("Tiles in hand: you 5, Nazar 5, Aiko 5.")
+
+
+def test_the_end_of_a_round_names_the_winner_and_the_points():
+    game = _seated(None)
+    g = game.game
+    g.hands = {"owner": [(1, 2)], "her": [], "guest:a1": [(6, 6), (0, 1)]}
+    g.over, g.winners, g.how = True, ["her"], "out"
+    text = game.situation("owner")
+    assert "The round is over: Aiko went out and scored 16." in text
+    assert "Pips left in hand: you 3, Aiko 0, Pasha 13." in text
+    game.scores = {"owner": 0, "her": 16, "guest:a1": 0}
+    assert "Points from earlier rounds: you 16, Nazar 0, Pasha 0." in game.situation("her")
+
+
+def test_her_situation_tool_answers_from_the_table_and_says_when_no_game_is_on():
+    dm.GAME = dm.DominoesGame(random.Random(1))
+    params = _Params()
+    asyncio.run(dm.dominoes_situation(params))
+    assert params.value == {"situation": "No game of dominoes is going on."}
+    dm.GAME = _seated(None)
+    asyncio.run(dm.dominoes_situation(params))
+    assert params.value["situation"].startswith("Tiles in hand: you ")
+    dm.GAME = None
+
+
+def test_she_hears_no_score_of_a_game_at_a_friends_table():
+    ctx = _Told()
+    game = _seated(ctx)
+    asyncio.run(game.call({"op": "news", "host": "Pasha", "event": "hand", "won": 3}))
+    asyncio.run(game.settled())
+    assert "Now:" not in ctx.told[-1]

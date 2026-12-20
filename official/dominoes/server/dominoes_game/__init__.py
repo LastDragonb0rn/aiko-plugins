@@ -15,11 +15,13 @@ import random
 from pathlib import Path
 from typing import Any
 
+from pipecat.services.llm_service import FunctionCallParams
+
 from aiko.sdk import PluginContext, Sensor, TableGame
 from aiko.sdk.table import HER
 
 from .bot import dominoes_move, tile_name
-from .rules import Dominoes
+from .rules import Dominoes, pips
 
 PAGE = Path(__file__).with_name("table.html")
 TITLE = {"en": "Dominoes", "uk": "Доміно", "ru": "Домино", "es": "Dominó", "ja": "ドミノ"}
@@ -29,6 +31,10 @@ PLACES = {
 }
 
 _ctx: PluginContext | None = None
+
+
+def plural(n: int, word: str) -> str:
+    return f"{n} {word}" + ("" if n == 1 else "s")
 
 
 class DominoesGame(TableGame):
@@ -85,6 +91,51 @@ class DominoesGame(TableGame):
             return f"put down {tile_name(move.get('tile', [0, 0]))}"
         return "drew from the boneyard" if action == "draw" else "passed"
 
+    def situation(self, seat: str = HER) -> str:
+        """The round in plain words for `seat`: only what everyone at the table sees, no tile in any hand."""
+        g = self.game
+        if g is None or not self.on:
+            return "No game of dominoes is going on."
+        names = {s.id: s.name for s in self.table.seats}
+
+        def who(x: str) -> str:
+            return "you" if x == seat else names.get(x, x)
+
+        order = sorted(g.seats, key=lambda x: x != seat)
+        parts = ["Tiles in hand: " + ", ".join(f"{who(x)} {len(g.hands[x])}" for x in order) + "."]
+        if g.chain:
+            left, right = g.ends()
+            parts.append(f"{plural(len(g.chain), 'tile')} on the table, open ends {left} and {right}.")
+        else:
+            parts.append("No tile is on the table yet.")
+        parts.append(f"The boneyard has {plural(len(g.boneyard), 'tile')}.")
+        if any(self.scores.values()):
+            parts.append("Points from earlier rounds: " + ", ".join(f"{who(x)} {self.scores.get(x, 0)}" for x in order) + ".")
+        if g.over:
+            winners = " and ".join(who(x) for x in g.winners)
+            left = ", ".join(f"{who(x)} {pips(g.hands[x])}" for x in order)
+            if g.how == "out":
+                parts.append(f"The round is over: {winners} went out and scored {g.points()}.")
+            else:
+                parts.append(f"The round is over: nobody could move; fewest pips: {winners}.")
+            parts.append(f"Pips left in hand: {left}.")
+        else:
+            fewest = min(len(h) for h in g.hands.values())
+            leaders = [x for x in order if len(g.hands[x]) == fewest]
+            if len(leaders) == len(g.seats):
+                parts.append("Everyone holds as many tiles.")
+            else:
+                parts.append(f"Closest to going out: {' and '.join(who(x) for x in leaders)}.")
+            parts.append(f"Next to move: {who(g.seat)}.")
+        return " ".join(parts)
+
+    def tell(self, text: str, speak: bool) -> None:
+        # Every line she hears about this table carries where it stands, so she never guesses the score.
+        home = text.startswith((f"At the {self.name} table", f"A game of {self.name} starts"))
+        if home and self.game is not None and HER in self.table.ids():
+            text = f"{text} Now: {self.situation(HER)}"
+        super().tell(text, speak)
+
     def news(self):
         g = self.game
         if g is None or not g.over or self.told_end:
@@ -116,6 +167,16 @@ async def _call(request: dict[str, Any]) -> dict:
     return await game().call(request)
 
 
+async def dominoes_situation(params: FunctionCallParams):
+    """How the dominoes round at the owner's table stands: tiles in each hand, the open ends, the boneyard, points, whose move.
+
+    Call it whenever someone asks how the game is going, how many tiles
+    anyone has left, or who is winning; answer only from what it returns.
+    It never tells what tiles anyone holds.
+    """
+    await params.result_callback({"situation": game().situation(HER)})
+
+
 class TableWatch(Sensor):
     """Keeps the plugin able to tell her about the game while a conversation runs."""
 
@@ -130,5 +191,6 @@ def register(ctx: PluginContext) -> None:
     global _ctx
     _ctx = ctx
     ctx.add_sensor(TableWatch())
+    ctx.add_tool(dominoes_situation)
     if PAGE.exists():
         ctx.add_app("dominoes", TITLE, PAGE.read_text("utf-8"), _call, places=PLACES, guests=True)
