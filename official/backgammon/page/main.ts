@@ -6,6 +6,11 @@
  * long edges; checkers slide along an arc and the dice tumble on each roll.
  * The table protocol, the lobby and a friend's companion are the shared
  * `official/_table` code.
+ *
+ * «2D / 3D» (roadmap 6.5.7): a phone held upright starts on the flat board,
+ * upright, each point a full-width row a finger can hit; a tablet and a PC
+ * start in 3D. The seat tags and the «who is winning» bar (pips to go) stand
+ * under the hint in both, never on the board.
  */
 import * as THREE from 'three';
 
@@ -14,10 +19,11 @@ import { Sounds } from '../../chess/page/sounds';
 import { everyFrame } from '../../chess/page/loop';
 import { keep, recall } from '../../_table/store.ts';
 import { TableClient, type Aiko } from '../../_table/client.ts';
-import { figureFor, placeLabel } from '../../_table/figures.ts';
+import { figureFor } from '../../_table/figures.ts';
+import { chosenView, drawLead, drawViewButton, switchView, type ViewMode } from '../../_table/view.ts';
 import type { Seat, TableState } from '../../_table/seats.ts';
 import { myTurn, seatName } from '../../_table/seats.ts';
-import { homeNews, movable, movesFrom, mySide, newMoves, rolledAgain, sideOf, slotOf, type Move } from './logic.ts';
+import { flatPlace, flatRow, homeNews, movable, movesFrom, mySide, newMoves, rolledAgain, sideOf, slotOf, standingNumbers, type Move } from './logic.ts';
 import { text } from './words.ts';
 
 declare global {
@@ -29,6 +35,8 @@ declare global {
 const aiko = window.aiko;
 const sounds = new Sounds();
 let soundOn = recall('aiko.nardy.sound') !== 'off';
+let mode: ViewMode = chosenView('nardy', window.innerWidth, window.innerHeight);
+document.body.dataset.view = mode;
 
 // ---- board geometry ----------------------------------------------------------------------
 
@@ -139,13 +147,16 @@ function resize(): void {
   const h = window.innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  const distance = camera.aspect < 0.8 ? 10.5 : camera.aspect < 1.2 ? 7.2 : 5.4;
-  camera.position.set(0, distance * 0.8, distance * 0.6);
-  camera.lookAt(0, -0.2, 0.2);
+  // Steep (about 65 degrees down, it was 53), as Battleship's (6.5.7): the far
+  // points no longer shrink; the tags and the bar take the top, so the board sits lower.
+  const distance = camera.aspect < 0.8 ? Math.max(11, 11 * (0.52 / camera.aspect)) : camera.aspect < 1.2 ? 8 : 7.2;
+  camera.position.set(0, distance * 0.9, distance * 0.42);
+  camera.lookAt(0, 0, 0.05);
   camera.updateProjectionMatrix();
+  placePanels();
+  if (client?.current && mode === 'flat') drawFlat(client.current, null);
 }
 window.addEventListener('resize', resize);
-resize();
 
 // ---- dice ------------------------------------------------------------------------------
 
@@ -288,18 +299,15 @@ function drawBoard(state: TableState, before: TableState | null): void {
 
 interface Figure {
   player: Player;
-  label: HTMLDivElement;
   at: THREE.Vector3;
 }
 const figures = new Map<string, Figure>();
-const labels = document.querySelector<HTMLDivElement>('#labels')!;
 
 function layoutFigures(state: TableState): void {
   const ids = new Set(state.seats.map((s) => s.id));
   for (const [id, figure] of figures) {
     if (!ids.has(id)) {
       scene.remove(figure.player.root);
-      figure.label.remove();
       figures.delete(id);
     }
   }
@@ -311,10 +319,7 @@ function layoutFigures(state: TableState): void {
       const player = figureFor(seat, aiko);
       player.root.scale.setScalar(0.7);
       scene.add(player.root);
-      const label = document.createElement('div');
-      label.className = 'seat';
-      labels.appendChild(label);
-      figure = { player, label, at: new THREE.Vector3() };
+      figure = { player, at: new THREE.Vector3() };
       figures.set(seat.id, figure);
     }
     const side = sides.findIndex((m) => m.includes(seat.id));
@@ -329,23 +334,160 @@ function layoutFigures(state: TableState): void {
   });
 }
 
-function drawLabels(state: TableState): void {
+// ---- seat tags and the «who is winning» bar, under the hint ---------------------------
+
+const standingBox = document.querySelector<HTMLDivElement>('#standing')!;
+const leadBar = document.querySelector<HTMLDivElement>('#lead')!;
+const tagsMine = document.querySelector<HTMLDivElement>('#tags-mine')!;
+const tagsTheirs = document.querySelector<HTMLDivElement>('#tags-theirs')!;
+
+/** Each seat's tag (name, pips, off), your side left and theirs right, in a row under the hint: never on the board. */
+function drawTags(state: TableState): void {
   const v = state.view;
+  const me = mySide(state);
+  tagsMine.innerHTML = '';
+  tagsTheirs.innerHTML = '';
   for (const seat of state.seats) {
-    const figure = figures.get(seat.id);
-    if (!figure) continue;
-    figure.label.innerHTML = '';
+    const tag = document.createElement('div');
+    tag.className = 'seat';
     const name = document.createElement('strong');
     name.textContent = seatName(seat, text) + (seat.id === state.me ? ` (${text('you')})` : '');
-    figure.label.append(name);
+    tag.append(name);
     const side = sideOf(state, seat.id);
     if (v.pips && side >= 0) {
       const info = document.createElement('span');
-      info.textContent = `${text('Pips: {n}', { n: v.pips[side] })} · ${text('Off: {n}', { n: v.off[side] })}`;
-      figure.label.append(info);
+      info.textContent = `${side === 0 ? '○' : '●'} ${text('Pips: {n}', { n: v.pips[side] })} · ${text('Off: {n}', { n: v.off[side] })}`;
+      tag.append(info);
     }
-    figure.label.classList.toggle('waiting', state.waiting.includes(seat.id));
+    tag.classList.toggle('waiting', state.waiting.includes(seat.id));
+    (side >= 0 && side !== me ? tagsTheirs : tagsMine).append(tag);
   }
+}
+
+/** The bar: pips to go on each side, the very numbers she is told; fewer is better, so the side ahead has the longer part. */
+function drawStanding(state: TableState): void {
+  const numbers = state.playing || state.view.winner >= 0 ? standingNumbers(state) : null;
+  leadBar.hidden = !numbers;
+  if (numbers) drawLead(leadBar, numbers.mine, numbers.theirs, text('Pips to go: yours {mine}, theirs {theirs} (fewer is better)', numbers), true);
+  standingBox.hidden = !state.seats.length;
+}
+
+/** The bar and tags go just under the hint and the buttons; the flat board fills the rest. */
+function placePanels(): void {
+  const hud = document.querySelector('.hud')!.getBoundingClientRect();
+  const tools = document.querySelector('.tools')!.getBoundingClientRect();
+  standingBox.style.top = `${Math.max(hud.bottom, tools.bottom) + 8}px`;
+  const top = standingBox.hidden ? Math.max(hud.bottom, tools.bottom) : standingBox.getBoundingClientRect().bottom;
+  const bottom = document.querySelector('.bottom')!.getBoundingClientRect();
+  flat.style.top = `${top + 12}px`;
+  flat.style.bottom = `${window.innerHeight - (bottom.height > 0 ? bottom.top : window.innerHeight - 12) + 12}px`;
+}
+
+// ---- the flat view ------------------------------------------------------------------
+
+const flat = document.querySelector<HTMLDivElement>('#flat')!;
+/** The points the last moves landed on, marked once on the flat view. */
+let freshPoints = new Set<number>();
+
+/** The board upright, each point a row: tap your checker, then a lit point (or «Bear off»). */
+function drawFlat(state: TableState, before: TableState | null): void {
+  flat.innerHTML = '';
+  const v = state.view;
+  if (mode !== 'flat' || !v.board) return;
+  placePanels();
+  const rect = flat.getBoundingClientRect();
+  const BAR_H = 36;
+  const row = flatRow(rect.height - 12 - BAR_H);
+  const width = Math.min(rect.width - 32, 520);
+  const me = mySide(state);
+  const fresh = newMoves(before, state);
+  if (fresh) freshPoints = new Set(fresh.moves.filter((m) => m.to !== 'off').map((m) => m.to as number));
+  const can = myTurn(state) ? movable(state) : new Set<number>();
+  const targets = new Map<number, Move>();
+  if (picked >= 0) for (const m of movesFrom(state, picked)) if (m.to !== 'off') targets.set(m.to as number, m);
+  const board = document.createElement('div');
+  board.className = 'nardy';
+  board.style.width = `${width}px`;
+  board.style.gridTemplateRows = `repeat(6, ${row}px) ${BAR_H}px repeat(6, ${row}px)`;
+  const ck = Math.round(row * 0.8);
+  (v.board as [number, number][]).forEach(([owner, count], point) => {
+    const slot = slotOf(point, me);
+    const place = flatPlace(slot);
+    const node = document.createElement('button');
+    node.type = 'button';
+    node.className = `pt ${place.column}${slot % 2 ? ' alt' : ''}`;
+    node.dataset.noRipple = '';
+    node.dataset.point = String(point);
+    node.style.gridColumn = place.column === 'left' ? '1' : '2';
+    node.style.gridRow = String(place.row < 6 ? place.row + 1 : place.row + 2);
+    node.setAttribute('aria-label', text('Point {n}', { n: point + 1 }));
+    const num = document.createElement('span');
+    num.className = 'num';
+    num.textContent = String(point + 1);
+    node.append(num);
+    if (owner >= 0) {
+      const shown = Math.min(count, 5);
+      for (let n = 0; n < shown; n++) {
+        const c = document.createElement('i');
+        c.className = `ck s${owner}`;
+        c.style.width = c.style.height = `${ck}px`;
+        node.append(c);
+      }
+      if (count > 5) {
+        const n = document.createElement('span');
+        n.className = 'n';
+        n.textContent = String(count);
+        node.append(n);
+      }
+    }
+    if (point === picked) node.classList.add('picked');
+    else if (picked < 0 && can.has(point)) node.classList.add('can');
+    if (targets.has(point)) node.classList.add('to');
+    if (freshPoints.has(point)) node.classList.add('fresh');
+    node.disabled = !(can.has(point) || targets.has(point));
+    node.addEventListener('click', () => {
+      sounds.unlock();
+      tapPoint(point);
+    });
+    board.append(node);
+  });
+  const bar = document.createElement('div');
+  bar.className = 'bar';
+  bar.style.gridRow = '7';
+  const rolled = v.rolled as number[] | undefined;
+  if (rolled) {
+    const left = [...((v.dice ?? []) as number[])];
+    rolled.forEach((n) => {
+      const die = document.createElement('span');
+      die.className = 'die';
+      die.textContent = String(n);
+      const at = left.indexOf(n);
+      if (at >= 0) left.splice(at, 1);
+      else die.classList.add('spent');
+      bar.append(die);
+    });
+  }
+  board.append(bar);
+  flat.append(board);
+}
+
+/** A tap on a point, on the flat view: pick your checker, move to a lit point, or drop the pick. */
+function tapPoint(point: number): void {
+  const state = client.current;
+  if (!state || !myTurn(state)) return;
+  if (picked >= 0) {
+    const move = movesFrom(state, picked).find((m) => m.to === point);
+    if (move) {
+      picked = -1;
+      void client.send({ op: 'act', seat: state.me, action: 'move', at: move.at, die: move.die });
+      return;
+    }
+  }
+  picked = movable(state).has(point) ? (picked === point ? -1 : point) : -1;
+  if (picked >= 0 && soundOn) sounds.play('lift', 0.4, 0.3);
+  drawBoard(state, state);
+  drawActions(state);
+  drawFlat(state, state);
 }
 
 // ---- buttons and the status line ------------------------------------------------------
@@ -368,6 +510,19 @@ showSound();
 
 function drawActions(state: TableState): void {
   actions.innerHTML = '';
+  // The flat view has no tray to tap: a big «Bear off» when the picked checker may leave.
+  const off = mode === 'flat' && picked >= 0 && myTurn(state) ? movesFrom(state, picked).find((m) => m.to === 'off') : undefined;
+  if (off) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'off';
+    b.textContent = text('Bear off');
+    b.addEventListener('click', () => {
+      picked = -1;
+      void client.send({ op: 'act', seat: state.me, action: 'move', at: off.at, die: off.die });
+    });
+    actions.append(b);
+  }
   if (myTurn(state) && state.legal[state.me]?.pass) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -395,10 +550,12 @@ function show(state: TableState, before: TableState | null): void {
   if (!myTurn(state) || !movable(state).has(picked)) picked = -1;
   layoutFigures(state);
   drawBoard(state, before);
-  drawLabels(state);
+  drawTags(state);
+  drawStanding(state);
   drawActions(state);
   showDice(state.view.rolled, state.view.dice ?? [], rolledAgain(before, state) && !!before);
   status.textContent = statusLine(state);
+  drawFlat(state, before);
   const v = state.view;
   if (v.winner !== undefined && v.winner >= 0 && !(before && before.view.winner >= 0)) {
     for (const [id, figure] of figures) figure.player.react(sideOf(state, id) === v.winner ? 'cheer' : 'sad');
@@ -408,6 +565,18 @@ function show(state: TableState, before: TableState | null): void {
 
 const client = new TableClient(aiko, { key: 'nardy', text, show, news: homeNews });
 
+// ---- «2D / 3D» ------------------------------------------------------------------------
+
+const viewButton = document.querySelector<HTMLButtonElement>('#view')!;
+drawViewButton(viewButton, mode, text);
+viewButton.addEventListener('click', () => {
+  sounds.unlock();
+  mode = switchView('nardy', mode);
+  document.body.dataset.view = mode;
+  drawViewButton(viewButton, mode, text);
+  if (client.current) show(client.current, client.current);
+});
+
 // ---- taps ---------------------------------------------------------------------------------
 
 const ray = new THREE.Raycaster();
@@ -415,7 +584,7 @@ const pointer = new THREE.Vector2();
 
 canvas.addEventListener('pointerup', (event) => {
   const state = client.current;
-  if (!state || !myTurn(state)) return;
+  if (mode !== '3d' || !state || !myTurn(state)) return;
   sounds.unlock();
   const rect = canvas.getBoundingClientRect();
   pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
@@ -446,7 +615,6 @@ canvas.addEventListener('pointerup', (event) => {
 // ---- the loop -------------------------------------------------------------------------
 
 const clock = new THREE.Clock();
-const projected = new THREE.Vector3();
 const SLIDE_S = 0.45;
 
 function loop(): void {
@@ -473,18 +641,16 @@ function loop(): void {
       d.position.y = 0.1;
     });
   }
-  for (const figure of figures.values()) {
-    figure.player.update(dt, 0, 0, 0);
-    projected.copy(figure.at).setY(0.95).project(camera);
-    const x = ((projected.x + 1) / 2) * window.innerWidth;
-    const y = ((1 - projected.y) / 2) * window.innerHeight;
-    placeLabel(figure.label, x, y);
-  }
+  // The flat view draws nothing here: the 3D table rests until it is shown again.
+  if (mode !== '3d') return;
+  for (const figure of figures.values()) figure.player.update(dt, 0, 0, 0);
   renderer.render(scene, camera);
 }
 
 document.title = text('Nardy');
 document.querySelector('#boot')?.remove();
+resize();
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => placePanels()).observe(document.querySelector('.hud')!);
 // One frame that throws must not stop the table (aisuka M198).
 everyFrame(loop);
 client.run();

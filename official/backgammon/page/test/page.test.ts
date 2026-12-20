@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { homeNews, movable, movesFrom, mySide, newMoves, rolledAgain, slotOf } from '../logic.ts';
+import { flatPlace, flatRow, homeNews, movable, movesFrom, mySide, newMoves, rolledAgain, slotOf, standingNumbers } from '../logic.ts';
 import type { TableState } from '../../../_table/seats.ts';
 
 (globalThis as any).window = { aiko: { lang: 'ru' } };
@@ -68,7 +68,45 @@ test('every word is translated and the page keeps the shared lobby', () => {
     assert.notEqual(text(key), key, `ru: ${key}`);
   }
   for (const m of main.matchAll(/\btext\('([^']+)'/g)) assert.ok(KEYS.includes(m[1]), `untranslated: ${m[1]}`);
-  for (const id of ['lobby', 'lobby-form', 'name', 'with-her', 'sit', 'start', 'up', 'status', 'boot', 'labels', 'actions', 'board']) {
+  for (const id of ['lobby', 'lobby-form', 'name', 'with-her', 'sit', 'start', 'up', 'status', 'boot', 'actions', 'board', 'view', 'standing', 'lead', 'tags-mine', 'tags-theirs', 'flat']) {
     assert.match(html, new RegExp(`id="${id}"`), id);
   }
+});
+
+// «2D / 3D» (roadmap 6.5.7). Owner, 2026-12-20: small targets on a phone are
+// almost impossible to hit. 24 points side by side are 28 px on a 390 px
+// phone, so the flat board stands upright: each point a full-width row.
+test('the flat board runs the track up the right and down the left, the head at the bottom right', () => {
+  assert.deepEqual(flatPlace(0), { column: 'right', row: 11 }, 'your head: bottom right');
+  assert.deepEqual(flatPlace(11), { column: 'right', row: 0 });
+  assert.deepEqual(flatPlace(12), { column: 'left', row: 0 });
+  assert.deepEqual(flatPlace(23), { column: 'left', row: 11 }, 'your home ends at the bottom left');
+  const seen = new Set(Array.from({ length: 24 }, (_, s) => JSON.stringify(flatPlace(s))));
+  assert.equal(seen.size, 24);
+});
+
+test('every point is a finger tall on a phone', () => {
+  // The flat box on a 390 x 844 phone with the hint, the bar and the tags above it: ~570 px less the dice bar.
+  assert.ok(flatRow(570 - 12 - 36) >= 43);
+  assert.ok(flatRow(2000) <= 64);
+});
+
+test('the bar shows pips to go, yours first; fewer is better', () => {
+  assert.deepEqual(standingNumbers(state({}, { pips: [120, 95] })), { mine: 95, theirs: 120 });
+  assert.equal(standingNumbers(state()), null);
+  assert.match(main, /drawLead\(leadBar, numbers\.mine, numbers\.theirs, [^;]+, true\)/);
+});
+
+test('the switch is kept per device, tags stand under the hint, the flat view can bear off', () => {
+  assert.match(main, /chosenView\('nardy'/);
+  assert.match(main, /switchView\('nardy'/);
+  assert.doesNotMatch(main, /placeLabel/);
+  assert.match(main, /text\('Bear off'\)/);
+  for (const lang of ['uk', 'ru', 'es', 'ja']) {
+    (globalThis as any).window.aiko.lang = lang;
+    for (const key of ['Bear off', 'Pips to go: yours {mine}, theirs {theirs} (fewer is better)', 'Point {n}', 'Show in 3D', 'Show flat, from above']) {
+      assert.notEqual(text(key), key, `${lang}: ${key}`);
+    }
+  }
+  (globalThis as any).window.aiko.lang = 'ru';
 });
