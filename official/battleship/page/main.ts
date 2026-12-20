@@ -4,6 +4,11 @@
  * side stand behind their sea; a shot flies from the shooter to the cell and
  * lands with a splash or a burst of fire. The table protocol, the lobby and
  * a friend's companion are the shared `official/_table` code.
+ *
+ * «2D / 3D» (roadmap 6.5.7): a phone held upright starts on the flat view,
+ * both seas from above with big cells, where a tap aims and «Fire» shoots;
+ * a tablet and a PC start in 3D. The seat tags and the «who is winning» bar
+ * stand under the hint in both, never on a sea.
  */
 import * as THREE from 'three';
 
@@ -12,10 +17,30 @@ import { Sounds } from '../../chess/page/sounds';
 import { everyFrame } from '../../chess/page/loop';
 import { keep, recall } from '../../_table/store.ts';
 import { TableClient, type Aiko } from '../../_table/client.ts';
-import { figureFor, placeLabel } from '../../_table/figures.ts';
+import { figureFor } from '../../_table/figures.ts';
+import { chosenView, drawLead, drawViewButton, switchView, type ViewMode } from '../../_table/view.ts';
 import type { Seat, TableState } from '../../_table/seats.ts';
 import { myTurn, seatName } from '../../_table/seats.ts';
-import { SIZE, besideLabels, canFire, cellAt, cellName, clearOfSeas, homeNews, letters, mySide, newShot, sideOf, type Box } from './logic.ts';
+import {
+  GUTTER,
+  SIZE,
+  aimAt,
+  battleOn,
+  canFire,
+  cellAt,
+  cellMarks,
+  cellName,
+  fireMove,
+  flatLayout,
+  homeNews,
+  key,
+  letters,
+  mySide,
+  newShot,
+  nudge,
+  sideOf,
+  standingNumbers,
+} from './logic.ts';
 import { text } from './words.ts';
 
 declare global {
@@ -31,6 +56,8 @@ const SEA = SIZE * TILE;
 const GAP = 0.55;
 const sounds = new Sounds();
 let soundOn = recall('aiko.battleship.sound') !== 'off';
+let mode: ViewMode = chosenView('battleship', window.innerWidth, window.innerHeight);
+document.body.dataset.view = mode;
 
 // ---- scene --------------------------------------------------------------------------
 
@@ -150,19 +177,19 @@ function resize(): void {
   camera.aspect = w / h;
   const wasStacked = stacked;
   stacked = camera.aspect < 0.8;
-  if (stacked !== wasStacked) {
-    placeSeas();
-    redraw();
-  }
+  if (stacked !== wasStacked) placeSeas();
+  if (stacked !== wasStacked || mode === 'flat') redraw();
   // Seas one behind the other need the camera higher; a squarish screen, further back.
   // A tall phone needs it further still, or the row numbers fall off the sides (M179).
-  const distance = stacked ? Math.max(8.6, 8.6 * (0.52 / camera.aspect)) : camera.aspect < 1.2 ? 7.6 : 5.6;
-  camera.position.set(0, distance * 0.78, distance * 0.62);
-  camera.lookAt(0, -0.3, 0.15);
+  // Steep (about 65 degrees down, it was 52): the far sea's cells no longer shrink to slivers (6.5.7).
+  // The tags and the bar take the top of the screen: the table sits a little lower.
+  const distance = stacked ? Math.max(9.2, 9.2 * (0.52 / camera.aspect)) : camera.aspect < 1.2 ? 7.4 : 6;
+  camera.position.set(0, distance * 0.9, distance * 0.42);
+  camera.lookAt(0, 0, stacked ? -0.55 : -0.25);
   camera.updateProjectionMatrix();
+  placePanels();
 }
 window.addEventListener('resize', resize);
-resize();
 
 /** A cell's centre on a sea. */
 function cellSpot(left: boolean, cell: number[], y = 0): THREE.Vector3 {
@@ -272,18 +299,15 @@ function burst(at: THREE.Vector3, result: string): void {
 
 interface Figure {
   player: Player;
-  label: HTMLDivElement;
   at: THREE.Vector3;
 }
 const figures = new Map<string, Figure>();
-const labels = document.querySelector<HTMLDivElement>('#labels')!;
 
 function layoutFigures(state: TableState): void {
   const ids = new Set(state.seats.map((s) => s.id));
   for (const [id, figure] of figures) {
     if (!ids.has(id)) {
       scene.remove(figure.player.root);
-      figure.label.remove();
       figures.delete(id);
     }
   }
@@ -295,10 +319,7 @@ function layoutFigures(state: TableState): void {
       const player = figureFor(seat, aiko);
       player.root.scale.setScalar(0.7);
       scene.add(player.root);
-      const label = document.createElement('div');
-      label.className = 'seat';
-      labels.appendChild(label);
-      figure = { player, label, at: new THREE.Vector3() };
+      figure = { player, at: new THREE.Vector3() };
       figures.set(seat.id, figure);
     }
     // Before a battle everyone stands along the near edge; then each side behind its sea.
@@ -316,23 +337,59 @@ function layoutFigures(state: TableState): void {
   });
 }
 
-function drawLabels(state: TableState): void {
+// ---- seat tags and the «who is winning» bar, under the hint ---------------------------
+
+const standingBox = document.querySelector<HTMLDivElement>('#standing')!;
+const leadBar = document.querySelector<HTMLDivElement>('#lead')!;
+const tagsMine = document.querySelector<HTMLDivElement>('#tags-mine')!;
+const tagsTheirs = document.querySelector<HTMLDivElement>('#tags-theirs')!;
+
+/**
+ * Each seat's tag (name, ships left), your side on the left and theirs on the
+ * right, in a row under the hint: never on a sea, where a floating label hid
+ * cells to fire at (aisuka M179, N5, N8, M237).
+ */
+function drawTags(state: TableState): void {
   const v = state.view;
+  const mine = mySide(state);
+  tagsMine.innerHTML = '';
+  tagsTheirs.innerHTML = '';
   for (const seat of state.seats) {
-    const figure = figures.get(seat.id);
-    if (!figure) continue;
-    figure.label.innerHTML = '';
+    const tag = document.createElement('div');
+    tag.className = 'seat';
     const name = document.createElement('strong');
     name.textContent = seatName(seat, text) + (seat.id === state.me ? ` (${text('you')})` : '');
-    figure.label.append(name);
+    tag.append(name);
     const side = sideOf(state, seat.id);
     if (v.seas && side >= 0) {
       const info = document.createElement('span');
       info.textContent = text('Ships left: {n}', { n: v.seas[side].left });
-      figure.label.append(info);
+      tag.append(info);
     }
-    figure.label.classList.toggle('waiting', state.waiting.includes(seat.id));
+    tag.classList.toggle('waiting', state.waiting.includes(seat.id));
+    (side >= 0 && side !== mine ? tagsTheirs : tagsMine).append(tag);
   }
+}
+
+/** The bar: decks not hit on each side, the very numbers she is told (`view.standing`). */
+function drawStanding(state: TableState): void {
+  const numbers = state.playing || state.view.winner >= 0 ? standingNumbers(state) : null;
+  leadBar.hidden = !numbers || !battleOn(state);
+  if (numbers && !leadBar.hidden) {
+    drawLead(leadBar, numbers.mine, numbers.theirs, text('Decks left: yours {mine}, theirs {theirs}', numbers));
+  }
+  standingBox.hidden = !state.seats.length;
+}
+
+/** The bar and tags go just under the hint and the buttons; the flat seas fill the rest. */
+function placePanels(): void {
+  const hud = document.querySelector('.hud')!.getBoundingClientRect();
+  const tools = document.querySelector('.tools')!.getBoundingClientRect();
+  standingBox.style.top = `${Math.max(hud.bottom, tools.bottom) + 8}px`;
+  const top = standingBox.hidden ? Math.max(hud.bottom, tools.bottom) : standingBox.getBoundingClientRect().bottom;
+  const bottom = document.querySelector('.bottom')!.getBoundingClientRect();
+  flat.style.top = `${top + 10}px`;
+  flat.style.bottom = `${window.innerHeight - (bottom.height > 0 ? bottom.top : window.innerHeight - 12) + 10}px`;
 }
 
 // ---- buttons and the status line ------------------------------------------------------
@@ -374,7 +431,109 @@ function drawActions(state: TableState): void {
       button(text('Shuffle the ships'), () => void client.send({ op: 'act', seat: state.me, action: 'shuffle' }), 'shuffle'),
       button(text('Ready'), () => void client.send({ op: 'act', seat: state.me, action: 'ready' }))
     );
+  } else if (mode === 'flat' && state.playing && battleOn(state) && !(state.view.winner >= 0)) {
+    actions.append(fireRow(state));
   }
+}
+
+/** «Fire» and four 48 px nudges for the aim: the cells of a phone are smaller than a finger. */
+function fireRow(state: TableState): HTMLDivElement {
+  const row = document.createElement('div');
+  row.className = 'fire-row';
+  const ready = !!fireMove(state, aim);
+  const nudger = (label: string, word: string, dr: number, dc: number) => {
+    const b = button(label, () => {
+      if (!aim || !client.current) return;
+      aim = nudge(client.current, aim, dr, dc);
+      redraw();
+    });
+    b.setAttribute('aria-label', text(word));
+    b.title = text(word);
+    b.disabled = !ready;
+    return b;
+  };
+  const fire = button(aim && ready ? text('Fire at {cell}', { cell: cellName(aim, lang) }) : text('Fire'), () => {
+    const move = fireMove(client.current, aim);
+    if (!move) return;
+    aim = null;
+    void client.send(move);
+  }, 'fire');
+  fire.className = 'fire';
+  fire.disabled = !ready;
+  row.append(nudger('←', 'Aim left', 0, -1), nudger('↑', 'Aim up', -1, 0), fire, nudger('↓', 'Aim down', 1, 0), nudger('→', 'Aim right', 0, 1));
+  return row;
+}
+
+// ---- the flat view ------------------------------------------------------------------
+
+const flat = document.querySelector<HTMLDivElement>('#flat')!;
+/** The cell the person aimed at on the flat view, fired by «Fire». */
+let aim: [number, number] | null = null;
+let fresh = '';
+
+function board(state: TableState, side: number, size: number, theirs: boolean): HTMLDivElement {
+  const sea = state.view.seas[side] as Record<string, any>;
+  const marks = cellMarks(sea);
+  const el = document.createElement('div');
+  el.className = 'board';
+  el.style.gridTemplateColumns = `${GUTTER}px repeat(${SIZE}, ${size}px)`;
+  el.style.gridTemplateRows = `auto ${GUTTER}px repeat(${SIZE}, ${size}px)`;
+  el.dataset.sea = theirs ? 'theirs' : 'mine';
+  const title = document.createElement('h2');
+  title.textContent = text(theirs ? 'Their sea' : 'Your sea');
+  el.append(title);
+  const corner = document.createElement('span');
+  corner.style.height = `${GUTTER}px`;
+  el.append(corner);
+  for (let c = 0; c < SIZE; c++) {
+    const mark = document.createElement('span');
+    mark.className = 'mark';
+    mark.style.height = `${GUTTER}px`;
+    mark.textContent = letters(lang)[c];
+    el.append(mark);
+  }
+  const shooting = theirs && !!myTurn(state) && !!state.legal[state.me]?.fire;
+  for (let r = 0; r < SIZE; r++) {
+    const number = document.createElement('span');
+    number.className = 'mark';
+    number.textContent = String(r + 1);
+    el.append(number);
+    for (let c = 0; c < SIZE; c++) {
+      const cell: [number, number] = [r, c];
+      const kind = marks.get(key(cell));
+      const node = document.createElement(theirs ? 'button' : 'span');
+      node.className = 'cell';
+      if (kind) node.classList.add(kind);
+      if (aim && theirs && aim[0] === r && aim[1] === c) node.classList.add('aim');
+      if (fresh === `${side}:${key(cell)}`) node.classList.add('fresh');
+      if (node instanceof HTMLButtonElement) {
+        node.type = 'button';
+        node.dataset.noRipple = '';
+        node.setAttribute('aria-label', cellName(cell, lang));
+        node.disabled = !shooting || !canFire(state, cell);
+        node.addEventListener('click', () => {
+          sounds.unlock();
+          aim = aimAt(client.current, cell);
+          redraw();
+        });
+      }
+      el.append(node);
+    }
+  }
+  return el;
+}
+
+function drawFlat(state: TableState): void {
+  flat.innerHTML = '';
+  if (mode !== 'flat' || !state.view.seas) return;
+  placePanels();
+  const rect = flat.getBoundingClientRect();
+  const { stacked: upright, cell, small } = flatLayout(rect.width - 12, rect.height);
+  flat.classList.toggle('stacked', upright);
+  const mine = mySide(state);
+  // Their sea first (on top when upright): that is where the person fires.
+  flat.append(board(state, 1 - mine, cell, true), board(state, mine, small, false));
+  fresh = '';
 }
 
 function statusLine(state: TableState): string {
@@ -387,7 +546,7 @@ function statusLine(state: TableState): string {
   if (!(v.ready as boolean[]).every(Boolean)) {
     return myTurn(state) ? text('Place your ships: shuffle until you like them, then Ready') : text('{name} is placing the ships…', { name: waiting });
   }
-  if (myTurn(state)) return word + text('Your shot: tap a cell on their sea');
+  if (myTurn(state)) return word + text(mode === 'flat' ? 'Your shot: tap a cell on their sea, then Fire' : 'Your shot: tap a cell on their sea');
   return word + text('{name} is aiming…', { name: waiting });
 }
 
@@ -396,13 +555,21 @@ function show(state: TableState, before: TableState | null): void {
   const shot = newShot(before, state);
   if (shot && before) {
     lastWord = `${cellName(shot.cell, lang)}: ${text(shot.result === 'miss' ? 'Miss' : shot.result === 'sunk' ? 'Sunk!' : 'Hit!')}`;
-    fly(state, shot);
+    if (mode === '3d') fly(state, shot);
+    else {
+      // No flight on the flat view: the cell flashes and the sound plays at once.
+      fresh = `${1 - (shot.side as number)}:${key(shot.cell)}`;
+      if (soundOn) sounds.play(shot.result === 'miss' ? 'slide' : shot.result === 'sunk' ? 'shatter' : 'bump', shot.result === 'miss' ? 0.5 : 0.8, 0.6);
+    }
   }
   if (!state.playing) lastWord = '';
+  aim = aimAt(state, aim);
   drawSeas(state);
-  drawLabels(state);
+  drawTags(state);
+  drawStanding(state);
   drawActions(state);
   status.textContent = statusLine(state);
+  drawFlat(state);
   const v = state.view;
   if (v.winner !== undefined && v.winner >= 0 && !(before && before.view.winner >= 0)) {
     for (const [id, figure] of figures) figure.player.react(sideOf(state, id) === v.winner ? 'cheer' : 'sad');
@@ -411,6 +578,19 @@ function show(state: TableState, before: TableState | null): void {
 }
 
 const client = new TableClient(aiko, { key: 'battleship', text, show, news: homeNews });
+
+// ---- «2D / 3D» ------------------------------------------------------------------------
+
+const viewButton = document.querySelector<HTMLButtonElement>('#view')!;
+drawViewButton(viewButton, mode, text);
+viewButton.addEventListener('click', () => {
+  sounds.unlock();
+  mode = switchView('battleship', mode);
+  document.body.dataset.view = mode;
+  drawViewButton(viewButton, mode, text);
+  aim = null;
+  redraw();
+});
 
 /** Draw the last state again, after the seas moved (only ever called after load). */
 function redraw(): void {
@@ -424,7 +604,7 @@ const pointer = new THREE.Vector2();
 
 function cellUnder(event: PointerEvent): [number, number] | null {
   const state = client.current;
-  if (!state || !myTurn(state) || !state.legal[state.me]?.fire) return null;
+  if (mode !== '3d' || !state || !myTurn(state) || !state.legal[state.me]?.fire) return null;
   const rect = canvas.getBoundingClientRect();
   pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
   ray.setFromCamera(pointer, camera);
@@ -451,58 +631,6 @@ canvas.addEventListener('pointerup', (event) => {
 // ---- the loop -------------------------------------------------------------------------
 
 const clock = new THREE.Clock();
-const projected = new THREE.Vector3();
-const corner = new THREE.Vector3();
-
-/**
- * A sea's box on the screen, with its letters and numbers: the marks reach
- * 0.2 of a sea past its far and left edges. Without them a label sat on the
- * letters of your own sea (N8).
- */
-function seaBox(left: boolean): Box {
-  const c = seaCentre(left);
-  const xs: number[] = [];
-  const ys: number[] = [];
-  for (const dx of [-1.4, 1]) {
-    for (const dz of [-1.4, 1]) {
-      corner.set(c.x + (dx * SEA) / 2, 0, c.z + (dz * SEA) / 2).project(camera);
-      xs.push(((corner.x + 1) / 2) * window.innerWidth);
-      ys.push(((1 - corner.y) / 2) * window.innerHeight);
-    }
-  }
-  return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
-}
-
-/**
- * A seat label never lies over a sea, where it hid cells to fire at (aisuka
- * M179), nor over a label placed before it: on a phone both were pushed into
- * the gap between the seas and lay on top of each other (N5).
- */
-function keepOffSeas(label: HTMLDivElement, taken: Box[], placedLabels: HTMLDivElement[]): void {
-  const x = parseFloat(label.style.left);
-  const y = parseFloat(label.style.top);
-  const hud = document.querySelector('.hud')?.getBoundingClientRect();
-  const bottomBar = document.querySelector('.bottom')?.getBoundingClientRect();
-  const minTop = (hud?.bottom ?? 54) + 8;
-  const maxBottom = (bottomBar && bottomBar.height > 0 ? bottomBar.top : window.innerHeight) - 8;
-  const width = label.offsetWidth;
-  const height = label.offsetHeight;
-  const seas = [seaBox(true), seaBox(false)];
-  const placed = clearOfSeas(x, y, width, height, [...seas, ...taken], minTop, maxBottom);
-  if (placed !== y) label.style.top = `${placed}px`;
-  // Still on a label placed before (no free row): beside it instead (M237).
-  const { x: across, moved } = besideLabels(x, placed, width, height, taken, seas, window.innerWidth);
-  if (across !== x) label.style.left = `${across}px`;
-  if (moved) {
-    const box = taken[moved.index];
-    const half = (box.right - box.left) / 2;
-    placedLabels[moved.index].style.left = `${moved.x}px`;
-    taken[moved.index] = { ...box, left: moved.x - half, right: moved.x + half };
-  }
-  taken.push({ left: across - width / 2, right: across + width / 2, top: placed - height, bottom: placed });
-  placedLabels.push(label);
-}
-
 function frame(): void {
   const dt = Math.min(0.05, clock.getDelta());
   for (let i = flights.length - 1; i >= 0; i--) {
@@ -528,21 +656,16 @@ function frame(): void {
       bursts.splice(i, 1);
     }
   }
-  const taken: Box[] = [];
-  const placedLabels: HTMLDivElement[] = [];
-  for (const figure of figures.values()) {
-    figure.player.update(dt, 0, 0, 0);
-    projected.copy(figure.at).setY(0.95).project(camera);
-    const x = ((projected.x + 1) / 2) * window.innerWidth;
-    const y = ((1 - projected.y) / 2) * window.innerHeight;
-    placeLabel(figure.label, x, y);
-    keepOffSeas(figure.label, taken, placedLabels);
-  }
+  // The flat view draws nothing here: the 3D table rests until it is shown again.
+  if (mode !== '3d') return;
+  for (const figure of figures.values()) figure.player.update(dt, 0, 0, 0);
   renderer.render(scene, camera);
 }
 
 document.title = text('Battleship');
 document.querySelector('#boot')?.remove();
+resize();
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => placePanels()).observe(document.querySelector('.hud')!);
 // One frame that throws must not stop the table (aisuka M198).
 everyFrame(frame);
 client.run();

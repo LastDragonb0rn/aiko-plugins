@@ -1,10 +1,12 @@
 // Battleship's page: cells under a tap, cell names, sides, the shot to
-// animate, the news a friend's companion hears, and every word in en/uk/ru.
+// animate, the news a friend's companion hears, every word in en/uk/ru/es/ja,
+// and the flat view with its bar (roadmap 6.5.7).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { besideLabels, canFire, cellAt, cellName, clearOfSeas, homeNews, mySide, newShot, sideOf } from '../logic.ts';
+import { aimAt, battleOn, canFire, cellAt, cellMarks, cellName, fireMove, flatLayout, homeNews, mySide, newShot, nudge, sideOf, standingNumbers } from '../logic.ts';
 import type { TableState } from '../../../_table/seats.ts';
+import { CHARACTER_NAMES } from '../../../_table/words.ts';
 
 (globalThis as any).window = { aiko: { lang: 'ru' } };
 const { text, KEYS } = await import('../words.ts');
@@ -66,71 +68,98 @@ test('her news at home once the battle ends', () => {
 
 test('every word is translated and the page keeps the shared lobby', () => {
   for (const key of KEYS) {
-    (globalThis as any).window.aiko.lang = 'uk';
-    assert.notEqual(text(key), key, `uk: ${key}`);
-    (globalThis as any).window.aiko.lang = 'ru';
-    assert.notEqual(text(key), key, `ru: ${key}`);
+    for (const lang of ['uk', 'ru', 'es', 'ja']) {
+      (globalThis as any).window.aiko.lang = lang;
+      // A character's name is spelled the same in Spanish («Aiko»).
+      if (lang === 'es' && CHARACTER_NAMES.includes(key)) continue;
+      assert.notEqual(text(key), key, `${lang}: ${key}`);
+    }
   }
+  (globalThis as any).window.aiko.lang = 'ru';
   for (const m of main.matchAll(/\btext\('([^']+)'/g)) assert.ok(KEYS.includes(m[1]), `untranslated: ${m[1]}`);
-  for (const id of ['lobby', 'lobby-form', 'name', 'with-her', 'with-her-row', 'with-her-label', 'sit', 'start', 'up', 'status', 'boot', 'labels', 'actions']) {
+  for (const id of ['lobby', 'lobby-form', 'name', 'with-her', 'with-her-row', 'with-her-label', 'sit', 'start', 'up', 'status', 'boot', 'flat', 'standing', 'lead', 'tags', 'actions']) {
     assert.match(html, new RegExp(`id="${id}"`), id);
   }
   assert.match(html, /<script type="module">\/\*BUNDLE\*\/<\/script>/);
 });
 
-test('a seat label on a phone never lies over a sea (M179)', () => {
-  const theirs = { left: 40, top: 140, right: 330, bottom: 330 };
-  const yours = { left: 20, top: 430, right: 345, bottom: 712 };
-  // Your label over your sea's last rows goes just below the sea.
-  assert.equal(clearOfSeas(195, 720, 150, 50, [theirs, yours], 64, 800), 712 + 6 + 50);
-  // Their label over their sea's first rows goes into the gap between the seas.
-  assert.equal(clearOfSeas(195, 170, 120, 50, [theirs, yours], 64, 800), 330 + 6 + 50);
-  // No room below: just above the sea instead.
-  assert.equal(clearOfSeas(195, 720, 150, 50, [yours], 64, 740), 430 - 6);
-  // A label already clear stays where it is.
-  assert.equal(clearOfSeas(195, 400, 120, 50, [theirs, yours], 64, 800), 400);
-});
-
-test('two seat labels on a phone never lie on top of each other (N5)', () => {
-  const theirs = { left: 40, top: 140, right: 330, bottom: 330 };
-  const yours = { left: 20, top: 430, right: 345, bottom: 712 };
-  // Her label went into the gap first; yours, with no room below your sea, found it taken.
-  const hers = clearOfSeas(195, 170, 120, 50, [theirs, yours], 64, 740);
-  const herBox = { left: 135, right: 255, top: hers - 50, bottom: hers };
-  const mine = clearOfSeas(195, 720, 150, 50, [theirs, yours, herBox], 64, 740);
-  const myBox = { left: 120, right: 270, top: mine - 50, bottom: mine };
-  const apart = myBox.bottom <= herBox.top || herBox.bottom <= myBox.top;
-  assert.ok(apart, `labels at ${hers} and ${mine} overlap`);
-  for (const sea of [theirs, yours]) assert.ok(myBox.bottom <= sea.top || sea.bottom <= myBox.top, 'and off the seas');
-});
-
-test('the page keeps seat labels off the seas and the status clear of the sound button', () => {
-  assert.match(main, /clearOfSeas\(/);
+test('seat tags stand in a row under the hint, never on a sea (M179, N5, N8, M237)', () => {
+  // Floating labels over the 3D table hid cells and piled up on a phone; the tags are docked now.
+  assert.match(html, /<div id="standing">[\s\S]*<div id="tags"><div id="tags-mine"><\/div><div id="tags-theirs"><\/div><\/div>/);
+  assert.doesNotMatch(main, /placeLabel\(/);
+  assert.match(main, /\(side >= 0 && side !== mine \? tagsTheirs : tagsMine\)\.append\(tag\)/);
+  // The status keeps clear of the buttons on a phone (M179, M238).
   assert.match(html, /@media \(max-width: 520px\)/);
 });
 
-test('a seat label keeps off the letters and numbers of a sea too (N8)', () => {
-  // The marks plane is 1.2 seas wide, shifted 0.1 sea to the far left: it reaches 0.7 sea past the
-  // centre on the far and left sides, so the box a label keeps out of starts at -1.4 half-seas.
-  assert.match(main, /PlaneGeometry\(SEA \* 1\.2, SEA \* 1\.2\), marksMaterial/);
-  assert.match(main, /new THREE\.Vector3\(-SEA \* 0\.1, 0\.006, -SEA \* 0\.1\)/);
-  assert.match(main, /for \(const dx of \[-1\.4, 1\]\)/);
-  assert.match(main, /for \(const dz of \[-1\.4, 1\]\)/);
+test('the 3D camera looks steeply down (6.5.7)', () => {
+  assert.match(main, /camera\.position\.set\(0, distance \* 0\.9, distance \* 0\.42\)/);
 });
 
-test('two seat labels with no free row stand side by side, never on each other (M237)', () => {
-  // Phone 412 px wide; the seas with their letters leave only a narrow gap, so both labels end up in it.
-  const theirs = { left: 20, top: 120, right: 392, bottom: 400 };
-  const yours = { left: 20, top: 452, right: 392, bottom: 780 };
-  const herBox = { left: 121, right: 291, top: 396, bottom: 446 };
-  const { x, moved } = besideLabels(206, 446, 170, 50, [herBox], [theirs, yours], 412);
-  const hers = moved ? { left: moved.x - 85, right: moved.x + 85 } : herBox;
-  const mine = { left: x - 85, right: x + 85 };
-  assert.ok(mine.right <= hers.left || hers.right <= mine.left, `overlap: mine ${x}, hers ${moved?.x}`);
-  for (const box of [mine, hers]) assert.ok(box.left >= 0 && box.right <= 412, `off screen: ${box.left}..${box.right}`);
-  // Room beside it: only the new label moves.
-  const wide = besideLabels(500, 446, 170, 50, [{ left: 415, right: 585, top: 396, bottom: 446 }], [], 1200);
-  assert.equal(wide.moved, undefined);
-  // Nothing in the way: it stays put.
-  assert.deepEqual(besideLabels(206, 446, 170, 50, [], [theirs, yours], 412), { x: 206 });
+// ---- the flat view and the bar (roadmap 6.5.7) -------------------------------------
+
+test('the page starts on the view this device chose, and the switch keeps it', () => {
+  assert.match(main, /let mode: ViewMode = chosenView\('battleship', window\.innerWidth, window\.innerHeight\)/);
+  assert.match(main, /mode = switchView\('battleship', mode\)/);
+  assert.match(html, /<button type="button" id="view"><\/button>/);
+});
+
+test('the bar shows the numbers she is told: decks not hit on each side, yours first', () => {
+  const standing = [
+    { afloat: 8, ships: 10, decks_left: 15, decks: 20, wounded: 1 },
+    { afloat: 6, ships: 10, decks_left: 11, decks: 20, wounded: 0 },
+  ];
+  // The person plays side 1 here: their own numbers come first.
+  assert.deepEqual(standingNumbers(state({}, { standing })), { mine: 11, theirs: 15, decks: 20 });
+  assert.deepEqual(standingNumbers(state({ me: 'owner' }, { standing })), { mine: 15, theirs: 11, decks: 20 });
+  assert.equal(standingNumbers(state()), null);
+  assert.ok(battleOn(state({}, { ready: [true, true] })));
+  assert.ok(!battleOn(state({}, { ready: [true, false] })));
+  assert.match(main, /drawLead\(leadBar, numbers\.mine, numbers\.theirs/);
+});
+
+test('the flat view: a tap aims, only «Fire» shoots, and only at an open cell on your turn', () => {
+  const open = state({ waiting: ['guest:1'], legal: { 'guest:1': { fire: [[2, 3], [2, 5], [4, 3]] } } });
+  assert.equal(fireMove(open, null), null, 'nothing aimed: Fire does nothing');
+  const aim = aimAt(open, [2, 3]);
+  assert.deepEqual(aim, [2, 3]);
+  assert.deepEqual(fireMove(open, aim), { op: 'act', seat: 'guest:1', action: 'fire', cell: [2, 3] });
+  assert.equal(aimAt(open, [0, 0]), null, 'a cell already shot cannot be aimed at');
+  // Their turn now: the aim goes, and Fire sends nothing.
+  const theirs = state({ waiting: ['owner'], legal: { owner: { fire: [[2, 3]] } } });
+  assert.equal(aimAt(theirs, aim), null);
+  assert.equal(fireMove(theirs, [2, 3]), null);
+  // The 48 px nudges move the aim past cells already shot; at the edge it stays.
+  assert.deepEqual(nudge(open, [2, 3], 0, 1), [2, 5]);
+  assert.deepEqual(nudge(open, [2, 3], 1, 0), [4, 3]);
+  assert.deepEqual(nudge(open, [2, 3], -1, 0), [2, 3]);
+  // The page wires it so: a cell button aims, the Fire button sends fireMove.
+  assert.match(main, /aim = aimAt\(client\.current, cell\)/);
+  assert.match(main, /const move = fireMove\(client\.current, aim\)/);
+});
+
+test('the flat view: cells big on a phone, buttons a finger wide', () => {
+  // 390 x 844 phone, the area under the bar and above «Fire»: their sea as wide as it can be.
+  const phone = flatLayout(378, 660);
+  assert.ok(phone.stacked);
+  assert.equal(phone.cell, 36);
+  assert.ok(phone.small >= 12 && phone.small < phone.cell, `your sea ${phone.small}`);
+  // From 458 px across a cell is a full 44 px tap target.
+  assert.ok(flatLayout(460, 900).cell >= 44);
+  // A tablet that chose flat: the seas side by side, the same size.
+  const tablet = flatLayout(1268, 600);
+  assert.ok(!tablet.stacked);
+  assert.equal(tablet.cell, tablet.small);
+  assert.ok(tablet.cell >= 44);
+  assert.match(html, /\.fire-row button \{ min-width: 48px; min-height: 48px; \}/);
+});
+
+test('a flat sea shows ships, hits, misses, sunk ships and the cleared cells around them', () => {
+  const marks = cellMarks({ ships: [[[0, 0], [0, 1]], [[5, 5]]], hits: [[0, 0], [5, 5]], misses: [[9, 9]], cleared: [[4, 4]], sunk: [[[5, 5]]] });
+  assert.equal(marks.get('0,0'), 'hit');
+  assert.equal(marks.get('0,1'), 'ship');
+  assert.equal(marks.get('5,5'), 'sunk');
+  assert.equal(marks.get('9,9'), 'miss');
+  assert.equal(marks.get('4,4'), 'dot');
+  assert.equal(marks.get('3,3'), undefined);
 });
