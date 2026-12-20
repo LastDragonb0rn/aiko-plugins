@@ -231,3 +231,110 @@ def test_every_move_the_engine_could_make_for_her_is_offered_to_her():
                 break
 
     asyncio.run(go())
+
+
+# Roadmap 6.5 item 6 "She sees the whole game" (owner bug 2026-12-20: in Battleship she
+# named a wrong number of his ships): every line she hears carries the race, and a tool
+# answers "how am I doing?" from the real board.
+
+
+class _Told:
+    def __init__(self):
+        self.told = []
+
+    async def publish(self, text, **_):
+        self.told.append(text)
+
+
+class _Params:
+    async def result_callback(self, value):
+        self.value = value
+
+
+def _seated(ctx, seed=4):
+    game = bg.NardyGame(random.Random(seed), ctx)
+    call(game, OWNER, op="sit", name="Nazar", companion=True)
+    call(game, PASHA, op="sit", name="Pasha")
+    call(game, OWNER, op="start")
+    return game
+
+
+def _play_a_few(game, rng, moves=12):
+    async def go():
+        for _ in range(moves):
+            await game.settled()
+            if not game.playing:
+                break
+            seat = next(s for s in game.waiting() if s != "her")
+            caller = OWNER if seat == "owner" else PASHA
+            move = rng.choice(game.options(seat, game.legal(seat)))
+            await game.call({**caller, "op": "act", "seat": seat, **move})
+        await game.settled()
+
+    asyncio.run(go())
+
+
+def _pips(g, side):
+    return sum((24 - t) * n for t, n in enumerate(g.pos.checkers[side]))
+
+
+def test_every_line_she_hears_carries_the_real_race():
+    ctx = _Told()
+    game = _seated(ctx)
+    _play_a_few(game, random.Random(1))
+    g = game.game
+    mine = g.side_of("her")
+    text = game.situation("her")
+    assert f"Your side (you and Nazar): {g.pos.off[mine]} of 15 checkers borne off" in text
+    assert f"Pasha's side: {g.pos.off[1 - mine]} of 15 checkers borne off" in text
+    assert f"{_pips(g, mine)} pips left to go" in text and f"{_pips(g, 1 - mine)} pips left to go" in text
+    gap = _pips(g, 1 - mine) - _pips(g, mine)
+    if gap:
+        leader = "Your side" if gap > 0 else "Pasha's side"
+        assert f"{leader} is ahead in the race by {abs(gap)} pip" in text
+    else:
+        assert "The race is even." in text
+    who = {"her": "you", "owner": "Nazar", "guest:a1": "Pasha"}[g.player()]
+    assert f"Next to move: {who}, with {g.rolled[0]}-{g.rolled[1]} rolled." in text
+    lines = [t for t in ctx.told if t.startswith(("At the nardy table", "A game of nardy starts"))]
+    assert lines and all(" Now: Your side (you and Nazar): " in t for t in lines)
+
+
+def test_the_situation_is_told_from_each_players_side():
+    game = _seated(None)
+    _play_a_few(game, random.Random(2), moves=6)
+    g = game.game
+    pasha = g.side_of("guest:a1")
+    for_owner = game.situation("owner")
+    for_pasha = game.situation("guest:a1")
+    assert "Your side (you and Aiko):" in for_owner and "Pasha's side:" in for_owner
+    assert f"Your side: {g.pos.off[pasha]} of 15" in for_pasha and "Nazar and Aiko's side:" in for_pasha
+    assert "you and" not in for_pasha
+
+
+def test_the_end_of_the_game_names_the_winner_and_a_mars():
+    game = _seated(None)
+    g = game.game
+    g.winner, g.mars = g.side_of("guest:a1"), True
+    g.pos.off[g.winner] = 15
+    assert "The game is over: your side won with a «марс»" in game.situation("guest:a1")
+    assert "The game is over: Pasha's side won with a «марс»" in game.situation("her")
+
+
+def test_her_situation_tool_answers_from_the_board_and_says_when_no_game_is_on():
+    bg.GAME = bg.NardyGame(random.Random(1))
+    params = _Params()
+    asyncio.run(bg.nardy_situation(params))
+    assert params.value == {"situation": "No game of nardy is going on."}
+    bg.GAME = _seated(None)
+    asyncio.run(bg.nardy_situation(params))
+    assert "0 of 15 checkers borne off, 0 more in the home, 360 pips left" in params.value["situation"]
+    bg.GAME = None
+
+
+def test_she_hears_no_score_of_a_game_at_a_friends_table():
+    ctx = _Told()
+    game = _seated(ctx)
+    asyncio.run(game.call({"op": "news", "host": "Pasha", "event": "game", "outcome": "you won"}))
+    asyncio.run(game.settled())
+    assert "Now:" not in ctx.told[-1]
