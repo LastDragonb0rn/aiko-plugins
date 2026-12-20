@@ -120,7 +120,7 @@ class ReversiGame(TableGame):
             for i in (0, 1)
         ]
         parts.append(f"{plural(empty, 'cell')} empty.")
-        first = side if side >= 0 else 0
+        first = max(side, 0)
         gap = discs[first] - discs[1 - first]
         if g.over:
             if g.winner == -2:

@@ -126,7 +126,7 @@ class NardyGame(TableGame):
             mars = " with a «марс» (the other side bore off none)" if g.mars else ""
             parts.append(f"The game is over: {labels[g.winner]} won{mars}.")
         else:
-            first = side if side >= 0 else 0
+            first = max(side, 0)
             gap = pips[1 - first] - pips[first]
             if gap == 0:
                 parts.append("The race is even.")
