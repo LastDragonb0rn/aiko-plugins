@@ -679,7 +679,8 @@ function showStatus(): void {
   // Said plainly when the engine had to move for her (roadmap 6.5.5).
   const hers = [...state.moves].reverse().find((m) => m.by === 'her');
   if (hers?.engine && !state.result) status.textContent += ' · ' + text('The engine made this move');
-  history.textContent = state.moves.slice(-6).map((m) => m.san).join('  ');
+  // A phone has room for the last few only; the newest must never be cut off.
+  history.textContent = state.moves.slice(window.innerWidth < 520 ? -4 : -6).map((m) => m.san).join('  ');
   showLead();
   drawFlat();
 }
@@ -709,12 +710,24 @@ function placePanels(): void {
   flat.style.bottom = `${window.innerHeight - actions.top + 14}px`;
 }
 
+/** What the flat board was last drawn from: the poll brings the same state every 1.5 s. */
+let flatDrawn = '';
+
 function drawFlat(): void {
   placePanels();
-  flat.innerHTML = '';
-  if (mode !== 'flat' || !state) return;
+  if (mode !== 'flat' || !state) {
+    flat.innerHTML = '';
+    flatDrawn = '';
+    return;
+  }
   const box = flat.getBoundingClientRect();
   const size = squareSize(box.width - 24, box.height);
+  // Drawn again only when something on it changed: a square rebuilt under a
+  // finger between its press and its release would lose the tap.
+  const drawn = JSON.stringify([size, state.squares, state.legal, state.moves.length, state.result, state.her_white, selected, busy]);
+  if (drawn === flatDrawn && flat.firstChild) return;
+  flatDrawn = drawn;
+  flat.innerHTML = '';
   const personWhite = !state.her_white;
   const yourTurn = !state.result && !busy && state.white_to_move !== state.her_white;
   const legal = yourTurn ? state.legal : [];
