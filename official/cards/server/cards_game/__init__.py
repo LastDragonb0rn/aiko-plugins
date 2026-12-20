@@ -23,6 +23,8 @@ import random
 from pathlib import Path
 from typing import Any
 
+from pipecat.services.llm_service import FunctionCallParams
+
 from aiko.sdk import PluginContext, Sensor, TableGame
 from aiko.sdk.table import HER
 
@@ -58,7 +60,35 @@ def describe_move(game: str, move: dict) -> str:
     }.get(action, action)
 
 
-class Poker(TableGame):
+SUIT_NAMES = {"s": "spades", "h": "hearts", "d": "diamonds", "c": "clubs"}
+
+
+def plural(n: int, word: str) -> str:
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
+class SeesTheTable:
+    """Every line she hears about this table carries where it stands (roadmap 6.5 item 6).
+
+    Mixed into a card game: its `situation(seat)` says the table in plain
+    words as that seat may see it, and never a card in anyone's hand.
+    """
+
+    name: str
+
+    def who(self, seat: str, x: str) -> str:
+        names = {s.id: s.name for s in self.table.seats}  # type: ignore[attr-defined]
+        return "you" if x == seat else names.get(x, x)
+
+    def tell(self, text: str, speak: bool) -> None:
+        # Only lines about this table: not her moves at a friend's, nor news of a friend's game.
+        home = text.startswith((f"At the {self.name} table", f"A game of {self.name} starts"))
+        if home and self.on and HER in self.table.ids():  # type: ignore[attr-defined]
+            text = f"{text} Now: {self.situation(HER)}"  # type: ignore[attr-defined]
+        super().tell(text, speak)  # type: ignore[misc]
+
+
+class Poker(SeesTheTable, TableGame):
     """Texas hold'em at one table; a new hand is dealt with the page's "deal"."""
 
     name = "poker"
@@ -128,6 +158,42 @@ class Poker(TableGame):
             self.changed()
         return self.state(request)
 
+    def situation(self, seat: str = HER) -> str:
+        """The table in plain words for `seat`: chips, the pot, the board, whose move; no hole cards."""
+        e = self.engine
+        if e is None or not self.on:
+            return "No game of poker is going on."
+        order = sorted((p for p in e.players), key=lambda p: p.seat != seat)
+
+        def state(p) -> str:
+            if p.stack == 0 and not p.in_hand:
+                return f"{self.who(seat, p.seat)} 0 (out of chips)"
+            note = ", folded" if p.folded and p.cards else ", all in" if p.all_in else ""
+            return f"{self.who(seat, p.seat)} {p.stack}{note}"
+
+        parts = ["Chips (not counting the pot): " + "; ".join(state(p) for p in order) + "."]
+        if e.in_progress:
+            board = " ".join(e.board) if e.board else "no cards yet"
+            parts.append(f"Hand {e.hand_no}, {e.street}: on the board {board}; the pot is {plural(e.pot(), 'chip')}.")
+            if e.current_bet:
+                parts.append(f"The bet this street is {e.current_bet}.")
+        elif e.last_result:
+            won = e.last_result.get("won", {})
+            went = ", ".join(f"{self.who(seat, x)} ({plural(n, 'chip')})" for x, n in won.items())
+            parts.append(f"Hand {e.hand_no} is over: the pot went to {went}.")
+        top = max(p.stack for p in e.players)
+        leaders = [p.seat for p in order if p.stack == top]
+        if e.winner:
+            parts.append(f"The game is over: {self.who(seat, e.winner)} won every chip.")
+        else:
+            if len(leaders) == len(e.players):
+                parts.append("Everyone has as many chips.")
+            else:
+                parts.append(f"Most chips: {' and '.join(self.who(seat, x) for x in leaders)}.")
+            actor = e.to_act()
+            parts.append(f"Next to act: {self.who(seat, actor)}." if actor else "Waiting for the next hand to be dealt.")
+        return " ".join(parts)
+
     def news(self):
         engine = self.engine
         if engine is None or engine.street != "showdown" or engine.hand_no == self.last_hand:
@@ -144,7 +210,7 @@ class Poker(TableGame):
         return lines, big
 
 
-class DurakGame(TableGame):
+class DurakGame(SeesTheTable, TableGame):
     """Podkidnoy durak for two to six."""
 
     name = "durak"
@@ -203,6 +269,47 @@ class DurakGame(TableGame):
     def describe(self, move):
         return describe_move("durak", move)
 
+    def situation(self, seat: str = HER) -> str:
+        """The table in plain words for `seat`: cards in each hand (how many), trumps, the deck, the bout; no card in a hand."""
+        e = self.engine
+        if e is None or not self.on:
+            return "No game of durak is going on."
+        order = sorted(e.players, key=lambda p: p.seat != seat)
+        playing = [p for p in order if not p.out]
+        parts = ["Cards in hand: " + ", ".join(f"{self.who(seat, p.seat)} {len(p.hand)}" for p in playing) + "."]
+        if e.order:
+            parts.append("Out of the game (no cards left): " + ", ".join(self.who(seat, x) for x in e.order) + ".")
+        trump = SUIT_NAMES.get(e.trump, e.trump)
+        if e.deck:
+            parts.append(
+                f"Trumps are {trump} ({e.trump_card} lies under the deck). "
+                f"The deck has {plural(len(e.deck), 'card')} left; {len(e.discard)} in the discard."
+            )
+        else:
+            parts.append(f"Trumps are {trump}. The deck is empty; {len(e.discard)} in the discard.")
+        if e.over:
+            durak = self.who(seat, e.durak) if e.durak else "nobody"
+            parts.append(f"The game is over: {durak} {'are' if durak == 'you' else 'is'} the durak.")
+            return " ".join(parts)
+        bout = []
+        for pair in e.table:
+            bout.append(f"{pair.attack} beaten by {pair.defend}" if pair.defend else f"{pair.attack} not beaten yet")
+        attacker, defender = self.who(seat, e.attacker), self.who(seat, e.defender)
+        parts.append(f"{attacker[:1].upper() + attacker[1:]} attack{'' if attacker == 'you' else 's'}, {defender} defend{'' if defender == 'you' else 's'}.")
+        if bout:
+            parts.append("On the table: " + ", ".join(bout) + ".")
+        if e.taking:
+            parts.append(f"{defender[:1].upper() + defender[1:]} {'are' if defender == 'you' else 'is'} taking the cards.")
+        if not e.deck:
+            fewest = min(len(p.hand) for p in playing)
+            closest = [p.seat for p in playing if len(p.hand) == fewest]
+            if len(closest) < len(playing):
+                parts.append(f"Closest to getting out: {' and '.join(self.who(seat, x) for x in closest)}.")
+        waiting = e.waiting_for()
+        if waiting:
+            parts.append("Next to move: " + " or ".join(self.who(seat, x) for x in waiting) + ".")
+        return " ".join(parts)
+
     def news(self):
         if self.engine is None or not self.engine.over or self.told_end:
             return [], False
@@ -237,6 +344,26 @@ def _app(game: str):
     return call
 
 
+async def poker_situation(params: FunctionCallParams):
+    """How the poker game at the owner's table stands: everyone's chips, the pot, the board, who leads, whose move.
+
+    Call it whenever someone asks how the game is going, how many chips
+    anyone has, or who is winning; answer only from what it returns. It
+    never tells anyone's cards.
+    """
+    await params.result_callback({"situation": room("poker").situation(HER)})
+
+
+async def durak_situation(params: FunctionCallParams):
+    """How the durak game at the owner's table stands: cards in each hand, trumps, the deck, the bout, whose move.
+
+    Call it whenever someone asks how the game is going, how many cards
+    anyone has, or who is about to lose; answer only from what it returns.
+    It never tells what cards anyone holds.
+    """
+    await params.result_callback({"situation": room("durak").situation(HER)})
+
+
 class TableWatch(Sensor):
     """Keeps the plugin able to tell her about the table while a conversation runs."""
 
@@ -257,6 +384,8 @@ def register(ctx: PluginContext) -> None:
     global _ctx
     _ctx = ctx
     ctx.add_sensor(TableWatch())
+    ctx.add_tool(poker_situation)
+    ctx.add_tool(durak_situation)
     if not PAGE.exists():
         return
     page = PAGE.read_text("utf-8")
