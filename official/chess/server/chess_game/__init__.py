@@ -249,16 +249,34 @@ def _start(board: Board, person_plays: str, level: str) -> None:
     _state["level"] = level if level in ("easy", "normal", "hard") else "normal"
 
 
+async def _score_words() -> str:
+    """The owner's score against her in Chess (SDK 1.26), for her at a game's start; "" with none."""
+    ask = getattr(_ctx, "game_score", None) if _ctx is not None else None
+    if ask is None:
+        return ""
+    try:
+        got = await ask("Chess")
+    except Exception:  # noqa: BLE001 - an older Core or no permission: no score
+        return ""
+    owner, her, draws = (int(got.get(k) or 0) for k in ("owner", "her", "draws"))
+    if not owner + her + draws:
+        return ""
+    words = f"Your score in Chess against the owner: you won {her}, they won {owner}"
+    return words + (f", draws: {draws}." if draws else ".")
+
+
 async def new_game(person_plays: str = "white", level: str = "normal") -> dict:
     """Start a game; returns her first move when she has white."""
     board = Board.start()
     _start(board, person_plays, level)
     her = await _her_turn(board)
+    score = await _score_words()
     return {
         **_summary(board),
         "your_move": her,
         **_mine(),
         **_words(_state["moves"][-1:]),
+        **({"score": score} if score else {}),
     }
 
 
@@ -558,9 +576,11 @@ async def app_call(request: dict) -> dict:
         board = Board.start()
         _start(board, str(request.get("person_plays") or "white"), _state["level"])
         now_words = await asyncio.to_thread(situation, board)
+        score = await _score_words()
         await _tell_her(
             "The person started a new chess game with you on the 3D board. "
-            f"Now: {now_words} Say something short to start."
+            + (f"{score} " if score else "")
+            + f"Now: {now_words} Say something short to start."
         )
         # She thinks over her first move while the board shows "Thinking…" (a poll picks it up).
         _later(_answer_on_board(board, 0, None))
