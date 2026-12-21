@@ -9,7 +9,7 @@
  */
 import { timeLimit, TimedOut } from '../chess/page/loop.ts';
 import { keep, recall } from './store.ts';
-import { companionToMove, myCompanion, type TableState } from './seats.ts';
+import { companionToMove, myCompanion, scoreLine, type TableState } from './seats.ts';
 
 export interface Aiko {
   call(request: Record<string, unknown>): Promise<Record<string, unknown>>;
@@ -207,12 +207,31 @@ export class TableClient {
     note.textContent = on ? this.options.text('The engine made this move') : '';
   }
 
+  /** The score against her at the top of the lobby (D188); gone when there is none. */
+  private showScore(line: string): void {
+    const lobby = document.querySelector<HTMLElement>('#lobby');
+    if (!lobby) return;
+    let score = document.querySelector<HTMLElement>('#score');
+    if (!score) {
+      score = document.createElement('div');
+      score.id = 'score';
+      score.style.fontSize = '1.6em';
+      score.style.fontWeight = '600';
+      score.style.textAlign = 'center';
+      score.style.fontVariantNumeric = 'tabular-nums';
+      lobby.prepend(score);
+    }
+    score.textContent = line;
+    score.hidden = !line;
+  }
+
   drawLobby(state: TableState): void {
     const { text } = this.options;
     const seated = state.seats.some((s) => s.id === state.me);
     // «Just the two of us» seats them by itself: no lobby flashes while it does (N22).
     el('#lobby').hidden = state.playing || this.seatingAlone();
     if (state.playing) return;
+    this.showScore(scoreLine(state, text));
     el('#lobby-form').hidden = seated;
     const start = el<HTMLButtonElement>('#start');
     start.hidden = !seated;

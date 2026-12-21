@@ -834,6 +834,32 @@ class PluginContext:
 
         return await asyncio.to_thread(games.record_game, self.plugin_id, game, list(players))
 
+    # ---- SDK 1.26 -----------------------------------------------------------
+
+    async def game_score(self, game: str) -> dict:
+        """The owner against her in one of this plugin's games (SDK 1.26).
+
+        Needs `memory = ["games"]`. Returns `{"owner", "her", "draws"}`:
+        the games each of them won and the draws, from the results this
+        plugin kept with `record_game`. `TableGame` puts it in its state as
+        `score` for the page's lobby, before and after a game.
+
+        Args:
+            game: The game's name, as given to `record_game` ("Chess").
+        """
+        if "games" not in self.permissions.get("memory", []):
+            raise PermissionError(
+                f"Plugin '{self.plugin_id}' must declare memory = [\"games\"] "
+                "under [permissions] in plugin.toml"
+            )
+        try:
+            from companion.pluginhost import games
+        except ImportError:
+            raise RuntimeError("no memory here: the plugin is not running inside Core") from None
+        import asyncio
+
+        return await asyncio.to_thread(games.game_score, self.plugin_id, game)
+
     def on_unload(self, listener: UnloadListener) -> None:
         """Be told when this copy of the plugin is replaced or turned off.
 
