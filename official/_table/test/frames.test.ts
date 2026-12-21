@@ -90,6 +90,39 @@ test('«Just the two of us»: seated with her and started once, never at a frien
   assert.deepEqual(asked.filter((r) => r.op !== 'state'), [], 'never at a friend\'s table');
 });
 
+// Night run 2026-12-21 batch 5 (M331): after the game was updated from the
+// store the table was empty, and the page showed «Waiting for players / Your
+// name / Sit down» instead of the game with her.
+test('«Just the two of us» seats them again when the table forgot them', async () => {
+  fakePage();
+  const asked: Record<string, unknown>[] = [];
+  const owner = { id: 'owner', name: '', kind: 'person', by: 'owner', body: true, gender: '' };
+  const her = { ...owner, id: 'her', kind: 'companion' };
+  let seats: any[] = [];
+  let playing = false;
+  let version = 1;
+  const aiko: Aiko = {
+    lang: 'en',
+    table: { guest: false, companion: false, alone: true },
+    call: async (r) => {
+      asked.push(r);
+      if (r.op === 'sit') (seats = [owner, her]), (version += 1);
+      if (r.op === 'start') (playing = true), (version += 1);
+      return { ...state, version, seats, playing };
+    },
+  };
+  const client = new TableClient(aiko, { key: 't', text: (k) => k, show: () => undefined, pollMs: 5 });
+  client.run();
+  await wait(60);
+  // The plugin is updated: a fresh table, nobody seated, no game.
+  seats = [];
+  playing = false;
+  version = 1;
+  await wait(80);
+  client.stop();
+  assert.deepEqual(asked.filter((r) => r.op !== 'state').map((r) => r.op), ['sit', 'start', 'sit', 'start']);
+});
+
 // Regression 2026-12-19 batch 8 (N22): back from the background, «Just the
 // two of us» showed the seat lobby for seconds until Core answered.
 test('«Just the two of us» shows no lobby while it waits or seats, and the lobby after the game', async () => {

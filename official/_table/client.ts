@@ -121,6 +121,13 @@ export class TableClient {
       return;
     }
     const seated = state.seats.some((s) => s.id === state.me);
+    // An empty table after a game here: the game was updated or Core started
+    // again and forgot its table. «Just the two of us» seats them again rather
+    // than leaving the lobby's name form (M331).
+    if (!seated && state.seats.length === 0 && this.seatedAlone) {
+      this.seatedAlone = false;
+      this.startedAlone = false;
+    }
     if (!seated && !this.seatedAlone) {
       this.seatedAlone = true;
       const name = recall(`aiko.${this.options.key}.name`) ?? '';

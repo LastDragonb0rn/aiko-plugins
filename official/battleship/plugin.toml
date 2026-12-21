@@ -3,7 +3,7 @@
 [plugin]
 id = "battleship"
 name = "Battleship"
-version = "1.2.3"
+version = "1.2.4"
 author = "aiko"
 description = "Battleship with friends and companions: you against her, or your side against a friend's, who joins from their own Aiko app over the home network or Hamachi, alone or with their companion."
 aiko_api = ">=1.22,<2.0"
