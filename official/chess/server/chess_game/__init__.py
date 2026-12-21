@@ -163,6 +163,7 @@ def _finish(board: Board) -> None:
         )
     elif outcome:
         _state["result"] = "draw"
+    _record_result("Chess")
 
 
 # How hard she tries, as she is told it; the level never switches to the engine.
@@ -589,6 +590,43 @@ async def settled() -> None:
     while _telling:
         await asyncio.gather(*list(_telling), return_exceptions=True)
 
+# How a finished game ends for her, by the result line.
+HER_OUTCOME = {
+    "she won": "win",
+    "she won (the person resigned)": "win",
+    "the person won": "loss",
+    "draw": "draw",
+}
+
+
+def _record_result(name: str) -> None:
+    """Keep who won for the players' ratings (SDK 1.25), in the background.
+
+    An older Core, a missing permission or no running loop leave the game
+    as it is: a rating is never worth breaking the game.
+    """
+    hers = HER_OUTCOME.get(_state["result"])
+    record = getattr(_ctx, "record_game", None) if _ctx is not None else None
+    if hers is None or record is None:
+        return
+    theirs = {"win": "loss", "loss": "win"}.get(hers, hers)
+    players = [
+        {"name": "", "role": "owner", "outcome": theirs},
+        {"name": "", "role": "her", "outcome": hers},
+    ]
+
+    async def send() -> None:
+        try:
+            await record(name, players)
+        except Exception:  # noqa: BLE001 - see above
+            pass
+
+    try:
+        _later(send())
+    except RuntimeError:
+        pass
+
+
 
 async def _answer_on_board(board: Board, before: int, was: int | None) -> None:
     """Her move on the board, then the news of both moves, once the board has shown them."""
@@ -692,6 +730,7 @@ async def chess_resign(params: FunctionCallParams):
         await params.result_callback({"error": "no game in progress"})
         return
     _state["result"] = "she won (the person resigned)"
+    _record_result("Chess")
     await params.result_callback(_summary(board))
 
 

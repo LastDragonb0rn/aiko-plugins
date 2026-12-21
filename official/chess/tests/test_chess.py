@@ -769,3 +769,75 @@ def test_her_situation_tool_answers_from_the_board(monkeypatch):
     start("white")
     asyncio_run(chess.chess_situation(params))
     assert "Your pieces: king, queen, 2 rooks, 2 bishops, 2 knights, 8 pawns (39 points of material)." in params.value["situation"]
+
+
+class _Recorder:
+    """A Core that keeps game results (SDK 1.25)."""
+
+    def __init__(self, data_dir):
+        self.data_dir = data_dir
+        self.games = []
+
+    async def record_game(self, game, players):
+        self.games.append((game, players))
+        return len(self.games)
+
+    async def publish(self, *args, **kwargs):
+        pass
+
+
+class _Ended:
+    def __init__(self, outcome, white_to_move):
+        self._outcome = outcome
+        self.white_to_move = white_to_move
+        self.history = []
+
+    def outcome(self):
+        return self._outcome
+
+
+def _outcomes(recorder):
+    return [{p["role"]: p["outcome"] for p in players} for _, players in recorder.games]
+
+
+def test_a_finished_game_is_kept_for_ratings(monkeypatch, tmp_path):
+    recorder = _Recorder(tmp_path)
+    monkeypatch.setattr(chess, "_ctx", recorder)
+    monkeypatch.setattr(chess, "_save_game", lambda: None, raising=False)
+
+    async def run():
+        # She plays black; white moved last and the side to move (black) is out.
+        chess._state.update(her_white=False, result="")
+        chess._finish(_Ended("checkmate", white_to_move=False))
+        chess._state.update(result="")
+        chess._finish(_Ended("draw", white_to_move=True))
+        await chess.settled()
+
+    asyncio.run(run())
+    assert [game for game, _ in recorder.games] == ["Chess", "Chess"]
+    assert _outcomes(recorder) == [{"owner": "win", "her": "loss"}, {"owner": "draw", "her": "draw"}]
+
+
+def test_resigning_counts_as_her_win(monkeypatch, tmp_path):
+    recorder = _Recorder(tmp_path)
+    monkeypatch.setattr(chess, "_ctx", recorder)
+    monkeypatch.setattr(chess, "_save_game", lambda: None, raising=False)
+    got = []
+
+    class Params:
+        async def result_callback(self, value):
+            got.append(value)
+
+    async def run():
+        await chess.new_game("white")
+        await chess.chess_resign(Params())
+        await chess.settled()
+
+    asyncio.run(run())
+    assert _outcomes(recorder) == [{"owner": "loss", "her": "win"}]
+
+
+def test_an_older_core_without_ratings_keeps_the_game(monkeypatch):
+    monkeypatch.setattr(chess, "_ctx", None)
+    chess._state.update(result="she won")
+    chess._record_result("Chess")  # nothing to call, nothing raised

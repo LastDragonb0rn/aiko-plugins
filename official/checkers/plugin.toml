@@ -3,7 +3,7 @@
 [plugin]
 id = "checkers"
 name = "Checkers"
-version = "1.3.3"
+version = "1.3.4"
 author = "aiko"
 description = "Play draughts (Russian checkers) with her: on a 3D board where two little players push the pieces across like sledges, or by voice. She thinks over and chooses her own moves and talks about the game."
 aiko_api = ">=1.8,<2.0"
@@ -15,3 +15,5 @@ server = "checkers_game:register"
 [permissions]
 # Her own model chooses each of her moves (SDK 1.23); the engine is only the fallback.
 brain = ["play"]
+# Who won goes into her Core's own memory for the players' ratings (SDK 1.25).
+memory = ["games"]
