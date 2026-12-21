@@ -1,0 +1,24 @@
+# battleship: regression cases
+
+Run by a person or by Claude as a tester before every plugin release and in every
+full regression (roadmap 6.5.8). An emulator run never finishes a game or writes
+anything on the owner's real Core: rows marked SANDBOX ONLY need a sandbox Core,
+rows marked OWNER need the owner's hardware. Every bug found becomes a new row
+and, where code can check it, a failing test in `tests/` first.
+
+| ID | Case | Do | Must happen | Devices | On the real Core |
+|---|---|---|---|---|---|
+| BS1 | Opens from Apps | Apps → Battleship | The lobby opens with «Just the two of us», «Friends at my place», «At a friend's»; the score line «You N : M Aiko» when games were played | phone, tablet, desktop | safe |
+| BS2 | Just the two of us | Tap «Just the two of us» | The table opens with her seated, no empty lobby flash; the game starts once | phone, tablet, desktop | safe (leave unfinished) |
+| BS3 | Her move | Make a legal move | Her move comes in 1-5 s from her brain (the page says when the engine moved instead); she comments now and then, by name and formal address | phone, tablet | safe (leave unfinished) |
+| BS4 | Illegal move refused | Try an illegal move | Nothing changes and the page says why in plain words | phone | safe |
+| BS5 | 2D / 3D | Tap the 2D/3D button, reopen the game | The view switches; the choice is remembered on this device; phones start flat | phone, tablet | safe |
+| BS6 | Who is winning | Play a few moves | The bar shows who leads and moves after each turn; she can say the same when asked «как у нас дела?» | phone, tablet | safe |
+| BS7 | Languages | Switch the app to uk, ru, es, ja and open the game | Every label, hint and status is in that language; nothing cut or overlapping | phone | safe |
+| BS8 | Back | System Back during a game, then Apps → the game | Back goes to Apps; the game is where it was | phone | safe |
+| BS9 | Survives a Core restart | Restart Core mid-game, reopen | The same position, her turn played if it was hers | phone | needs a lock + nobody talking |
+| BS10 | Survives a plugin update | Update the plugin from the store mid-game | The page reloads with the same game (a fresh game only when the code changed) | phone | only with an update available |
+| BS11 | Friends join | Second device: «At a friend's» → ask to join; owner device approves | Both see the same table; each sees only their own hidden things | two emulators | safe (leave unfinished) |
+| BS12 | Result is kept | Finish a game (sandbox Core only) | The People card's Games tab and the lobby score count it | phone | SANDBOX ONLY: writes a result |
+| BS13 | Placing ships | Auto-place, then drag one ship | Ships never touch; labels never cover the sea | phone, tablet | safe |
+| BS14 | Two seas on a phone | Open on a phone | The seas stack and both fit; aim and Fire reachable with a thumb | phone | safe |

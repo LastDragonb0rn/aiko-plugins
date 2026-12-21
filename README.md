@@ -35,7 +35,7 @@ pip install "aiko-sdk>=1.24,<2"          # pin the API your plugin.toml declares
 plugins/<id>/plugin.json             what the plugin is (names in en/uk/ru, licence, source repo, store shelf)
 plugins/<id>/versions/<version>.json one release: tag, commit, url, sha256, size, permissions
 revocations.json                     versions Core must stop offering and turn off
-official/<id>/                       sources of Aiko's own plugins
+official/<id>/                       sources of Aiko's own plugins, each with CASES.md (its regression cases)
 sdk/                                 the plugin API as a pip package (aiko-sdk on PyPI), generated from Aiko's source
 template/                            a starter plugin to copy
 docs/WRITING.md                      the guide: write a plugin, test it, put it in the store
