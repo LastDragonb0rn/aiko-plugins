@@ -70,9 +70,12 @@ def _winner(game: dict) -> dict | None:
 
 def move(key: str, name: str, city: str) -> dict:
     """One player names a city. Returns what happened and what comes next."""
+    if _game is None:
+        # A city named before the game was started starts it (CI1: she said
+        # «Начну сам» and never called cities_start; «Москва» was refused).
+        start()
     game = _game
-    if game is None:
-        return {"error": "no game: call cities_start first"}
+    assert game is not None
     player = _player(game, key, name)
     if player["out"]:
         return {"accepted": False, "reason": f"{player['name']} is out of the game"}
@@ -144,8 +147,9 @@ def _who(params) -> tuple[str, str]:
 async def cities_start(params: FunctionCallParams):
     """Start a new game of Cities (Города): you host it and play along.
 
-    Tell the rules in one sentence, then name the first city yourself with
-    cities_my_move.
+    Call it as soon as someone asks to play, before you say anything about
+    the game. Then, in the same reply, tell the rules in one sentence and
+    name the first city yourself with cities_my_move.
     """
     await params.result_callback(start())
 
@@ -186,7 +190,12 @@ async def cities_score(params: FunctionCallParams):
 
 
 async def cities_end(params: FunctionCallParams):
-    """End the Cities game: the final score. Name the winner warmly."""
+    """End the Cities game: the final score. Name the winner warmly.
+
+    Call it whenever the game stops: someone says «хватит» or «давай
+    закончим», or you are about to say the game is over. Until it is called
+    the game stays open.
+    """
     await params.result_callback(finish())
 
 

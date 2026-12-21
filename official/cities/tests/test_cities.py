@@ -62,3 +62,17 @@ def test_tools_know_who_spoke_and_register_a_game():
     asyncio.run(cities.cities_move(params, "Тверь"))
     assert answers[-1]["accepted"] and answers[-1]["next_letter"] == "Р"
     assert cities.score()["players"][0]["name"] == "Сергей"
+
+
+def test_a_city_named_before_the_start_starts_the_game():
+    """CI1: she never called cities_start, and «Москва» was refused as «no game»."""
+    cities._game = None
+    assert cities.move("speaker:1", "Назар", "Москва")["accepted"]
+    assert cities.score()["letter"] == "А"
+    cities.finish()
+
+
+def test_the_tools_say_when_to_start_and_end():
+    """CI1/CI3: start before any word about the game, end whenever it stops."""
+    assert "as soon as someone asks to play" in cities.cities_start.__doc__
+    assert "хватит" in cities.cities_end.__doc__
