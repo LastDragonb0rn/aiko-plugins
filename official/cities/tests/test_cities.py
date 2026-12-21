@@ -76,3 +76,19 @@ def test_the_tools_say_when_to_start_and_end():
     """CI1/CI3: start before any word about the game, end whenever it stops."""
     assert "as soon as someone asks to play" in cities.cities_start.__doc__
     assert "хватит" in cities.cities_end.__doc__
+
+
+def test_her_first_city_counts_and_her_turn_then_waits():
+    """CI2 (2026-12-21): her opening «Москва» was never recorded; after
+    «Казань» she named «Нижний Новгород» the game never saw."""
+    calls = []
+    params = SimpleNamespace(result_callback=lambda r: _record(calls, r))
+    asyncio.run(cities.cities_start(params, first_city="Москва"))
+    assert calls[-1]["your_city"]["next_letter"] == "А"
+    assert cities.move("speaker:1", "Назар", "Архангельск")["accepted"]
+    mine = cities.move(cities.HER, "you", "Казань")
+    assert mine["now"].startswith("your turn is over") and "«Н»" in mine["now"]
+
+
+async def _record(calls, result):
+    calls.append(result)
