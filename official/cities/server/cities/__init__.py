@@ -108,12 +108,17 @@ def move(key: str, name: str, city: str) -> dict:
     game["letter"] = next_letter(said)
     player["cities"] += 1
     _advance(game, key)
-    return {
+    result = {
         "accepted": True,
         "next_letter": game["letter"].upper(),
         "named_so_far": len(game["used"]),
         "next_turn": game["players"][_whose_turn(game)]["name"] if _in_play(game) else "",
     }
+    if key == HER:
+        # CI2: after her city she read this aloud and named a second one
+        # that the game never saw. Her turn is over until a player answers.
+        result["now"] = f"your turn is over: wait for a city on «{result['next_letter']}»"
+    return result
 
 
 def give_up(key: str, name: str) -> dict:
@@ -144,14 +149,22 @@ def _who(params) -> tuple[str, str]:
     return (found.key, found.name) if found and found.key else ("player", "")
 
 
-async def cities_start(params: FunctionCallParams):
+async def cities_start(params: FunctionCallParams, first_city: str = ""):
     """Start a new game of Cities (Города): you host it and play along.
 
     Call it as soon as someone asks to play, before you say anything about
-    the game. Then, in the same reply, tell the rules in one sentence and
-    name the first city yourself with cities_my_move.
+    the game. Then tell the rules in one sentence and say your first city.
+
+    Args:
+        first_city: The city you open with, e.g. "Москва". It counts as your
+            move, so the player answers on its last letter.
     """
-    await params.result_callback(start())
+    result = start()
+    if first_city:
+        # CI2 (2026-12-21): «Москва» was said but never recorded, so the
+        # game and her words went apart from the first turn.
+        result["your_city"] = move(HER, "you", first_city)
+    await params.result_callback(result)
 
 
 async def cities_move(params: FunctionCallParams, city: str):

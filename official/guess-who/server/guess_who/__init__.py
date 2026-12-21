@@ -117,7 +117,9 @@ async def guess_start(params: FunctionCallParams, mode: str, secret: str = ""):
 
     Call it as soon as someone asks to play, before you explain anything.
     When nobody said who thinks of the character, you think of one
-    (she_thinks) and start at once; don't ask who goes first.
+    (she_thinks) and start at once; don't ask who goes first. When a player
+    says they will think of someone («загадаю я», «я загадал», «угадывай»),
+    call it with they_think before your first question (GW4).
 
     Args:
         mode: "she_thinks" when you think of someone and they ask, or
