@@ -3,7 +3,7 @@
 [plugin]
 id = "chess"
 name = "Chess"
-version = "1.8.3"
+version = "1.8.4"
 author = "aiko"
 description = "Play chess with her: on a 3D board where two little players carry the pieces, or by voice. She thinks over and chooses her own moves, talks about the game, and a bar beside the board shows who is winning."
 aiko_api = ">=1.8,<2.0"

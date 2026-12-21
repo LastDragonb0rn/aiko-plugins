@@ -222,12 +222,29 @@ def _mine() -> dict:
     return out
 
 
+async def _score_words() -> str:
+    """The owner's score against her in Checkers (SDK 1.26), for her at a game's start; "" with none."""
+    ask = getattr(_ctx, "game_score", None) if _ctx is not None else None
+    if ask is None:
+        return ""
+    try:
+        got = await ask("Checkers")
+    except Exception:  # noqa: BLE001 - an older Core or no permission: no score
+        return ""
+    owner, her, draws = (int(got.get(k) or 0) for k in ("owner", "her", "draws"))
+    if not owner + her + draws:
+        return ""
+    words = f"Your score in Checkers against the owner: you won {her}, they won {owner}"
+    return words + (f", draws: {draws}." if draws else ".")
+
+
 async def new_game(person_plays: str = "white", level: str = "normal") -> dict:
     """Start a game; returns her first move when she has white (white moves first)."""
     board = Board.start()
     _start(board, person_plays, level)
     her = await _her_turn(board)
-    return {**_summary(board), "your_move": her, **_mine()}
+    score = await _score_words()
+    return {**_summary(board), "your_move": her, **_mine(), **({"score": score} if score else {})}
 
 
 def person_move(text: str) -> dict:
@@ -437,9 +454,11 @@ async def app_call(request: dict) -> dict:
     if op == "new":
         board = Board.start()
         _start(board, str(request.get("person_plays") or "white"), _state["level"])
+        score = await _score_words()
         await _tell_her(
             "The person started a new game of draughts with you on the 3D board. "
-            f"Now: {situation(board)} Say something short to start."
+            + (f"{score} " if score else "")
+            + f"Now: {situation(board)} Say something short to start."
         )
         # She thinks over her first move while the board waits (a poll picks it up).
         _later(_answer_on_board(board, 0))

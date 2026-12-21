@@ -597,3 +597,23 @@ def test_an_older_core_without_ratings_keeps_the_game(monkeypatch):
     monkeypatch.setattr(checkers, "_ctx", None)
     checkers._state.update(result="she won")
     checkers._record_result("Checkers")  # nothing to call, nothing raised
+
+
+def test_she_hears_the_score_against_the_owner_at_a_new_game(monkeypatch, tmp_path):
+    class Scored(_Recorder):
+        async def game_score(self, game):
+            assert game == "Checkers"
+            return {"owner": 2, "her": 5, "draws": 1}
+
+    monkeypatch.setattr(checkers, "_ctx", Scored(tmp_path))
+    monkeypatch.setattr(checkers, "_save_game", lambda: None, raising=False)
+
+    async def run():
+        got = await checkers.new_game("white")
+        await checkers.settled()
+        return got
+
+    got = asyncio.run(run())
+    assert got["score"].endswith("you won 5, they won 2, draws: 1.")
+    monkeypatch.setattr(checkers, "_ctx", _Recorder(tmp_path))
+    assert "score" not in asyncio.run(checkers.new_game("white"))
