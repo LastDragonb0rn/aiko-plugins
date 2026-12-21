@@ -861,3 +861,24 @@ def test_she_hears_the_score_against_the_owner_at_a_new_game(monkeypatch, tmp_pa
     assert got["score"].endswith("you won 5, they won 2, draws: 1.")
     monkeypatch.setattr(chess, "_ctx", _Recorder(tmp_path))
     assert "score" not in asyncio.run(chess.new_game("white"))
+
+
+def test_a_game_outlives_a_plugin_update(tmp_path, monkeypatch):
+    """Case M329: after an update (the plugin loaded again) the unfinished game goes on."""
+
+    class Ctx:
+        data_dir = tmp_path
+
+    monkeypatch.setattr(chess, "_ctx", Ctx())
+    monkeypatch.setattr(chess, "_state", dict(chess._state))
+    board = chess.Board.start()
+    chess._start(board, "white", "hard")
+    assert "error" not in chess.person_move("e2e4")
+    before = (list(board.squares), board.white_to_move, board.castling, board.en_passant, list(board.history))
+    moves = list(chess._state["moves"])
+    chess._state.update(board=None, moves=[], level="normal")
+    chess._load_game()
+    again = chess._state["board"]
+    assert again is not None
+    assert (again.squares, again.white_to_move, again.castling, again.en_passant, again.history) == before
+    assert chess._state["moves"] == moves and chess._state["level"] == "hard"
