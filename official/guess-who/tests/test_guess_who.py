@@ -71,3 +71,10 @@ def test_registers_a_game_and_reads_the_speaker():
     params = SimpleNamespace(result_callback=result_callback, speaker={"key": "speaker:4", "name": "Сергей Великий", "sure": True})
     asyncio.run(gw.guess_try(params, "Юрий Гагарин"))
     assert answers[-1]["right"] and gw.score()["players"][0]["name"] == "Сергей Великий"
+
+
+def test_the_tools_say_when_to_start_end_and_whom_questions_ask_about():
+    """GW1-GW3: start at once (she thinks by default), questions are about the secret, end on «хватит»."""
+    assert "don't ask who goes first" in gw.guess_start.__doc__
+    assert "never about" in gw.guess_question.__doc__
+    assert "хватит" in gw.guess_end.__doc__

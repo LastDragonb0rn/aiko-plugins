@@ -3,7 +3,7 @@
 [plugin]
 id = "guess-who"
 name = "Guess who I am"
-version = "1.1.1"
+version = "1.1.2"
 author = "aiko"
 description = "Yes-or-no questions by voice: {she|he} thinks of a famous person or character and you guess, or you think and {she|he} guesses. Alone or with friends in Discord."
 aiko_api = ">=1.15,<2.0"

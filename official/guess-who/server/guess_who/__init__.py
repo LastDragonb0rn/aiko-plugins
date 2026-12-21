@@ -115,6 +115,10 @@ def _who(params) -> tuple[str, str]:
 async def guess_start(params: FunctionCallParams, mode: str, secret: str = ""):
     """Start a round of "Guess who I am" (yes-or-no questions, up to 20).
 
+    Call it as soon as someone asks to play, before you explain anything.
+    When nobody said who thinks of the character, you think of one
+    (she_thinks) and start at once; don't ask who goes first.
+
     Args:
         mode: "she_thinks" when you think of someone and they ask, or
             "they_think" when a player thinks and you ask.
@@ -126,6 +130,9 @@ async def guess_start(params: FunctionCallParams, mode: str, secret: str = ""):
 
 async def guess_question(params: FunctionCallParams):
     """Count one yes-or-no question (theirs in she_thinks, yours in they_think).
+
+    In she_thinks every question is about your secret character, never about
+    you: «Это человек?» asks whether the character is a person.
 
     In she_thinks the result repeats your secret, so answer yes or no
     truthfully about it.
@@ -163,7 +170,12 @@ async def guess_score(params: FunctionCallParams):
 
 
 async def guess_end(params: FunctionCallParams):
-    """Stop playing: the final score. Name the best guesser."""
+    """Stop playing: the final score. Name the best guesser.
+
+    Call it whenever the game stops: someone says «хватит» or «давай
+    закончим», or you are about to say the game is over. Until it is called
+    the game stays open.
+    """
     await params.result_callback(finish())
 
 
