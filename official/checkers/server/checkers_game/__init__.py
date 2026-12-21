@@ -134,6 +134,7 @@ def _finish(board: Board) -> None:
         _state["result"] = "she won" if winner_white == _state["her_white"] else "the person won"
     elif outcome:
         _state["result"] = "draw"
+    _save_game()
 
 
 # How hard she tries, as she is told it; the level never switches to the engine.
@@ -208,6 +209,7 @@ async def _her_turn(board: Board) -> str:
 def _start(board: Board, person_plays: str, level: str) -> None:
     _state.update(board=board, her_white=person_plays.lower() == "black", result="", moves=[], plan="")
     _state["level"] = level if level in ("easy", "normal", "hard") else "normal"
+    _save_game()
 
 
 def _mine() -> dict:
@@ -314,6 +316,54 @@ def _save_settings() -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(_settings), "utf-8")
     except OSError:
+        pass
+
+
+def _game_file():
+    return _ctx.data_dir / "game.json" if _ctx is not None else None
+
+
+def _save_game() -> None:
+    """Keep the game on disk, so a plugin update or a Core restart goes on with it (M328)."""
+    path = _game_file()
+    board: Board | None = _state["board"]
+    if path is None:
+        return
+    data = {k: v for k, v in _state.items() if k != "board"}
+    if board is not None:
+        data["board"] = {
+            "squares": board.squares,
+            "white_to_move": board.white_to_move,
+            "history": board.history,
+            "quiet": board.quiet,
+            "seen": [[list(k[0]), k[1], n] for k, n in board.seen.items()],
+        }
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data, ensure_ascii=False), "utf-8")
+    except (OSError, TypeError):
+        pass
+
+
+def _load_game() -> None:
+    path = _game_file()
+    try:
+        if path is None or not path.exists():
+            return
+        data = json.loads(path.read_text("utf-8"))
+        raw = data.pop("board", None)
+        board = None
+        if isinstance(raw, dict) and len(raw.get("squares", [])) == 64:
+            board = Board(
+                [str(x) for x in raw["squares"]],
+                bool(raw.get("white_to_move", True)),
+                [str(x) for x in raw.get("history", [])],
+                int(raw.get("quiet", 0)),
+                {(tuple(k), bool(w)): int(n) for k, w, n in raw.get("seen", [])},
+            )
+        _state.update({k: v for k, v in data.items() if k in _state})
+        _state["board"] = board
+    except (OSError, ValueError, TypeError, KeyError):
         pass
 
 
@@ -484,6 +534,7 @@ async def checkers_resign(params: FunctionCallParams):
         await params.result_callback({"error": "no game in progress"})
         return
     _state["result"] = "she won (the person resigned)"
+    _save_game()
     await params.result_callback(_summary(board))
 
 
@@ -515,6 +566,7 @@ def register(ctx: PluginContext) -> None:
     global _ctx
     _ctx = ctx
     _load_settings()
+    _load_game()
     ctx.add_tool(checkers_new_game)
     ctx.add_tool(checkers_move)
     ctx.add_tool(checkers_board)
