@@ -276,6 +276,27 @@ def test_the_board_remembers_animations_and_sound(tmp_path, monkeypatch):
     asyncio.run(checkers.app_call({"op": "settings", "walk": True, "sound": True}))
 
 
+def test_a_game_outlives_a_plugin_update(tmp_path, monkeypatch):
+    """Case M328: after an update (the plugin loaded again) the unfinished game goes on."""
+
+    class Ctx:
+        data_dir = tmp_path
+
+    monkeypatch.setattr(checkers, "_ctx", Ctx())
+    monkeypatch.setattr(checkers, "_state", dict(checkers._state))
+    board = checkers.Board.start()
+    checkers._start(board, "white", "hard")
+    assert "error" not in checkers.person_move("c3-d4")
+    before = (list(board.squares), board.white_to_move, list(checkers._state["moves"]))
+    checkers._state.update(board=None, moves=[], level="normal")
+    checkers._load_game()
+    again = checkers._state["board"]
+    assert again is not None
+    assert (again.squares, again.white_to_move, checkers._state["moves"]) == before
+    assert checkers._state["level"] == "hard"
+    assert again.seen == board.seen
+
+
 def test_her_board_lines_skip_the_directors_debounce(monkeypatch):
     sent = []
 
