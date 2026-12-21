@@ -19,6 +19,9 @@ export const LOBBY: Words = {
   you: { uk: 'ви', ru: 'вы', es: 'usted', ja: 'あなた' },
   Host: { uk: 'Господар', ru: 'Хозяин', es: 'Anfitrión', ja: 'ホスト' },
   Guest: { uk: 'Гість', ru: 'Гость', es: 'Invitado', ja: 'ゲスト' },
+  'You {mine} : {theirs} {name}': { uk: 'Ви {mine} : {theirs} {name}', ru: 'Вы {mine} : {theirs} {name}', es: 'Usted {mine} : {theirs} {name}', ja: 'あなた {mine} : {theirs} {name}' },
+  'Score {mine} : {theirs}': { uk: 'Рахунок {mine} : {theirs}', ru: 'Счёт {mine} : {theirs}', es: 'Marcador {mine} : {theirs}', ja: 'スコア {mine} : {theirs}' },
+  'draws: {n}': { uk: 'нічиїх: {n}', ru: 'ничьих: {n}', es: 'empates: {n}', ja: '引き分け：{n}' },
   'The engine made this move': { uk: 'Цей хід зробив рушій', ru: 'Этот ход сделал движок', es: 'Esta jugada la hizo el motor', ja: 'この手はエンジンが指しました' },
   // The built-in characters' names, spelled as the app spells them (aisuka M224, N4).
   Aiko: { uk: 'Айко', ru: 'Айко', es: 'Aiko', ja: 'アイコ' },

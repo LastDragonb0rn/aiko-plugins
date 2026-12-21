@@ -38,6 +38,8 @@ export interface TableState {
   error?: string;
   /** The engine made her last move because her brain was out (SDK 1.24). */
   engine_moved?: boolean;
+  /** The owner's games against her in this game (SDK 1.26); null on an older Core. */
+  score?: { owner: number; her: number; draws: number } | null;
 }
 
 /** The seats in play order, turned so the caller's own seat comes first (drawn nearest). */
@@ -69,4 +71,19 @@ export function myTurn(state: TableState): string {
 /** The seat of the companion this page brought, if any. */
 export function myCompanion(state: TableState): string {
   return state.mine.find((s) => s.endsWith(':companion')) ?? '';
+}
+
+/**
+ * The lobby's score line, before and after a game (aisuka D188, ratings
+ * variant A): «You 3 : 2 Aiko», the draws after it. Only the owner's page
+ * shows it, and only once a game against her has been kept.
+ */
+export function scoreLine(state: TableState, text: (key: string, values?: Record<string, string | number>) => string): string {
+  const score = state.score;
+  if (state.me !== 'owner' || !score || score.owner + score.her + score.draws === 0) return '';
+  const her = state.seats.find((s) => s.id === 'her');
+  const line = her
+    ? text('You {mine} : {theirs} {name}', { mine: score.owner, theirs: score.her, name: seatName(her, text) })
+    : text('Score {mine} : {theirs}', { mine: score.owner, theirs: score.her });
+  return score.draws ? `${line} · ${text('draws: {n}', { n: score.draws })}` : line;
 }

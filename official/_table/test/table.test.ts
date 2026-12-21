@@ -70,3 +70,17 @@ test('every game page word is in Ukrainian, Russian, Spanish and Japanese', asyn
   (globalThis as any).window.aiko.lang = 'es';
   assert.equal(makeText({}).text('{name} is thinking…', { name: 'Aiko' }), 'Aiko está pensando…');
 });
+
+test('the lobby shows the owner the score against her, draws after it (D188)', async () => {
+  const { scoreLine } = await import('../seats.ts');
+  (globalThis as any).window = { aiko: { lang: 'ru' } };
+  const { text } = makeText({});
+  const owner = (over: Partial<TableState>) => state({ me: 'owner', mine: ['owner'], playing: false, ...over });
+  const her = { ...seat('her'), name: 'Jarvis' };
+  assert.equal(scoreLine(owner({ seats: [seat('owner'), her], score: { owner: 3, her: 2, draws: 0 } }), text), 'Вы 3 : 2 Джарвис');
+  assert.equal(scoreLine(owner({ seats: [seat('owner')], score: { owner: 1, her: 4, draws: 2 } }), text), 'Счёт 1 : 4 · ничьих: 2');
+  // No games yet, an older Core, a guest's page: no line.
+  assert.equal(scoreLine(owner({ score: { owner: 0, her: 0, draws: 0 } }), text), '');
+  assert.equal(scoreLine(owner({ score: null }), text), '');
+  assert.equal(scoreLine(state({ score: { owner: 3, her: 2, draws: 0 } }), text), '');
+});

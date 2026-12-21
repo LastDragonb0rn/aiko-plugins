@@ -77,6 +77,9 @@ class TableGame:
         self._her_turns = asyncio.Lock()
         # Whether the game that ended was kept for the players' ratings (SDK 1.25).
         self._recorded = False
+        # The owner against her in this game (SDK 1.26): None until Core answers or on an older Core.
+        self.score: dict | None = None
+        self._score_asked = False
 
     # ---- the rules: a subclass fills these in -----------------------------------------
 
@@ -202,6 +205,8 @@ class TableGame:
             "legal": {s: legal for s in mine if s in waiting and (legal := self.legal(s))},
             # The engine had to make her last move (her brain was out): the page says so.
             "engine_moved": self.engine_moved,
+            # The owner against her in this game, for the lobby: {"owner", "her", "draws"}.
+            "score": self.score,
         }
 
     def changed(self) -> None:
@@ -252,12 +257,37 @@ class TableGame:
         try:
             await record(self.name, players)
         except Exception:  # noqa: BLE001 - no permission or an older Core: the game goes on
-            pass
+            return
+        if await self.load_score():
+            self.version += 1  # the lobby shows the new score
+
+    async def load_score(self) -> bool:
+        """Ask Core for the owner's score against her (SDK 1.26); True when it came."""
+        self._score_asked = True
+        ask = getattr(self.ctx, "game_score", None) if self.ctx is not None else None
+        if ask is None:
+            return False
+        try:
+            got = await ask(self.name)
+        except Exception:  # noqa: BLE001 - no permission or an older Core: no score shown
+            return False
+        self.score = {k: int(got.get(k) or 0) for k in ("owner", "her", "draws")}
+        return True
+
+    def score_words(self) -> str:
+        """The score for her at the start of a game, or "" with none yet."""
+        s = self.score
+        if not s or not any(s.values()):
+            return ""
+        words = f"Your score in {self.name} against the owner: you won {s['her']}, they won {s['owner']}"
+        return words + (f", draws: {s['draws']}." if s["draws"] else ".")
 
     # ---- requests -----------------------------------------------------------------------
 
     async def call(self, request: dict) -> dict:
         op = request.get("op")
+        if not self._score_asked:
+            await self.load_score()
         if op == "hello":
             return {"companion": companion_of(request)}
         if op == "decide":
@@ -323,6 +353,8 @@ class TableGame:
             # opened a game of two with «кто из вас» (D166 live check).
             if len(others) == 1:
                 start = f"A game of {self.name} starts: just you and {others[0]}, one against one."
+                if self.table.seat(OWNER) is not None and self.score_words():
+                    start += " " + self.score_words()
             else:
                 start = (
                     f"A game of {self.name} starts at the owner's table: you and "

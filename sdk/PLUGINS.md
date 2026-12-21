@@ -363,6 +363,13 @@ SDK 1.8 lets a plugin bring an app of its own into the Aiko app:
   (the default None keeps nothing). The hub shows a person's record at
   `GET /api/hub/games/score?person=<id>` (hers with `?her=1`) and the last
   games at `/api/hub/games/recent`.
+- **The score before and after a game** (SDK 1.26, same permission):
+  `await ctx.game_score(game)` returns `{"owner", "her", "draws"}`, the
+  owner's games against her in this plugin's `game` (friends left out). A
+  `TableGame` asks once on its first call and again after each kept
+  result, puts it in its state as `score` (None on an older Core) for the
+  page's lobby, and tells her at the start of a one-against-one game with
+  the owner, so she can bring it up.
 
 A page with code of its own keeps its source in the plugin's `page/` folder,
 with a `package.json` whose `build` script writes the one built HTML file
