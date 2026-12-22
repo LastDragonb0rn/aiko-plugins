@@ -45,6 +45,9 @@ export function leadShare(mine: number, theirs: number): number {
 /** The switch's own words; a page spreads them into its `makeText` words. */
 export const VIEW_WORDS: Words = {
   'Show flat, from above': { uk: 'Показати пласко, згори', ru: 'Показать плоско, сверху', es: 'Ver en plano, desde arriba', ja: '上から平面で表示' },
+  // The pinned 3D board of Chess and Checkers (`chess/page/pin.ts`).
+  'Turn the board': { uk: 'Повернути дошку', ru: 'Повернуть доску', es: 'Girar el tablero', ja: '盤を回す' },
+  'Pin this view': { uk: 'Закріпити вигляд', ru: 'Закрепить вид', es: 'Fijar esta vista', ja: 'この向きで固定' },
   'Show in 3D': { uk: 'Показати в 3D', ru: 'Показать в 3D', es: 'Ver en 3D', ja: '3Dで表示' },
 };
 

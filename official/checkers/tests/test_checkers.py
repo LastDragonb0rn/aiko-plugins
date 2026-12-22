@@ -346,6 +346,7 @@ def test_the_board_registers_its_tools_and_app_also_on_an_older_core(monkeypatch
     page.write_text("<p>board</p>", "utf-8")
     monkeypatch.setattr(checkers, "PAGE", page)
     monkeypatch.setattr(checkers, "_load_settings", lambda: None)
+    monkeypatch.setattr(checkers, "_load_game", lambda: None)
     new = _Ctx()
     checkers.register(new)
     assert new.tools == ["checkers_new_game", "checkers_move", "checkers_board", "checkers_resign", "checkers_situation"]

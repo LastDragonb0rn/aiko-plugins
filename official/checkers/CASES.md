@@ -16,3 +16,4 @@ and, where code can check it, a failing test in `tests/` first.
 | CK6 | Languages | uk, ru, es, ja | All texts translated | phone | safe |
 | CK7 | Survives update and restart | Update / restart mid-game | Same position | phone | needs a lock |
 | CK8 | Result is kept | Finish a game (sandbox Core only) | People → Games counts it | phone | SANDBOX ONLY |
+| CK9 | The 3D board stays put | In 3D tap pieces and squares, also with a finger that slides a little; then «Повернуть доску», turn and zoom, «Закрепить вид»; start a new game with the other colour; leave and come back | Taps never turn the board. After «Повернуть доску» a drag turns it and plays no move; «Закрепить вид» keeps that view for new games, both colours and the next visit, apart from the one in Chess. No such button in 2D. The other table games have no turning camera. Owner 2026-12-22, as chess CH12 | tablet, desktop | safe |

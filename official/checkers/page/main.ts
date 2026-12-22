@@ -22,6 +22,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { route } from '../../chess/page/path';
 import type { Obstacle } from '../../chess/page/path';
 import { fitBoard } from '../../chess/page/fit';
+import { pinBoard } from '../../chess/page/pin';
 import { lightPlan } from '../../chess/page/lights';
 import { addLights } from '../../chess/page/lamps';
 import { Replay } from '../../chess/page/replay';
@@ -119,6 +120,8 @@ const BASE_FOV = 40;
 const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.1, 100);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
+/** The view stays put until the person asks to turn the board. */
+const pin = pinBoard({ game: 'checkers', camera, controls, canvas, button: document.querySelector<HTMLElement>('#pin')!, text });
 controls.enablePan = false;
 controls.minDistance = 6;
 controls.maxDistance = 24;
@@ -224,12 +227,17 @@ function placeHomes(herWhite: boolean): void {
   camera.position.set(2.2, 8.6, herWhite ? -11.5 : 11.5);
   applyLights(herWhite ? -1 : 1);
   controls.target.set(0, 0, herWhite ? -1.4 : 1.4);
+  personSide = herWhite ? -1 : 1;
   fitCamera();
 }
+
+/** Which side of the board the person sits on: 1 at +z, -1 at -z. */
+let personSide = 1;
 
 function fitCamera(): void {
   fitBoard(camera, controls.target, { half: HALF + 0.3, minDistance: DEFAULT_DISTANCE, maxDistance: FIT_MAX_DISTANCE, baseFov: BASE_FOV });
   controls.maxDistance = Math.max(24, camera.position.distanceTo(controls.target) + 4);
+  pin.fitted(personSide);
   controls.update();
 }
 
@@ -848,6 +856,7 @@ const pointer = new THREE.Vector2();
 const ray = new THREE.Raycaster();
 canvas.addEventListener('pointerup', (event) => {
   if (mode !== '3d') return;
+  if (pin.wasTurn(event)) return;
   const box = canvas.getBoundingClientRect();
   pointer.set(((event.clientX - box.left) / box.width) * 2 - 1, -((event.clientY - box.top) / box.height) * 2 + 1);
   ray.setFromCamera(pointer, camera);
