@@ -882,3 +882,34 @@ def test_a_game_outlives_a_plugin_update(tmp_path, monkeypatch):
     assert again is not None
     assert (again.squares, again.white_to_move, again.castling, again.en_passant, again.history) == before
     assert chess._state["moves"] == moves and chess._state["level"] == "hard"
+
+
+def test_a_stalemate_is_a_draw_that_says_why(monkeypatch):
+    """Case CH11: the owner's own game, 2026-12-22, ended with a bare «Draw» that looked like a missed mate."""
+    monkeypatch.setattr(chess, "_ctx", None)
+    pieces = {"a8": "Q", "g8": "B", "h8": "k", "d7": "R", "f6": "N", "d5": "P", "f5": "P", "h5": "P", "c3": "K", "h2": "P"}
+    board = _board_from(pieces, white_to_move=False)
+    assert not board.in_check() and board.legal_moves() == []
+    chess._state.update(board=board, her_white=False, result="", moves=[])
+    chess._finish(board)
+    state = chess.board_state()
+    assert (state["result"], state["draw"]) == ("draw", "stalemate")
+    assert "stalemate" in chess.situation() and "not checkmate" in chess.situation()
+    assert "stalemate" in chess._summary(board)["result"]
+    text, speak = chess.board_news([], "draw", why=chess.result_for_her())
+    assert speak and "stalemate" in text
+    # The same place with the king attacked is a mate, not a draw.
+    mated = _board_from({**pieces, "g8": "R"}, white_to_move=False)
+    chess._state.update(board=mated, result="")
+    chess._finish(mated)
+    state = chess.board_state()
+    assert (state["result"], state["draw"]) == ("the person won", "")
+
+
+def test_too_few_pieces_is_a_draw_that_says_why(monkeypatch):
+    monkeypatch.setattr(chess, "_ctx", None)
+    board = _board_from({"a1": "K", "h8": "k", "d1": "B"})
+    chess._state.update(board=board, her_white=False, result="", moves=[])
+    chess._finish(board)
+    assert chess.board_state()["draw"] == "material"
+    assert "enough pieces" in chess.situation()
