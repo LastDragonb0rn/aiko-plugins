@@ -29,7 +29,8 @@ import type { Leg } from './legs';
 import { Sounds } from './sounds';
 import { boardPlayers } from './player';
 import type { Player } from './player';
-import { text } from './words';
+import { applyView, keepView, pinnedView, turned, viewOf } from './pin.ts';
+import { resultKey, text } from './words';
 import { showBar } from './winbar';
 import { chosenView, drawLead, drawViewButton, switchView, type ViewMode } from '../../_table/view.ts';
 import { chooseMove, displayOrder, isDark, isWhitePiece, lastMoveSquares, movable, nameOf, pieceSvg, shares, squareSize, targets } from './flat';
@@ -66,6 +67,8 @@ interface GameState {
   moves: Move[];
   legal: string[];
   result: string;
+  /** Why it was a draw: "stalemate" or "material"; missing from an older plugin server. */
+  draw?: string;
   error?: string;
   /** Whether the "who is winning" bar is on, and white's chance of winning (0-100). */
   bar?: boolean;
@@ -123,6 +126,9 @@ const BASE_FOV = 40;
 const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.1, 100);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
+/** The view stays put until the person asks to turn the board (pin.ts). */
+let pinned = true;
+controls.enabled = !pinned;
 controls.enablePan = false;
 controls.minDistance = 6;
 controls.maxDistance = 24;
@@ -235,8 +241,14 @@ function placeHomes(herWhite: boolean): void {
   camera.position.set(2.2, 8.6, z);
   // Aim a little toward the person so their own player stays in view.
   controls.target.set(0, 0, herWhite ? -1.4 : 1.4);
+  personSide = herWhite ? -1 : 1;
   fitCamera();
 }
+
+/** Which side of the board the person sits on: 1 at +z, -1 at -z. */
+let personSide = 1;
+/** How far the camera stands to fit the whole board on this screen. */
+let fitted = DEFAULT_DISTANCE;
 
 /** The whole board on screen, whatever the screen's shape (fit.ts, M67). */
 function fitCamera(): void {
@@ -248,7 +260,10 @@ function fitCamera(): void {
     maxDistance: FIT_MAX_DISTANCE,
     baseFov: BASE_FOV,
   });
-  controls.maxDistance = Math.max(24, camera.position.distanceTo(controls.target) + 4);
+  fitted = camera.position.distanceTo(controls.target);
+  controls.maxDistance = Math.max(24, fitted + 4);
+  const view = pinnedView();
+  if (view) applyView(camera, controls.target, personSide, fitted, view);
   controls.update();
 }
 
@@ -725,7 +740,7 @@ function showStatus(): void {
   if (!state) return;
   const yourTurn = state.white_to_move !== state.her_white;
   status.textContent = state.result
-    ? text(state.result)
+    ? text(resultKey(state.result, state.draw))
     : busy
       ? '…'
       : yourTurn
@@ -930,8 +945,14 @@ async function refresh(): Promise<void> {
 
 const pointer = new THREE.Vector2();
 const ray = new THREE.Raycaster();
+let pressedAt: { x: number; y: number } | null = null;
+canvas.addEventListener('pointerdown', (event) => {
+  // A second finger is a pinch, never a tap.
+  pressedAt = event.isPrimary ? { x: event.clientX, y: event.clientY } : { x: -1e6, y: -1e6 };
+});
 canvas.addEventListener('pointerup', (event) => {
   if (mode !== '3d') return;
+  if (!pinned && turned(pressedAt, { x: event.clientX, y: event.clientY })) return;
   const box = canvas.getBoundingClientRect();
   pointer.set(((event.clientX - box.left) / box.width) * 2 - 1, -((event.clientY - box.top) / box.height) * 2 + 1);
   ray.setFromCamera(pointer, camera);
@@ -988,6 +1009,29 @@ viewButton.addEventListener('click', () => {
   if (state) drawLeadBar(state);
   showStatus();
 });
+
+// ---- «Turn the board» / «Pin this view» ----------------------------------------------------
+
+const pinButton = document.querySelector<HTMLButtonElement>('#pin')!;
+function showPin(): void {
+  pinButton.textContent = text(pinned ? 'Turn the board' : 'Pin this view');
+  pinButton.setAttribute('aria-pressed', String(pinned));
+}
+pinButton.addEventListener('click', () => {
+  if (!pinned) {
+    const view = viewOf(camera, controls.target, personSide, fitted);
+    keepView(view);
+    // A turn still gliding to a stop would carry the board past the pinned view.
+    controls.enableDamping = false;
+    controls.update();
+    controls.enableDamping = true;
+    applyView(camera, controls.target, personSide, fitted, view);
+  }
+  pinned = !pinned;
+  controls.enabled = !pinned;
+  showPin();
+});
+showPin();
 
 const walkButton = document.querySelector<HTMLButtonElement>('[data-walk]')!;
 function showWalk(): void {

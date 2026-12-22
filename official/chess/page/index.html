@@ -10,6 +10,8 @@
   #board { width: 100%; height: 100%; display: block; touch-action: none; }
   .hud { position: fixed; left: 16px; right: 120px; top: 14px; display: flex; align-items: center; gap: 4px 12px;
     flex-wrap: wrap; pointer-events: none; }
+  /* Room for «Turn the board» beside the hint and the moves. */
+  body[data-view="3d"] .hud { right: 192px; }
   #status { padding: 8px 16px; border-radius: 18px; box-sizing: border-box; max-width: 100%; overflow-wrap: anywhere; background: color-mix(in srgb, var(--panel, #16171a) 88%, transparent);
     font-weight: 600; }
   #moves { color: var(--muted, #8c8d94); font-variant-numeric: tabular-nums; overflow: hidden; white-space: nowrap; }
@@ -33,9 +35,12 @@
     top: calc(50% - min(26vh, 210px) - 22px); }
   #winlabel[hidden] { display: none; }
   /* «2D / 3D» (roadmap 6.5.7), top right as on every table game. */
-  .tools { position: fixed; right: 16px; top: 14px; }
-  #view { border: 0; border-radius: 999px; padding: 10px 16px; min-height: 44px; font: inherit; cursor: pointer;
+  .tools { position: fixed; right: 16px; top: 14px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  /* The 3D board is pinned; this lets it turn, and pins it again. */
+  body[data-view="flat"] #pin { display: none; }
+  #view, #pin { border: 0; border-radius: 999px; padding: 10px 16px; min-height: 44px; font: inherit; cursor: pointer;
     background: color-mix(in srgb, var(--text, #e9e9ec) 8%, var(--panel, #16171a)); color: var(--text, #e9e9ec); }
+  #pin[aria-pressed="false"] { background: var(--accent, #d6d7dc); color: var(--ground, #0e0f11); }
   #view span.on { font-weight: 700; color: var(--text, #e9e9ec); }
   #view span:not(.on) { color: var(--muted, #8c8d94); }
   /* On the flat view the side bar moves under the hint, thin, in the same colours:
@@ -96,7 +101,7 @@
 <div id="winlabel" aria-hidden="true" hidden></div>
 <div id="flat"></div>
 <div class="hud"><span id="status">…</span><span id="moves"></span></div>
-<div class="tools"><button type="button" id="view" data-aiko="view"></button></div>
+<div class="tools"><button type="button" id="view" data-aiko="view"></button><button type="button" id="pin"></button></div>
 <div id="lead" hidden></div>
 <div class="actions"><button type="button" data-walk data-aiko="animations"></button><button type="button" data-sound data-aiko="sound"></button><button type="button" data-bar></button><button type="button" data-new="white" data-aiko="new_white"></button><button type="button" data-new="black" data-aiko="new_black"></button></div>
 <script type="module">/*BUNDLE*/</script>

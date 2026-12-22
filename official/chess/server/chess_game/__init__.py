@@ -107,7 +107,7 @@ def situation(board: Board | None = None) -> str:
         parts.append(f"{who} ahead by {abs(gap)} point{'s' if abs(gap) != 1 else ''} of material.")
     result = _state["result"]
     if result:
-        parts.append(f"The game is over: {RESULT_FOR_HER.get(result, result)}.")
+        parts.append(f"The game is over: {result_for_her()}.")
         return " ".join(parts)
     parts.append(f"The bar: {standing(board)}.")
     hers = board.white_to_move == her_white
@@ -115,6 +115,28 @@ def situation(board: Board | None = None) -> str:
     if board.in_check():
         parts.append("You are in check." if hers else "The person is in check.")
     return " ".join(parts)
+
+
+# Why a game was drawn, as she hears it, by the engine's word for it.
+DRAW_FOR_HER = {
+    "stalemate": "a draw by stalemate: the side to move has no legal move, but its king is not in check, so it is not checkmate",
+    "draw": "a draw: neither side has enough pieces left to checkmate",
+}
+
+
+def draw_kind(board: Board | None) -> str:
+    """Why the finished game is a draw: "stalemate", "material", or "" for any other end."""
+    if board is None or _state["result"] != "draw":
+        return ""
+    return {"stalemate": "stalemate", "draw": "material"}.get(board.outcome(), "")
+
+
+def result_for_her() -> str:
+    """How the game ended in words, from her side; a draw always says why."""
+    result, board = _state["result"], _state["board"]
+    if result == "draw" and board is not None:
+        return DRAW_FOR_HER.get(board.outcome(), result)
+    return RESULT_FOR_HER.get(result, result)
 
 
 def _summary(board: Board) -> dict:
@@ -128,7 +150,7 @@ def _summary(board: Board) -> dict:
         "the_person_plays": "black" if her_white else "white",
         "moves": " ".join(board.history[-12:]),
         "check": board.in_check(),
-        "result": _state["result"],
+        "result": result_for_her() if _state["result"] == "draw" else _state["result"],
         # The same numbers as the bar beside the board (white's chance of winning).
         "standing": standing(board),
         # Where the game stands in words: answer "how am I doing?" only from this.
@@ -403,6 +425,7 @@ def board_state() -> dict:
         "moves": list(_state["moves"]),
         "legal": sorted(m.uci for m in board.legal_moves()) if person_moves else [],
         "result": _state["result"],
+        "draw": draw_kind(board),
         "check": board.in_check() and not _state["result"],
         "walk": _settings["walk"],
         "sound": _settings["sound"],
@@ -570,6 +593,7 @@ def board_news(
     swing: tuple[int, int] | None = None,
     plan: str = "",
     now: str = "",
+    why: str = "",
 ) -> tuple[str, bool]:
     """What she is told about the latest moves, and whether to answer out loud.
 
@@ -589,7 +613,7 @@ def board_news(
             )
             worth = True
     if result:
-        lines.append(f"The game is over: {RESULT_FOR_HER.get(result, result)}.")
+        lines.append(f"The game is over: {why or RESULT_FOR_HER.get(result, result)}.")
     if plan and not result:
         lines.append(f"Your plan, as you chose your move: {plan}")
     if now:
@@ -717,6 +741,7 @@ async def _answer_on_board(board: Board, before: int, was: int | None) -> None:
         swing=swing,
         plan=_state["plan"] if hers else "",
         now=now_words,
+        why=result_for_her() if _state["result"] else "",
     )
     await _tell_her(text, speak=speak, delay_s=SHOW_S[bool(_settings["walk"])])
 
