@@ -3,7 +3,7 @@
  * the table a little, because every press was also a drag of the camera. Now
  * the view is pinned from the start. «Turn the board» unpins it: a drag turns
  * it and a pinch zooms; «Pin this view» keeps what is on screen, for this
- * device, through new games, a resize and the next visit.
+ * device, through new games, a resize and the next visit. Checkers uses it too.
  */
 import * as THREE from 'three';
 import { keep, recall } from '../../_table/store.ts';
@@ -18,7 +18,7 @@ export interface View {
   zoom: number;
 }
 
-export const VIEW_KEY = 'aiko.chess.camera';
+export const viewKey = (game: string) => `aiko.${game}.camera`;
 /** A finger that moves farther than this (CSS px) turned the board and tapped nothing. */
 export const TURN_PX = 10;
 
@@ -36,14 +36,14 @@ export function applyView(camera: THREE.Camera, target: THREE.Vector3, side: num
   camera.lookAt(target);
 }
 
-export function keepView(view: View): void {
-  keep(VIEW_KEY, JSON.stringify(view));
+export function keepView(game: string, view: View): void {
+  keep(viewKey(game), JSON.stringify(view));
 }
 
 /** The view pinned on this device, or null for the board's own. */
-export function pinnedView(): View | null {
+export function pinnedView(game: string): View | null {
   try {
-    const view = JSON.parse(recall(VIEW_KEY) ?? 'null') as View | null;
+    const view = JSON.parse(recall(viewKey(game)) ?? 'null') as View | null;
     return view && [view.turn, view.tilt, view.zoom].every(Number.isFinite) && view.zoom > 0 ? view : null;
   } catch {
     return null;
@@ -53,4 +53,64 @@ export function pinnedView(): View | null {
 /** Whether a press that ended here was a turn of the board, not a tap. */
 export function turned(from: { x: number; y: number } | null, to: { x: number; y: number }): boolean {
   return !!from && Math.hypot(to.x - from.x, to.y - from.y) > TURN_PX;
+}
+
+/** What of three.js's OrbitControls the pin needs. */
+interface Controls {
+  enabled: boolean;
+  enableDamping: boolean;
+  target: THREE.Vector3;
+  update(): unknown;
+}
+
+/**
+ * The pin on one board: `button` lets it turn and pins it again. Call
+ * `fitted(side)` whenever the camera has just been fitted to the board, and
+ * drop a press for which `wasTurn` is true.
+ */
+export function pinBoard(board: {
+  game: string;
+  camera: THREE.Camera;
+  controls: Controls;
+  canvas: HTMLElement;
+  button: HTMLElement;
+  text: (key: string) => string;
+}): { fitted(side: number): void; wasTurn(event: PointerEvent): boolean } {
+  const { game, camera, controls, canvas, button, text } = board;
+  let pinned = true;
+  let side = 1;
+  let distance = 1;
+  let pressedAt: { x: number; y: number } | null = null;
+  const show = () => {
+    controls.enabled = !pinned;
+    button.textContent = text(pinned ? 'Turn the board' : 'Pin this view');
+    button.setAttribute('aria-pressed', String(pinned));
+  };
+  canvas.addEventListener('pointerdown', (event) => {
+    // A second finger is a pinch, never a tap.
+    pressedAt = event.isPrimary ? { x: event.clientX, y: event.clientY } : { x: -1e6, y: -1e6 };
+  });
+  button.addEventListener('click', () => {
+    if (!pinned) {
+      const view = viewOf(camera, controls.target, side, distance);
+      keepView(game, view);
+      // A turn still gliding to a stop would carry the board past the pinned view.
+      controls.enableDamping = false;
+      controls.update();
+      controls.enableDamping = true;
+      applyView(camera, controls.target, side, distance, view);
+    }
+    pinned = !pinned;
+    show();
+  });
+  show();
+  return {
+    fitted(now) {
+      side = now;
+      distance = camera.position.distanceTo(controls.target);
+      const view = pinnedView(game);
+      if (view) applyView(camera, controls.target, side, distance, view);
+    },
+    wasTurn: (event) => !pinned && turned(pressedAt, { x: event.clientX, y: event.clientY }),
+  };
 }

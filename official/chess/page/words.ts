@@ -21,8 +21,6 @@ const WORDS: Record<string, { uk: string; ru: string; es: string; ja: string }> 
   // A bare «Draw» read as a missed checkmate (owner, 2026-12-22): it says why.
   'draw: stalemate': { uk: 'Нічия: пат. Ходити нікуди, але шаху королю немає', ru: 'Ничья: пат. Ходить некуда, но шаха королю нет', es: 'Tablas por ahogado: no hay jugadas, pero el rey no está en jaque', ja: '引き分け（ステイルメイト）：動かせる手がなく、王手でもありません' },
   'draw: material': { uk: 'Нічия: фігур замало, щоб поставити мат', ru: 'Ничья: фигур не хватает, чтобы поставить мат', es: 'Tablas: no quedan piezas suficientes para dar mate', ja: '引き分け：詰みにできる駒が残っていません' },
-  'Turn the board': { uk: 'Повернути дошку', ru: 'Повернуть доску', es: 'Girar el tablero', ja: '盤を回す' },
-  'Pin this view': { uk: 'Закріпити вигляд', ru: 'Закрепить вид', es: 'Fijar esta vista', ja: 'この向きで固定' },
   'she won (the person resigned)': { uk: 'Ви здалися', ru: 'Вы сдались', es: 'Se ha rendido', ja: '投了しました' },
   'New game: I play white': { uk: 'Нова гра: я білими', ru: 'Новая игра: я белыми', es: 'Nueva partida: juego con blancas', ja: '新しいゲーム：私が白' },
   'New game: I play black': { uk: 'Нова гра: я чорними', ru: 'Новая игра: я чёрными', es: 'Nueva partida: juego con negras', ja: '新しいゲーム：私が黒' },

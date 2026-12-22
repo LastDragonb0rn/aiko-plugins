@@ -19,9 +19,14 @@
   .actions button:active { transform: scale(0.97); }
   .actions button[aria-pressed="false"] { color: var(--muted, #8c8d94); }
   /* «2D / 3D» (roadmap 6.5.7), top right as on every table game. */
-  .tools { position: fixed; right: 16px; top: 14px; }
-  #view { border: 0; border-radius: 999px; padding: 10px 16px; min-height: 44px; font: inherit; cursor: pointer;
+  .tools { position: fixed; right: 16px; top: 14px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  /* Room for «Turn the board» beside the hint and the moves. */
+  body[data-view="3d"] .hud { right: 192px; }
+  /* The 3D board is pinned; this lets it turn, and pins it again. */
+  body[data-view="flat"] #pin { display: none; }
+  #view, #pin { border: 0; border-radius: 999px; padding: 10px 16px; min-height: 44px; font: inherit; cursor: pointer;
     background: color-mix(in srgb, var(--text, #e9e9ec) 8%, var(--panel, #16171a)); color: var(--text, #e9e9ec); }
+  #pin[aria-pressed="false"] { background: var(--accent, #d6d7dc); color: var(--ground, #0e0f11); }
   #view span.on { font-weight: 700; color: var(--text, #e9e9ec); }
   #view span:not(.on) { color: var(--muted, #8c8d94); }
   /* The thin «who is winning» bar under the hint, never on the board. */
@@ -68,7 +73,7 @@
 <div id="boot" aria-hidden="true"></div>
 <div id="flat"></div>
 <div class="hud"><span id="status">…</span><span id="moves"></span></div>
-<div class="tools"><button type="button" id="view" data-aiko="view"></button></div>
+<div class="tools"><button type="button" id="view" data-aiko="view"></button><button type="button" id="pin"></button></div>
 <div id="lead" hidden></div>
 <div class="actions"><button type="button" data-walk data-aiko="animations"></button><button type="button" data-sound data-aiko="sound"></button><button type="button" data-new="white" data-aiko="new_white"></button><button type="button" data-new="black" data-aiko="new_black"></button></div>
 <script type="module">/*BUNDLE*/</script>
