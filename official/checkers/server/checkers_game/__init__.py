@@ -1,4 +1,4 @@
-"""Draughts (Russian checkers) with her, by voice or on a 3D board.
+"""Draughts with her, by voice or on a 3D board.
 
 The person says a move; the model passes it to `checkers_move` as it heard
 it (`c3-d4`, `c3 d4`, `c3:e5:g3`), the engine checks it, plays hers, and
@@ -152,7 +152,7 @@ def position_for_her(board: Board) -> str:
     left = board.count()
     legal = board.legal_moves()
     lines = [
-        "Russian draughts: men move diagonally forward, take forward and backward, "
+        "Draughts on 8x8 with flying kings: men move diagonally forward, take forward and backward, "
         "taking is compulsory and a chain goes on to the end; a man reaching the last row becomes "
         "a king, which flies along diagonals.",
         f"You play {'white' if her_white else 'black'}, the person plays {'black' if her_white else 'white'}.",
