@@ -236,12 +236,17 @@ def _what_it_does(board: Board, move) -> str:
     return f"{_plain(san)} ({', '.join(facts)})" if facts else _plain(san)
 
 
+def _her_last() -> str:
+    """Her last move as `g1f3`, or ''."""
+    return next((m["uci"] for m in reversed(_state["moves"]) if m["by"] != "you"), "")
+
+
 def _offer(board: Board) -> tuple[str, dict]:
     """What she chooses from: the position in words and the sound moves by name."""
-    moves = [m for m, _ in sound_moves(board, _state["level"])]
+    moves = [m for m, _ in sound_moves(board, _state["level"], _her_last())]
     words = (
         "Only the moves that lose nothing are listed, the strongest first; choose the one "
-        "that fits your plan: " + ", ".join(_what_it_does(board, m) for m in moves) + "."
+        "that takes your plan a step further: " + ", ".join(_what_it_does(board, m) for m in moves) + "."
     )
     return f"{position_for_her(board)}\n{words}", {_plain(board.san(m)): m for m in moves}
 
@@ -264,7 +269,7 @@ async def _choose(board: Board):
         if answer and _plain(str(answer.get("move", ""))) in by_name:
             _state["plan"] = str(answer.get("plan") or _state["plan"])[:300]
             return by_name[_plain(str(answer["move"]))], False
-    return await asyncio.to_thread(best_move, board, _state["level"], _rng), True
+    return await asyncio.to_thread(best_move, board, _state["level"], _rng, _her_last()), True
 
 
 async def _her_turn(board: Board) -> str:
@@ -430,7 +435,7 @@ async def move(text: str) -> dict:
 
 def _words(moves: list[dict]) -> dict:
     """The moves just played, told in pieces from her side, and the ask not to name squares."""
-    words = {"note": NO_SQUARES + " " + NEXT_MOVE}
+    words = {"note": NO_SQUARES + NO_GENDER + " " + NEXT_MOVE}
     for m in moves:
         words["your_move_words" if m["by"] == "her" else "person_move_words"] = move_words(
             m
@@ -582,6 +587,13 @@ RESULT_FOR_HER = {
 }
 
 
+# Live check 2026-12-23: «ты двинула ладью» to a person nobody had told her about.
+NO_GENDER = (
+    " Unless you know whether the person is a man or a woman, word it so that it does not show"
+    " (no gendered past tense about them)."
+)
+
+
 def move_words(m: dict) -> str:
     """One move in words, from her side of the board: "You" is her, and every
     piece says whose it is. No squares (NZ, 2026-12-18: "I took her knight,
@@ -652,7 +664,7 @@ def board_news(
         if speak
         else " Just keep it in mind; no need to answer."
     )
-    return "On the 3D chess board: " + " ".join(lines) + ask + " " + NO_SQUARES, speak
+    return "On the 3D chess board: " + " ".join(lines) + ask + " " + NO_SQUARES + NO_GENDER, speak
 
 
 PIECE_NAMES = {

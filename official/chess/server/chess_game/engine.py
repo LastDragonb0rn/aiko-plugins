@@ -548,11 +548,33 @@ MIN_DEPTH = 2
 MAX_DEPTH = 6
 
 
-def sound_moves(board: Board, level: str = "normal") -> list[tuple[Move, int]]:
+# Going straight back is offered only when it beats everything else by this much.
+BACK_WORTH = 60
+
+
+def _without_going_back(
+    board: Board, moves: list[tuple[Move, int]], last: str
+) -> list[tuple[Move, int]]:
+    """Leave out the move that only undoes her last one (`last`, as `g1f3`).
+
+    Offered both ways again and again, she moved a knight there and back
+    eight times. It stays when it takes something, or is needed.
+    """
+    back = last[2:4] + last[:2]
+    if len(back) != 4:
+        return moves
+    others = [p for p in moves if p[0].uci != back or board.squares[p[0].end]]
+    if not others or moves[0][1] - others[0][1] > BACK_WORTH:
+        return moves
+    return others
+
+
+def sound_moves(board: Board, level: str = "normal", last: str = "") -> list[tuple[Move, int]]:
     """The moves that give nothing away, strongest first, with their scores.
 
     Those within the level's margin of the best one, after a look at every
-    answer to each and at the exchanges that follow.
+    answer to each and at the exchanges that follow. `last` is her own last
+    move, so she is not sent straight back.
     """
     rules = LEVELS.get(level, LEVELS["normal"])
     until = time.monotonic() + rules.seconds
@@ -581,12 +603,15 @@ def sound_moves(board: Board, level: str = "normal") -> list[tuple[Move, int]]:
     if not rated:
         return []
     best = rated[0][1]
-    return [pair for pair in rated if pair[1] >= best - rules.margin][: rules.most]
+    sound = [pair for pair in rated if pair[1] >= best - rules.margin]
+    return _without_going_back(board, sound, last)[: rules.most]
 
 
-def best_move(board: Board, level: str = "normal", rng: random.Random | None = None) -> Move:
+def best_move(
+    board: Board, level: str = "normal", rng: random.Random | None = None, last: str = ""
+) -> Move:
     """The engine's own pick, with a little noise on the easier levels."""
-    moves = sound_moves(board, level)
+    moves = sound_moves(board, level, last)
     if not moves:
         raise ValueError("no legal moves")
     noise = LEVELS.get(level, LEVELS["normal"]).noise
