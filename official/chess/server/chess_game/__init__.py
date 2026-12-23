@@ -587,10 +587,13 @@ RESULT_FOR_HER = {
 }
 
 
-# Live check 2026-12-23: «ты двинула ладью» to a person nobody had told her about.
+# Live checks 2026-12-23: «ты двинула ладью», «что ты задумала» to a person nobody had told
+# her about; a rule without examples did not help. «Твоя ферзь» is from the same games.
 NO_GENDER = (
-    " Unless you know whether the person is a man or a woman, word it so that it does not show"
-    " (no gendered past tense about them)."
+    " Unless you know whether the person is a man or a woman, never use a past tense verb or an"
+    " adjective about them that shows it. In Russian and Ukrainian speak of the move or the piece,"
+    " not of what the person did: «хороший ход», «твой конь съел моего», «интересно, что у тебя"
+    " на уме»; never «ты двинула», «ты снял», «что ты задумала». «Ферзь» is masculine: «твой ферзь»."
 )
 
 

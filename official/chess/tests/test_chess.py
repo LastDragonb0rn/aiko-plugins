@@ -1062,4 +1062,6 @@ def test_going_back_is_still_offered_when_it_is_needed_or_takes():
 def test_she_is_told_not_to_guess_the_persons_gender():
     """Case CH20."""
     text, _ = chess.board_news([{"san": "Rd1", "by": "you"}], "", _quiet())
-    assert "man or a woman" in text
+    assert "man or a woman" in text and "«хороший ход»" in text
+    # Said with every move by voice too.
+    assert "man or a woman" in chess._words([{"san": "Rd1", "by": "you"}])["note"]
