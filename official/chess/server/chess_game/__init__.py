@@ -638,8 +638,18 @@ PIECE_NAMES = {
 }
 
 
+def _her_name(request: dict) -> str:
+    """The active character's name, as Core tells it with the owner's calls (SDK 1.20); '' before that."""
+    companion = (request.get("from") or {}).get("companion") or {}
+    return str(companion.get("name") or "")
+
+
 async def app_call(request: dict) -> dict:
-    """The 3D board's requests: {"op": "state" | "move" | "new" | "settings", ...}."""
+    """The board's requests: {"op": "state" | "move" | "new" | "settings", ...}."""
+    return {**await _answer(request), "her_name": _her_name(request)}
+
+
+async def _answer(request: dict) -> dict:
     op = request.get("op")
     if op == "settings":
         for key in ("walk", "sound", "bar"):

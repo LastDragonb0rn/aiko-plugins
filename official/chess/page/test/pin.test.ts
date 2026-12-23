@@ -88,11 +88,10 @@ test('CH13: a board turned any way stays whole and in the middle of the screen',
       const on: Record<string, () => void> = {};
       const button = { setAttribute() {}, addEventListener: (_: string, run: () => void) => void (on.click = run) } as any;
       const canvas = { addEventListener() {}, getBoundingClientRect: () => ({ top: 0, left: 0, width: 400, height: 0 }) } as any;
-      const beside = { getBoundingClientRect: () => ({ right: 26, width: 12 }) } as any;
       let lit = 0;
       const controls = { enabled: true, enableDamping: true, maxDistance: 30, target, update() {} };
       const fog = new THREE.Fog(0, 22, 46);
-      const pin = pinBoard({ game: `turn-${name}-${side}`, camera, controls, canvas, button, half: HALF, fog, beside, light: (angle) => void (lit = angle), text: (key) => key });
+      const pin = pinBoard({ game: `turn-${name}-${side}`, camera, controls, canvas, button, half: HALF, fog, light: (angle) => void (lit = angle), text: (key) => key });
       const before = camera.position.clone();
       pin.fitted(side);
       assert.ok(camera.position.equals(before), 'the straight board is left as it was');
@@ -113,7 +112,7 @@ test('CH13: a board turned any way stays whole and in the middle of the screen',
         const away = Math.abs(((degrees + 180) % 360) - 180);
         if (away >= 30) {
           assert.ok(now.low >= -0.96, where);
-          assert.ok(now.left * 1.04 >= -0.88, `under the bar beside it: ${where}`);
+          assert.ok(now.left >= -0.89 && now.right <= 0.89, `cramped at the sides: ${where}`);
         }
         // The lights go round with the camera, so no angle meets their glare (CH14).
         assert.ok(Math.abs(Math.sin((lit - (degrees * Math.PI) / 180) / 2)) < 1e-6, `the light stayed behind at ${where}`);

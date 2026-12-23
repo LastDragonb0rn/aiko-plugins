@@ -8,8 +8,11 @@
  * «2D / 3D» (roadmap 6.5.7): a phone held upright starts on the flat board,
  * seen from above with squares a finger can hit (tap a piece, then a lit
  * square); a tablet and a PC start in 3D. The choice is kept per device.
- * On the flat view the «who is winning» side bar becomes a thin bar under
- * the hint, the same numbers in the same colours.
+ *
+ * Around the board (chess 2.0): whose move it is and «2D / 3D» on top, the
+ * players with what they have taken, the «who is winning» bar, the move list,
+ * and «New game», «Turn» and a menu of switches. On an upright screen they
+ * stand above and under the board, on a wide one in a panel beside it.
  */
 
 import * as THREE from 'three';
@@ -31,7 +34,7 @@ import { boardPlayers } from './player';
 import type { Player } from './player';
 import { pinBoard } from './pin.ts';
 import { resultKey, text } from './words';
-import { showBar } from './winbar';
+import { listMoves, materialLead, takenBy } from './record.ts';
 import { chosenView, drawLead, drawViewButton, switchView, type ViewMode } from '../../_table/view.ts';
 import { chooseMove, displayOrder, isDark, isWhitePiece, lastMoveSquares, movable, nameOf, pieceSvg, shares, squareSize, targets } from './flat';
 
@@ -73,6 +76,8 @@ interface GameState {
   /** Whether the "who is winning" bar is on, and white's chance of winning (0-100). */
   bar?: boolean;
   white_share?: number | null;
+  /** The active character's name; '' or missing from an older Core. */
+  her_name?: string;
 }
 
 let mode: ViewMode = chosenView('chess', window.innerWidth, window.innerHeight);
@@ -148,12 +153,12 @@ const pin = pinBoard({
   controls,
   canvas,
   button: document.querySelector<HTMLElement>('#pin')!,
-  below: document.querySelector<HTMLElement>('.actions')!,
-  beside: document.querySelector<HTMLElement>('#winbar')!,
+  below: document.querySelector<HTMLElement>('#moves')!,
   half: HALF + 0.3,
   fog: scene.fog as THREE.Fog,
   light: applyLights.turn,
-  text,
+  // Short, to stand in one row with the other buttons on a phone.
+  text: (key) => text(key === 'Turn the board' ? 'Turn' : 'Pin'),
 });
 /** How far the camera stands from the board on a wide screen. */
 const DEFAULT_DISTANCE = Math.hypot(2.2, 8.6, 11.5 - 1.4);
@@ -713,11 +718,13 @@ let framesDrawn = 0;
 
 function resize(): void {
   const { clientWidth: w, clientHeight: h } = canvas.parentElement!;
+  if (!w || !h) return;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   fitCamera();
   drawFlat();
+  showNewestMove();
 }
 window.addEventListener('resize', resize);
 
@@ -752,50 +759,97 @@ function showStatus(): void {
     : busy
       ? '…'
       : yourTurn
-        ? text(yourMoveWords(!!state.check))
+        ? text(state.check ? 'Check! Your move' : 'Your move')
         : text('Thinking…');
   // Said plainly when the engine had to move for her (roadmap 6.5.5).
   const hers = [...state.moves].reverse().find((m) => m.by === 'her');
   if (hers?.engine && !state.result) status.textContent += ' · ' + text('The engine made this move');
-  // A phone has room for the last few only; the newest must never be cut off.
-  history.textContent = state.moves.slice(window.innerWidth < 520 ? -4 : -8).map((m) => m.san).join('  ');
+  drawMoves(state.moves);
+  drawPlayers();
   drawFlat();
 }
 
-function yourMoveWords(check: boolean): string {
-  if (mode === 'flat') return check ? 'Check! Tap a piece, then a lit square' : 'Your move: tap a piece, then a lit square';
-  return check ? 'Check! Your move' : 'Your move';
+/** The move list, the newest marked and always in sight; `Nf3` shows the knight itself. */
+let movesDrawn = '';
+function drawMoves(moves: Move[]): void {
+  const drawn = moves.map((m) => m.san).join(' ');
+  if (drawn === movesDrawn) return;
+  movesDrawn = drawn;
+  history.innerHTML = '';
+  for (const move of listMoves(moves)) {
+    const item = document.createElement('li');
+    if (move.number !== null) {
+      const number = document.createElement('i');
+      number.textContent = `${move.number}.`;
+      item.append(number);
+    }
+    const name = document.createElement('span');
+    name.setAttribute('aria-label', move.san);
+    name.innerHTML = pieceSvg(move.piece);
+    name.append(move.rest);
+    item.append(name);
+    history.append(item);
+  }
+  showNewestMove();
+}
+function showNewestMove(): void {
+  history.scrollTo({ left: history.scrollWidth, top: history.scrollHeight });
+}
+
+/** The two players: who they are, what they have taken, their lead and their chance of winning. */
+function drawPlayers(): void {
+  if (!state) return;
+  const personWhite = !state.her_white;
+  const lead = materialLead(state.squares) * (personWhite ? 1 : -1);
+  const share = barOn && typeof shownShare === 'number' ? shares(shownShare, personWhite) : null;
+  const herName = state.her_name || (window.aiko.character?.body === false ? 'Jarvis' : 'Companion');
+  drawPlayer('#her', text(herName), takenBy(state.moves, 'her', !personWhite), -lead, share?.theirs);
+  drawPlayer('#you', text('You'), takenBy(state.moves, 'you', personWhite), lead, share?.mine);
+}
+
+function drawPlayer(row: string, name: string, taken: string[], lead: number, share?: number): void {
+  const part = (css: string) => document.querySelector<HTMLElement>(`${row} ${css}`)!;
+  part('.name').textContent = name;
+  part('.taken').innerHTML = taken.map(pieceSvg).join('');
+  part('.ahead').textContent = lead > 0 ? `+${lead}` : '';
+  part('.chance').textContent = share === undefined ? '' : `${share}%`;
 }
 
 // ---- the flat board (roadmap 6.5.7) ----------------------------------------------------
 
 const flat = document.querySelector<HTMLDivElement>('#flat')!;
 const lead = document.querySelector<HTMLDivElement>('#lead')!;
+const ui = document.querySelector<HTMLDivElement>('#ui')!;
+/** A wide screen: the panels stand beside the board (the same query is in index.html). */
+const wide = window.matchMedia('(min-width: 900px) and (orientation: landscape)');
 
-/** The thin bar just under the hint; the flat board between it and the buttons. */
-function placePanels(): void {
-  const hud = document.querySelector('.hud')!.getBoundingClientRect();
-  const tools = document.querySelector('.tools')!.getBoundingClientRect();
-  const under = Math.max(hud.bottom, tools.bottom) + 8;
-  lead.style.top = `${under}px`;
-  const top = lead.hidden ? under : under + lead.getBoundingClientRect().height;
-  const actions = document.querySelector('.actions')!.getBoundingClientRect();
-  flat.style.top = `${top + 14}px`;
-  flat.style.bottom = `${window.innerHeight - actions.top + 14}px`;
+/** The room for the flat board: all of its side on a wide screen, else what the other rows leave. */
+function flatRoom(): { width: number; height: number } {
+  const style = getComputedStyle(ui);
+  const px = (value: string) => parseFloat(value) || 0;
+  if (wide.matches) return { width: flat.clientWidth - 2 * FRAME, height: flat.clientHeight - 2 * FRAME };
+  const height = ui.clientHeight - px(style.paddingTop) - px(style.paddingBottom) - 2 * FRAME;
+  const rows = ([...ui.children] as HTMLElement[]).filter((row) => row !== flat && row.offsetParent);
+  const others = rows.reduce((sum, row) => sum + row.offsetHeight + px(style.rowGap), 0);
+  return { width: ui.clientWidth - px(style.paddingLeft) - px(style.paddingRight), height: height - others };
 }
+/** The wooden frame round the flat board, px. */
+const FRAME = 8;
 
 /** What the flat board was last drawn from: the poll brings the same state every 1.5 s. */
 let flatDrawn = '';
 
 function drawFlat(): void {
-  placePanels();
   if (mode !== 'flat' || !state) {
+    ui.style.removeProperty('--board');
     flat.innerHTML = '';
     flatDrawn = '';
     return;
   }
-  const box = flat.getBoundingClientRect();
-  const size = squareSize(box.width - 24, box.height);
+  const room = flatRoom();
+  const size = squareSize(room.width, room.height);
+  // The rows above and under the board are as wide as it is.
+  ui.style.setProperty('--board', `${size * 8}px`);
   // Drawn again only when something on it changed: a square rebuilt under a
   // finger between its press and its release would lose the tap.
   const drawn = JSON.stringify([size, state.squares, state.legal, state.moves.length, state.result, state.her_white, selected, busy]);
@@ -810,7 +864,6 @@ function drawFlat(): void {
   const personWhite = !state.her_white;
   const grid = document.createElement('div');
   grid.className = 'grid';
-  grid.style.setProperty('--sq', `${size}px`);
   grid.style.gridTemplateColumns = `repeat(8, ${size}px)`;
   grid.style.gridTemplateRows = `repeat(8, ${size}px)`;
   displayOrder(personWhite).forEach((square, i) => {
@@ -855,17 +908,21 @@ function coord(kind: string, value: string): HTMLSpanElement {
   return mark;
 }
 
-/** The bar under the hint on the flat view: your chance left, hers right, from the side bar's numbers. */
-function drawLeadBar(game: GameState): void {
+/** White's chance as the bar shows it now: the state's own number, once the move has been seen. */
+let shownShare: number | null = null;
+
+/** Who is winning (roadmap 6.5.4): your chance fills the bar from the left, in your colour. */
+function drawBar(game: GameState): void {
   const share = barOn ? game.white_share : null;
-  lead.hidden = mode !== 'flat' || typeof share !== 'number';
-  if (typeof share === 'number' && !lead.hidden) {
+  shownShare = share ?? null;
+  lead.hidden = typeof share !== 'number';
+  if (typeof share === 'number') {
     const numbers = shares(share, !game.her_white);
     lead.classList.toggle('white', !game.her_white);
     lead.classList.toggle('black', game.her_white);
     drawLead(lead, numbers.mine, numbers.theirs, text('Chance of winning: yours {mine}%, hers {theirs}%', { mine: String(numbers.mine), theirs: String(numbers.theirs) }));
   }
-  placePanels();
+  drawPlayers();
 }
 
 /** The move count at which the last check chimed, so a poll does not repeat it. */
@@ -908,7 +965,7 @@ async function apply(next: GameState, ticket = replay.ticket()): Promise<void> {
   }
   if (typeof next.bar === 'boolean' && next.bar !== barOn) {
     barOn = next.bar;
-    showBarButton();
+    showBarSwitch();
     if (!barOn) drawBar(next);
   }
   if (typeof next.sound === 'boolean' && next.sound !== sounds.on) {
@@ -1009,28 +1066,60 @@ viewButton.addEventListener('click', () => {
   mode = switchView('chess', mode);
   document.body.dataset.view = mode;
   drawViewButton(viewButton, mode, text);
-  if (state) drawLeadBar(state);
   showStatus();
+  resize();
 });
 
-const walkButton = document.querySelector<HTMLButtonElement>('[data-walk]')!;
-function showWalk(): void {
-  walkButton.textContent = text(walkOn ? 'Animations: on' : 'Animations: off');
-  walkButton.setAttribute('aria-pressed', String(walkOn));
+// ---- the buttons ------------------------------------------------------------------------
+
+const menu = popup('#more', '#menu');
+const start = popup('#new', '#start');
+
+/** A button and the small panel it opens; a tap elsewhere or Escape closes it. */
+function popup(buttonId: string, panelId: string): { open(on: boolean): void } {
+  const button = document.querySelector<HTMLButtonElement>(buttonId)!;
+  const panel = document.querySelector<HTMLElement>(panelId)!;
+  const open = (on: boolean) => {
+    panel.classList.toggle('open', on);
+    button.setAttribute('aria-expanded', String(on));
+  };
+  button.addEventListener('click', () => open(!panel.classList.contains('open')));
+  document.addEventListener('pointerdown', (event) => {
+    const at = event.target as Node;
+    if (!panel.contains(at) && !button.contains(at)) open(false);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') open(false);
+  });
+  return { open };
 }
-walkButton.addEventListener('click', () => {
+
+// She points at a place in the page (SDK 1.16): one inside a closed panel opens it.
+window.addEventListener('message', (event) => {
+  if (event.source !== window.parent || event.data?.aikoApp !== 'highlight') return;
+  const place = document.querySelector(`[data-aiko="${CSS.escape(String(event.data.place))}"]`);
+  menu.open(!!place?.closest('#menu'));
+  start.open(!!place?.closest('#start'));
+});
+
+/** A switch in the menu: its name, and whether it is on. */
+function toggle(selector: string, name: string, press: () => void): (on: boolean) => void {
+  const button = document.querySelector<HTMLButtonElement>(selector)!;
+  button.querySelector('span')!.textContent = text(name);
+  button.addEventListener('click', press);
+  return (on) => button.setAttribute('aria-checked', String(on));
+}
+
+const showWalk = () => setWalk(walkOn);
+const setWalk = toggle('[data-walk]', 'Animations', () => {
   walkOn = !walkOn;
   showWalk();
   void window.aiko.call({ op: 'settings', walk: walkOn });
 });
 showWalk();
 
-const soundButton = document.querySelector<HTMLButtonElement>('[data-sound]')!;
-function showSound(): void {
-  soundButton.textContent = text(sounds.on ? 'Sound: on' : 'Sound: off');
-  soundButton.setAttribute('aria-pressed', String(sounds.on));
-}
-soundButton.addEventListener('click', () => {
+const showSound = () => setSound(sounds.on);
+const setSound = toggle('[data-sound]', 'Sound', () => {
   sounds.on = !sounds.on;
   showSound();
   sounds.unlock();
@@ -1043,25 +1132,10 @@ window.addEventListener('pointerdown', () => sounds.unlock());
 
 /** Whether the "who is winning" bar is shown (the plugin keeps the choice). */
 let barOn = true;
-const barView = {
-  bar: document.getElementById('winbar')!,
-  fill: document.querySelector<HTMLElement>('#winbar .white')!,
-  label: document.getElementById('winlabel')!,
-};
-function drawBar(game: GameState): void {
-  const share = barOn ? game.white_share : null;
-  const white = typeof share === 'number' ? share : 50;
-  showBar(barView, share, !game.her_white, text('White {white}%, black {black}%', { white: String(white), black: String(100 - white) }), text);
-  drawLeadBar(game);
-}
-const barButton = document.querySelector<HTMLButtonElement>('[data-bar]')!;
-function showBarButton(): void {
-  barButton.textContent = text(barOn ? 'Who is winning: on' : 'Who is winning: off');
-  barButton.setAttribute('aria-pressed', String(barOn));
-}
-barButton.addEventListener('click', () => {
+const showBarSwitch = () => setBar(barOn);
+const setBar = toggle('[data-bar]', 'Who is winning', () => {
   barOn = !barOn;
-  showBarButton();
+  showBarSwitch();
   if (state) drawBar(state);
   void window.aiko.call({ op: 'settings', bar: barOn }).then((next) => {
     const game = next as unknown as GameState;
@@ -1071,12 +1145,35 @@ barButton.addEventListener('click', () => {
     }
   });
 });
-showBarButton();
+showBarSwitch();
+
+const newButton = document.querySelector<HTMLButtonElement>('#new')!;
+newButton.textContent = text('New game');
+document.querySelector('#start h2')!.textContent = text('Which side do you play?');
+const ending = document.querySelector<HTMLElement>('#start p')!;
+ending.textContent = text('The game on the board will end');
+newButton.addEventListener('click', () => {
+  // Said only when there is a game to lose.
+  ending.hidden = !state?.moves.length || !!state.result;
+});
+const moreButton = document.querySelector<HTMLButtonElement>('#more')!;
+moreButton.title = text('Settings');
+moreButton.setAttribute('aria-label', moreButton.title);
+history.setAttribute('aria-label', text('Moves'));
+const orb = window.aiko.character;
+if (orb && !orb.body) {
+  const face = document.querySelector<HTMLElement>('#her .face')!;
+  face.classList.add('orb');
+  if (orb.orb) face.style.setProperty('--orb', orb.orb);
+}
 
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-new]')) {
-  button.textContent = text(button.dataset.new === 'white' ? 'New game: I play white' : 'New game: I play black');
+  const white = button.dataset.new === 'white';
+  button.innerHTML = pieceSvg(white ? 'K' : 'k');
+  button.append(text(white ? 'White' : 'Black'));
   button.addEventListener('click', () => {
     if (busy) return;
+    start.open(false);
     clearMarks();
     selected = null;
     const ticket = replay.ticket();
@@ -1095,9 +1192,11 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-new]'))
 placeHomes(true);
 resize();
 if (typeof ResizeObserver !== 'undefined') {
-  const watch = new ResizeObserver(() => drawFlat());
-  watch.observe(document.querySelector('.hud')!);
-  watch.observe(document.querySelector('.actions')!);
+  const watch = new ResizeObserver(() => {
+    drawFlat();
+    showNewestMove();
+  });
+  for (const row of ui.children) if (row !== flat) watch.observe(row);
 }
 // One frame that throws must not stop the board (M198).
 everyFrame(drawFrame);

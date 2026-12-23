@@ -913,3 +913,13 @@ def test_too_few_pieces_is_a_draw_that_says_why(monkeypatch):
     chess._finish(board)
     assert chess.board_state()["draw"] == "material"
     assert "enough pieces" in chess.situation()
+
+
+def test_the_board_names_the_active_character():
+    """Chess 2.0: the row beside the board says who plays; an older Core sends no name."""
+    sender = {"companion": {"name": "Jarvis", "gender": "male", "body": False}}
+    state = asyncio.run(chess.app_call({"op": "state", "from": sender}))
+    assert state["her_name"] == "Jarvis"
+    assert asyncio.run(chess.app_call({"op": "state"}))["her_name"] == ""
+    bad = asyncio.run(chess.app_call({"op": "move", "uci": "a1a9", "from": sender}))
+    assert bad["her_name"] == "Jarvis" and bad["error"]
