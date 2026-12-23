@@ -299,6 +299,7 @@ def board_state() -> dict:
         "result": _state["result"],
         "walk": _settings["walk"],
         "sound": _settings["sound"],
+        "bar": _settings["bar"],
     }
 
 
@@ -309,7 +310,7 @@ CHAT_CHANCE = 0.5
 # about a move once it has been seen.
 SHOW_S = {True: 5.0, False: 1.5}
 
-_settings: dict = {"walk": True, "sound": True}
+_settings: dict = {"walk": True, "sound": True, "bar": True}
 _telling: set = set()  # news on its way to her, kept alive until sent
 
 
@@ -442,11 +443,21 @@ def board_news(
     return "On the 3D draughts board: " + " ".join(lines) + ask, speak
 
 
+def _her_name(request: dict) -> str:
+    """The active character's name, as Core tells it with the owner's calls (SDK 1.20); '' before that."""
+    companion = (request.get("from") or {}).get("companion") or {}
+    return str(companion.get("name") or "")
+
+
 async def app_call(request: dict) -> dict:
-    """The 3D board's requests: {"op": "state" | "move" | "new" | "settings", ...}."""
+    """The board's requests: {"op": "state" | "move" | "new" | "settings", ...}."""
+    return {**await _answer(request), "her_name": _her_name(request)}
+
+
+async def _answer(request: dict) -> dict:
     op = request.get("op")
     if op == "settings":
-        for key in ("walk", "sound"):
+        for key in ("walk", "sound", "bar"):
             if isinstance(request.get(key), bool):
                 _settings[key] = request[key]
                 _save_settings()

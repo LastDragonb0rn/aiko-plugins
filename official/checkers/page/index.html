@@ -8,57 +8,126 @@
     font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
   #stage { position: fixed; inset: 0; }
   #board { width: 100%; height: 100%; display: block; touch-action: none; }
-  .hud { position: fixed; left: 16px; right: 120px; top: 14px; display: flex; align-items: center; gap: 4px 12px;
-    flex-wrap: wrap; pointer-events: none; }
-  #status { padding: 8px 16px; border-radius: 18px; box-sizing: border-box; max-width: 100%; overflow-wrap: anywhere; background: color-mix(in srgb, var(--panel, #16171a) 88%, transparent);
-    font-weight: 600; }
-  #moves { color: var(--muted, #8c8d94); font-variant-numeric: tabular-nums; overflow: hidden; white-space: nowrap; }
-  .actions { position: fixed; right: 16px; bottom: 16px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: calc(100% - 32px); }
-  .actions button { border: 0; border-radius: 999px; padding: 10px 16px; font: inherit; cursor: pointer;
-    background: color-mix(in srgb, var(--text, #e9e9ec) 8%, var(--panel, #16171a)); color: var(--text, #e9e9ec); }
-  .actions button:active { transform: scale(0.97); }
-  .actions button[aria-pressed="false"] { color: var(--muted, #8c8d94); }
-  /* «2D / 3D» (roadmap 6.5.7), top right as on every table game. */
-  .tools { position: fixed; right: 16px; top: 14px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-  /* Room for «Turn the board» beside the hint and the moves. */
-  body[data-view="3d"] .hud { right: 192px; }
+  /* Everything around the board, in one column as wide as the board (the chess 2.0 look, roadmap 6.3.24). */
+  #ui { position: fixed; inset: 0; box-sizing: border-box; padding: 14px 16px 16px; display: grid; row-gap: 8px; justify-content: center;
+    align-content: start; grid-template-columns: var(--board, min(100%, 680px)); pointer-events: none;
+    grid-template-areas: "top" "her" "flat" "you" "lead" "moves" "actions"; }
+  body[data-view="3d"] #ui { align-content: stretch; grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "top" "lead" "flat" "moves" "actions"; padding-bottom: 88px; }
+  body[data-view="3d"] .player { display: none; }
+  .top { grid-area: top; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
+  #status { font-size: 18px; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; }
+  button { pointer-events: auto; font: inherit; }
+  /* «2D / 3D» (roadmap 6.5.7): two halves of one switch; the slash the shared button writes is not shown. */
+  #view { flex: none; display: flex; border: 0; padding: 4px; border-radius: 999px; cursor: pointer; font-size: 0;
+    background: color-mix(in srgb, var(--text, #e9e9ec) 8%, var(--panel, #16171a)); }
+  #view span { padding: 8px 16px; border-radius: 999px; font-size: 15px; line-height: 24px; color: var(--muted, #8c8d94); }
+  #view span.on { background: color-mix(in srgb, var(--text, #e9e9ec) 16%, var(--panel, #16171a)); color: var(--text, #e9e9ec); font-weight: 600; }
+  /* The players: face, name, what they took, their lead and their chance. */
+  .player { display: flex; align-items: center; gap: 10px; min-height: 36px; }
+  #her { grid-area: her; }
+  #you { grid-area: you; }
+  .face { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+    background: color-mix(in srgb, var(--text, #e9e9ec) 16%, var(--panel, #16171a)); }
+  .face svg { width: 18px; height: 18px; fill: var(--text, #e9e9ec); opacity: 0.8; }
+  .face.orb { background: radial-gradient(circle at 40% 35%, #ffffffb0, transparent 55%), var(--orb, #4aa3ff); }
+  .face.orb svg { display: none; }
+  .name { font-weight: 600; white-space: nowrap; }
+  .taken { display: flex; flex-wrap: wrap; min-width: 0; }
+  .taken i { width: 16px; height: 16px; border-radius: 50%; margin-right: -5px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+  .ahead, .chance { color: var(--muted, #8c8d94); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .ahead { margin-left: 4px; }
+  .chance { margin-left: auto; font-size: 15px; }
+  /* Who is winning (roadmap 6.5.4): your side of the bar from the left, in your colour. */
+  #lead { grid-area: lead; display: flex; align-items: center; gap: 8px; min-height: 16px; font-size: 13px;
+    font-variant-numeric: tabular-nums; color: var(--muted, #8c8d94); }
+  #lead[hidden] { display: none; }
+  #lead b { min-width: 3ch; text-align: center; font-weight: 600; color: var(--text, #e9e9ec); }
+  #lead .track { flex: 1; height: 6px; border-radius: 999px; overflow: hidden; background: #2a2c32;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--text, #e9e9ec) 14%, transparent); }
+  #lead .track i { display: block; height: 100%; transition: width 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  #lead.white .track i { background: #ecedef; }
+  #lead.black .track { background: #ecedef; }
+  #lead.black .track i { background: #2a2c32; }
+  /* The moves in one line, the newest at the right; the older ones scroll. */
+  #moves { grid-area: moves; margin: 0; padding: 0; list-style: none; display: flex; align-items: center; gap: 2px; min-height: 40px;
+    overflow-x: auto; scrollbar-width: none; pointer-events: auto; color: var(--muted, #8c8d94); font-variant-numeric: tabular-nums;
+    -webkit-mask: linear-gradient(90deg, transparent, #000 48px); mask: linear-gradient(90deg, transparent, #000 48px); }
+  #moves::-webkit-scrollbar { display: none; }
+  #moves li { flex: none; display: flex; align-items: center; }
+  #moves li:first-child { margin-left: auto; padding-left: 40px; }
+  #moves i { font-style: normal; opacity: 0.6; margin-left: 8px; }
+  #moves span { display: flex; align-items: center; gap: 1px; padding: 6px 9px; border-radius: 10px; white-space: nowrap; line-height: 22px; }
+  #moves li:last-child span { background: color-mix(in srgb, var(--text, #e9e9ec) 14%, var(--panel, #16171a)); color: var(--text, #e9e9ec); font-weight: 600; }
+  .actions { grid-area: actions; position: relative; display: flex; align-items: center; gap: 10px; }
+  .actions > button { height: 48px; border: 0; border-radius: 999px; padding: 0 22px; cursor: pointer; white-space: nowrap; font-weight: 600;
+    display: flex; align-items: center; gap: 10px; color: var(--text, #e9e9ec);
+    background: color-mix(in srgb, var(--text, #e9e9ec) 10%, var(--panel, #16171a)); }
+  .actions > button:active { transform: scale(0.97); }
+  #more { width: 48px; padding: 0; justify-content: center; }
+  #more svg { width: 22px; height: 22px; fill: currentColor; }
   /* The 3D board is pinned; this lets it turn, and pins it again. */
   body[data-view="flat"] #pin { display: none; }
-  #view, #pin { border: 0; border-radius: 999px; padding: 10px 16px; min-height: 44px; font: inherit; cursor: pointer;
-    background: color-mix(in srgb, var(--text, #e9e9ec) 8%, var(--panel, #16171a)); color: var(--text, #e9e9ec); }
+  #pin::before { content: ""; width: 20px; height: 20px; background: currentColor;
+    -webkit-mask: var(--icon) center / contain; mask: var(--icon) center / contain;
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4'/%3E%3C/svg%3E"); }
+  #pin[aria-pressed="false"]::before { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15v6M8 3h8l-1 7 3 5H6l3-5z'/%3E%3C/svg%3E"); }
   #pin[aria-pressed="false"] { background: var(--accent, #d6d7dc); color: var(--ground, #0e0f11); }
-  #view span.on { font-weight: 700; color: var(--text, #e9e9ec); }
-  #view span:not(.on) { color: var(--muted, #8c8d94); }
-  /* The thin «who is winning» bar under the hint, never on the board. */
-  #lead { position: fixed; left: 16px; right: 16px; max-width: 560px; top: 64px; display: flex; align-items: center; gap: 8px; font-size: 12px;
-    font-variant-numeric: tabular-nums; color: var(--muted, #8c8d94); pointer-events: none; }
-  #lead[hidden] { display: none; }
-  #lead b { min-width: 2ch; text-align: center; font-weight: 600; color: var(--text, #e9e9ec); }
-  #lead .track { flex: 1; height: 4px; border-radius: 2px; overflow: hidden;
-    background: color-mix(in srgb, var(--text, #e9e9ec) 16%, transparent); }
-  #lead .track i { display: block; height: 100%; background: var(--text, #e9e9ec); transition: width 0.4s; }
+  /* The menu and the new game's choice. Hidden, not removed: she can point into them (SDK 1.16). */
+  .popup { position: absolute; left: 0; bottom: calc(100% + 10px); z-index: 2; box-sizing: border-box; min-width: 260px; max-width: 100%; padding: 8px;
+    border-radius: 20px; background: color-mix(in srgb, var(--text, #e9e9ec) 6%, var(--panel, #16171a)); box-shadow: 0 0 0 1px var(--line, #2a2c32), 0 16px 48px rgba(0, 0, 0, 0.5);
+    visibility: hidden; opacity: 0; transform: translateY(6px); transition: opacity 0.15s, transform 0.15s, visibility 0.15s; }
+  .popup.open { visibility: visible; opacity: 1; transform: none; pointer-events: auto; }
+  .popup button { border: 0; border-radius: 14px; background: none; color: inherit; cursor: pointer; }
+  #menu button { width: 100%; min-height: 48px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; gap: 24px; text-align: left; }
+  #menu button::after { content: ""; flex: none; box-sizing: border-box; width: 44px; height: 26px; border-radius: 999px;
+    background: radial-gradient(circle at 13px 50%, var(--muted, #8c8d94) 8px, transparent 8.5px); box-shadow: inset 0 0 0 2px var(--muted, #8c8d94); }
+  #menu button[aria-checked="true"]::after { box-shadow: none;
+    background: radial-gradient(circle at 31px 50%, var(--ground, #0e0f11) 9px, transparent 9.5px), var(--accent, #d6d7dc); }
+  #start h2 { margin: 8px 12px 4px; font-size: 16px; }
+  #start p { margin: 0 12px 4px; color: var(--muted, #8c8d94); font-size: 14px; }
+  #start div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  #start button { padding: 10px 16px 14px; display: grid; justify-items: center; gap: 4px; font-weight: 600;
+    background: color-mix(in srgb, var(--text, #e9e9ec) 8%, var(--panel, #16171a)); }
+  #start i { width: 44px; height: 44px; border-radius: 50%; margin: 4px 0; }
   /* The flat board: seen from above, the person's side at the bottom, every square a button. */
-  #flat { position: fixed; left: 0; right: 0; display: none; justify-content: center; align-items: center; }
-  body[data-view="flat"] #flat { display: flex; }
+  #flat { grid-area: flat; display: flex; justify-content: center; align-items: center; min-width: 0; }
+  body[data-view="flat"] #flat { padding: 8px 0; }
   body[data-view="flat"] #stage { visibility: hidden; }
-  .grid { display: grid; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 6px #3b2316; }
+  /* A wide screen: the board on the left, the panels beside it (the same query is in main.ts). */
+  @media (min-width: 900px) and (orientation: landscape) {
+    #ui, body[data-view="3d"] #ui { grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; column-gap: 24px;
+      align-content: stretch; justify-content: stretch; padding: 14px 24px 88px 16px;
+      grid-template-areas: "flat top" "flat her" "flat you" "flat lead" "flat moves" "flat actions"; }
+    #flat { margin-bottom: -72px; }
+    body[data-view="3d"] .player { display: flex; }
+    #stage { right: 360px; }
+    #moves { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 2px 0; overflow: hidden auto; -webkit-mask: none; mask: none; }
+    #moves li:first-child { margin-left: 0; padding-left: 0; }
+    #moves i { margin-left: 0; width: 3ch; }
+    .actions { gap: 8px; }
+    .actions > button:not(#more) { padding: 0 16px; }
+  }
+  .grid { display: grid; border-radius: 10px; overflow: hidden; pointer-events: auto; box-shadow: 0 0 0 8px #3a2016, 0 14px 40px rgba(0, 0, 0, 0.5); }
+  /* The 3D board's wood, seen from above. */
   .sq { position: relative; box-sizing: border-box; margin: 0; padding: 0; border: 0; border-radius: 0; min-width: 0;
-    background: #d9b07a; color: inherit; font: inherit; }
-  .sq.dark { background: #6e4326; }
+    background: linear-gradient(100deg, #efdcae, #e6cf9b 45%, #efdcb0); color: inherit; font: inherit; display: grid; place-items: center; }
+  .sq.dark { background: linear-gradient(100deg, #8f4a2c, #7c3e25 50%, #904d30); }
   button.sq { cursor: pointer; }
   button.sq:disabled { cursor: default; }
-  .sq.last { background: #8a5a33; }
-  .sq .coord { position: absolute; font-size: 10px; line-height: 1; color: rgba(255, 245, 230, 0.7); pointer-events: none; }
-  .sq .file { right: 3px; bottom: 2px; }
-  .sq .rank { left: 3px; top: 2px; }
-  .sq:not(.dark) .coord { color: rgba(60, 35, 20, 0.7); }
+  .sq::before { content: ""; position: absolute; inset: 0; }
+  .sq.last::before { background: rgba(255, 215, 106, 0.4); }
+  .sq.picked::before { background: rgba(255, 224, 138, 0.6); }
+  .sq .coord { position: absolute; font-size: 11px; line-height: 1; font-weight: 600; color: rgba(244, 230, 204, 0.7); pointer-events: none; }
+  .sq .file { right: 4px; bottom: 3px; }
+  .sq .rank { left: 4px; top: 3px; }
+  .sq:not(.dark) .coord { color: rgba(75, 44, 28, 0.7); }
+  /* A disc, seen from above; a king has a gold ring. The same colours in the players' rows and the new game's choice. */
   .piece { position: absolute; inset: 12%; border-radius: 50%; pointer-events: none; }
-  .piece.w { background: radial-gradient(circle at 40% 35%, #f7f1e4, #d8cdb8); box-shadow: 0 2px 3px rgba(0,0,0,0.45), inset 0 0 0 3px #b9ab94; }
-  .piece.b { background: radial-gradient(circle at 40% 35%, #4a413c, #1f1a18); box-shadow: 0 2px 3px rgba(0,0,0,0.55), inset 0 0 0 3px #0f0d0c; }
+  .w { background: radial-gradient(circle at 40% 35%, #fbf5e6, #d8cdb8); box-shadow: 0 2px 3px rgba(0, 0, 0, 0.45), inset 0 0 0 3px #b9ab94; }
+  .b { background: radial-gradient(circle at 40% 35%, #4a413c, #1f1a18); box-shadow: 0 2px 3px rgba(0, 0, 0, 0.55), inset 0 0 0 3px #0f0d0c, 0 0 0 1px #d8c7a6; }
   .piece.king::after { content: ""; position: absolute; inset: 28%; border-radius: 50%; border: 3px solid #c9a23a; }
-  .sq.can .piece { outline: 2px solid rgba(255, 255, 255, 0.55); outline-offset: 2px; }
-  .sq.picked .piece { outline: 3px solid #ffffff; outline-offset: 2px; }
-  .sq.to::after { content: ""; position: absolute; inset: 34%; border-radius: 50%; background: rgba(255, 255, 255, 0.7); }
+  .sq.to::after { content: ""; position: absolute; width: 28%; height: 28%; border-radius: 50%; background: rgba(17, 17, 17, 0.5); }
   /* Shown at once, before the big script runs and the first frame is drawn
      (several seconds on a slow phone, which showed plain black: M106). */
   #boot { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; }
@@ -71,11 +140,29 @@
 <body>
 <div id="stage"><canvas id="board"></canvas></div>
 <div id="boot" aria-hidden="true"></div>
-<div id="flat"></div>
-<div class="hud"><span id="status">…</span><span id="moves"></span></div>
-<div class="tools"><button type="button" id="view" data-aiko="view"></button><button type="button" id="pin"></button></div>
-<div id="lead" hidden></div>
-<div class="actions"><button type="button" data-walk data-aiko="animations"></button><button type="button" data-sound data-aiko="sound"></button><button type="button" data-new="white" data-aiko="new_white"></button><button type="button" data-new="black" data-aiko="new_black"></button></div>
+<div id="ui">
+  <div class="top"><span id="status">…</span><button type="button" id="view" data-aiko="view"></button></div>
+  <div class="player" id="her"><span class="face"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4.5"/><path d="M3.5 21c0-4.5 3.8-7 8.5-7s8.5 2.5 8.5 7z"/></svg></span><span class="name"></span><span class="taken"></span><span class="ahead"></span><span class="chance"></span></div>
+  <div id="flat"></div>
+  <div class="player" id="you"><span class="face"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4.5"/><path d="M3.5 21c0-4.5 3.8-7 8.5-7s8.5 2.5 8.5 7z"/></svg></span><span class="name"></span><span class="taken"></span><span class="ahead"></span><span class="chance"></span></div>
+  <div id="lead" data-aiko="win_bar" hidden></div>
+  <ol id="moves"></ol>
+  <div class="actions">
+    <button type="button" id="new" aria-haspopup="dialog" aria-expanded="false"></button>
+    <button type="button" id="pin"></button>
+    <button type="button" id="more" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
+    <div class="popup" id="menu" role="menu">
+      <button type="button" role="menuitemcheckbox" data-bar><span></span></button>
+      <button type="button" role="menuitemcheckbox" data-walk data-aiko="animations"><span></span></button>
+      <button type="button" role="menuitemcheckbox" data-sound data-aiko="sound"><span></span></button>
+    </div>
+    <div class="popup" id="start" role="dialog">
+      <h2></h2>
+      <p hidden></p>
+      <div><button type="button" data-new="white" data-aiko="new_white"></button><button type="button" data-new="black" data-aiko="new_black"></button></div>
+    </div>
+  </div>
+</div>
 <script type="module">/*BUNDLE*/</script>
 </body>
 </html>
