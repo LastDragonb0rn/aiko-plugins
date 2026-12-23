@@ -53,9 +53,6 @@ const MARGIN = 0.94;
 /** The same for a turned board: its frame and the players beside it need room too. */
 const TURNED_MARGIN = 0.88;
 
-/** How much wider the board's wooden frame is than the part that must show. */
-const EDGE = 1.04;
-
 /** The board's corners as they fall in the picture: its left, right, bottom and top edge. */
 export function edges(camera: THREE.Camera, half: number): { left: number; right: number; low: number; high: number } {
   camera.updateMatrixWorld();
@@ -162,8 +159,6 @@ export function pinBoard(board: {
   button: HTMLElement;
   /** The page's buttons under the board, which a turned board stays above. */
   below?: HTMLElement;
-  /** What stands on the left edge of the picture: a turned board keeps clear of it. */
-  beside?: HTMLElement;
   /** Half the width of the board that must stay in the picture. */
   half: number;
   /** The haze over the far side; it backs off with the camera, or it would hide the board. */
@@ -172,7 +167,7 @@ export function pinBoard(board: {
   light(angle: number): void;
   text: (key: string) => string;
 }): { fitted(side: number): void; frame(): void; wasTurn(event: PointerEvent): boolean } {
-  const { game, camera, controls, canvas, button, below, beside, half, fog, light, text } = board;
+  const { game, camera, controls, canvas, button, below, half, fog, light, text } = board;
   const haze = { near: fog.near, far: fog.far };
   let pinned = true;
   let side = 1;
@@ -183,7 +178,6 @@ export function pinBoard(board: {
   const straight = { turn: 0, distance: 1, low: -MARGIN, mid: 0, wide: MARGIN };
   /** The lowest a turned board may go: just above the buttons. */
   let free = -MARGIN;
-  let turnedWide = TURNED_MARGIN;
   const frameAt = (turn: number): Frame => {
     // On a wide screen the straight board runs a little under the picture; it
     // comes up as the board turns, so nothing jumps when a turn begins.
@@ -191,7 +185,7 @@ export function pinBoard(board: {
     const share = Math.min(1, Math.abs(Math.atan2(Math.sin(away), Math.cos(away))) / TURNED);
     const low = Math.min(straight.low, free);
     const mix = (own: number, turned: number) => own + (turned - own) * share;
-    return { half, wide: mix(straight.wide, turnedWide), mid: mix(straight.mid, Math.max(straight.mid, 0)), low: mix(low, free) };
+    return { half, wide: mix(straight.wide, TURNED_MARGIN), mid: mix(straight.mid, Math.max(straight.mid, 0)), low: mix(low, free) };
   };
   const clear = () => {
     const back = Math.max(0, camera.position.distanceTo(controls.target) - Math.min(straight.distance, HAZE));
@@ -240,7 +234,10 @@ export function pinBoard(board: {
     fitted(person) {
       side = person;
       const box = canvas.getBoundingClientRect();
-      free = below && box.height ? 1 - (2 * (below.getBoundingClientRect().top - box.top)) / box.height : -MARGIN;
+      const panel = below?.getBoundingClientRect();
+      // On a wide screen the panel stands beside the picture, not under the board.
+      const under = panel && box.height && panel.left < box.right;
+      free = under ? 1 - (2 * (panel.top - box.top)) / box.height : -MARGIN;
       // The page may show the board smaller than it could: that is its zoom.
       const now = viewOf(camera, controls.target, side, 1);
       straight.turn = now.turn;
@@ -248,8 +245,6 @@ export function pinBoard(board: {
       const own = edges(camera, half);
       straight.low = own.low;
       straight.mid = (own.low + own.high) / 2;
-      const bar = beside?.getBoundingClientRect();
-      turnedWide = bar?.width && box.width ? Math.min(TURNED_MARGIN, (1 - (2 * (bar.right - box.left)) / box.width) / EDGE) : TURNED_MARGIN;
       distance = applyView(camera.clone(), new THREE.Vector3(), side, { ...now, zoom: 1 }, frameAt(now.turn));
       const view = pinnedView(game);
       if (view) put(view);
