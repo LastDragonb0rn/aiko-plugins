@@ -174,6 +174,8 @@ export function pinBoard(board: {
   /** The distance that fits the board at the turn shown now. */
   let distance = 1;
   let shown: View | null = null;
+  /** The view when the board was let turn: `shown` follows the camera while it turns (CH12). */
+  let unpinnedAt: View | null = null;
   /** The page's own view: how it is turned, how far it stands and where the board is in it. */
   const straight = { turn: 0, distance: 1, low: -MARGIN, mid: 0, wide: MARGIN };
   /** The lowest a turned board may go: just above the buttons. */
@@ -213,7 +215,7 @@ export function pinBoard(board: {
   button.addEventListener('click', () => {
     if (!pinned) {
       const view = viewOf(camera, controls.target, side, distance);
-      const changed = moved(view);
+      const changed = moved(view, unpinnedAt);
       // A turn still gliding to a stop would carry the board past the pinned view.
       controls.enableDamping = false;
       controls.update();
@@ -221,14 +223,14 @@ export function pinBoard(board: {
       if (changed || pinnedView(game)) keepView(game, changed ? view : shown!);
       put(changed ? view : shown!);
     } else {
-      shown = viewOf(camera, controls.target, side, distance);
+      shown = unpinnedAt = viewOf(camera, controls.target, side, distance);
     }
     pinned = !pinned;
     show();
   });
-  /** Whether the person turned or zoomed the board since it was last placed. */
-  const moved = (now: View) =>
-    !shown || Math.abs(now.turn - shown.turn) + Math.abs(now.tilt - shown.tilt) + Math.abs(now.zoom - shown.zoom) > 1e-5;
+  /** Whether the board was turned or zoomed since `from`: by default, since it was last placed. */
+  const moved = (now: View, from: View | null = shown) =>
+    !from || Math.abs(now.turn - from.turn) + Math.abs(now.tilt - from.tilt) + Math.abs(now.zoom - from.zoom) > 1e-5;
   show();
   return {
     fitted(person) {

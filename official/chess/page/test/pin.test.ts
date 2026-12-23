@@ -67,6 +67,42 @@ function fitted(aspect: number, side: number) {
   return { camera, target };
 }
 
+// Tester 2026-12-23 (CH12, chess 2.1.0, phone): a view pinned for the first
+// time came back straight in the next game. The render loop calls `frame()`
+// while the board turns, which moved the "last placed" view along with the
+// camera, so «Pin this view» saw nothing changed and kept nothing.
+test('CH12: the first pinned view is kept, with the render loop running while it turns', () => {
+  for (const side of [1, -1]) {
+    const game = `first-pin-${side}`;
+    const { camera, target } = fitted(412 / 915, side);
+    const on: Record<string, () => void> = {};
+    const button = { setAttribute() {}, addEventListener: (_: string, run: () => void) => void (on.click = run) } as any;
+    const canvas = { addEventListener() {}, getBoundingClientRect: () => ({ top: 0, left: 0, width: 400, height: 0 }) } as any;
+    const controls = { enabled: true, enableDamping: true, maxDistance: 30, target, update() {} };
+    const pin = pinBoard({ game, camera, controls, canvas, button, half: HALF, fog: new THREE.Fog(0, 22, 46), light() {}, text: (key) => key });
+    pin.fitted(side);
+    assert.equal(pinnedView(game), null);
+    on.click!();
+    // A drag turns the board a little at a time, and every frame is drawn.
+    for (let step = 0; step < 6; step++) {
+      const arm = camera.position.clone().sub(target).applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 36);
+      camera.position.copy(target).add(arm);
+      camera.lookAt(target);
+      pin.frame();
+    }
+    on.click!();
+    const kept = pinnedView(game);
+    assert.ok(kept, `side ${side}: the view is kept`);
+    assert.ok(Math.abs(Math.abs(kept.turn) - Math.PI / 6) < 1e-3, `side ${side}: turned ${kept.turn}`);
+    // The next game, with the other colour: the same view from the person's side.
+    const next = fitted(412 / 915, -side);
+    const again = pinBoard({ game, camera: next.camera, controls: { ...controls, target: next.target }, canvas, button, half: HALF, fog: new THREE.Fog(0, 22, 46), light() {}, text: (key) => key });
+    again.fitted(-side);
+    const shown = viewOf(next.camera, next.target, -side, 1);
+    assert.ok(Math.abs(shown.turn - kept.turn) < 1e-6, `side ${side}: a new game shows the pinned view`);
+  }
+});
+
 test('a pinned view comes back the same, and from the other side when the colours change', () => {
   assert.equal(pinnedView('chess'), null);
   const view = { turn: 0.4, tilt: 0.8, zoom: 0.9 };
