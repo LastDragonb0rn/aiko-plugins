@@ -9,14 +9,17 @@ import { lightPlan } from './lights';
 
 /**
  * Add the lights to `scene`; returns how to set them for the side the person
- * looks from (1: white's, -1: black's), in the theme's key (`ground`).
+ * looks from (1: white's, -1: black's), in the theme's key (`ground`). Its
+ * `turn` swings them round the board along with the camera: left standing, the
+ * light from the far side shone off a turned board as a white glare over half
+ * of it (CH14).
  */
 export function addLights(
   scene: THREE.Scene,
   renderer: THREE.WebGLRenderer,
   ground: () => string,
   mobile: boolean,
-): (side: number) => void {
+): { (side: number): void; turn(angle: number): void } {
   const sky = new THREE.HemisphereLight();
   const sun = new THREE.DirectionalLight();
   sun.castShadow = true;
@@ -25,8 +28,10 @@ export function addLights(
   sun.shadow.normalBias = 0.02;
   const fill = new THREE.DirectionalLight();
   const rim = new THREE.DirectionalLight();
-  scene.add(sky, sun, fill, rim);
-  return (side: number) => {
+  const rig = new THREE.Group();
+  rig.add(sun, fill, rim);
+  scene.add(sky, rig);
+  const set = (side: number) => {
     const plan = lightPlan(ground(), side, mobile);
     renderer.toneMappingExposure = plan.exposure;
     sky.color.set(plan.hemisphere.sky);
@@ -45,4 +50,5 @@ export function addLights(
     sun.shadow.radius = plan.shadow.radius;
     sun.shadow.intensity = plan.shadow.intensity;
   };
+  return Object.assign(set, { turn: (angle: number) => void (rig.rotation.y = angle) });
 }

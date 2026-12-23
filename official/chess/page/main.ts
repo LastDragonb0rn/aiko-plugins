@@ -149,8 +149,10 @@ const pin = pinBoard({
   canvas,
   button: document.querySelector<HTMLElement>('#pin')!,
   below: document.querySelector<HTMLElement>('.actions')!,
+  beside: document.querySelector<HTMLElement>('#winbar')!,
   half: HALF + 0.3,
   fog: scene.fog as THREE.Fog,
+  light: applyLights.turn,
   text,
 });
 /** How far the camera stands from the board on a wide screen. */

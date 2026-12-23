@@ -142,6 +142,7 @@ const pin = pinBoard({
   below: document.querySelector<HTMLElement>('.actions')!,
   half: HALF + 0.3,
   fog: scene.fog as THREE.Fog,
+  light: applyLights.turn,
   text,
 });
 const DEFAULT_DISTANCE = Math.hypot(2.2, 8.6, 11.5 - 1.4);

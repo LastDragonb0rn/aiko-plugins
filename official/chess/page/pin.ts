@@ -33,8 +33,10 @@ export function viewOf(camera: THREE.Camera, target: THREE.Vector3, side: number
 export interface Frame {
   /** Half the width that must show, in world units; the board is centred on 0, 0. */
   half: number;
-  /** How far toward the person the camera aims, so their own player stays in view. */
-  reach: number;
+  /** How much of the picture's half-width it may take. */
+  wide: number;
+  /** Where the middle of the board stands between the bottom (-1) and the top (1). */
+  mid: number;
   /** The lowest the board may go, in the picture's own -1 (bottom) to 1 (top). */
   low: number;
 }
@@ -47,6 +49,12 @@ const TURNED = Math.PI / 6;
 
 /** How much of the picture the board may take, as in `fit.ts`. */
 const MARGIN = 0.94;
+
+/** The same for a turned board: its frame and the players beside it need room too. */
+const TURNED_MARGIN = 0.88;
+
+/** How much wider the board's wooden frame is than the part that must show. */
+const EDGE = 1.04;
 
 /** The board's corners as they fall in the picture: its left, right, bottom and top edge. */
 export function edges(camera: THREE.Camera, half: number): { left: number; right: number; low: number; high: number } {
@@ -75,10 +83,14 @@ export function edges(camera: THREE.Camera, half: number): { left: number; right
  * which `view.zoom` is a share of.
  */
 export function applyView(camera: THREE.Camera, target: THREE.Vector3, side: number, view: View, frame: Frame): number {
-  const { half, reach, low } = frame;
+  const { half, wide, mid, low } = frame;
   const toward = new THREE.Vector3(Math.sin(view.turn) * side, 0, Math.cos(view.turn) * side);
   const right = new THREE.Vector3(toward.z, 0, -toward.x);
-  const place = (distance: number, shift: number) => {
+  /** How deep and wide the board is, seen from this turn. */
+  const span = 2 * half * (Math.abs(Math.cos(view.turn)) + Math.abs(Math.sin(view.turn)));
+  let shift = 0;
+  let reach = 0;
+  const place = (distance: number) => {
     target.copy(toward).multiplyScalar(reach).addScaledVector(right, shift);
     camera.position.setFromSphericalCoords(distance, view.tilt, view.turn);
     camera.position.x *= side;
@@ -86,26 +98,26 @@ export function applyView(camera: THREE.Camera, target: THREE.Vector3, side: num
     camera.position.add(target);
     camera.lookAt(target);
   };
-  let shift = 0;
   let fit = 0;
   // In perspective the nearer corner lies farther from the middle, so the aim
-  // moves sideways until both edges are as far; each step refines the last.
-  for (let step = 0; step < 4; step++) {
+  // moves until the board stands where it should; each step refines the last.
+  for (let step = 0; step < 8; step++) {
     let near = 1;
     let far = 80;
     for (let i = 0; i < 18; i++) {
       fit = (near + far) / 2;
-      place(fit, shift);
+      place(fit);
       const now = edges(camera, half);
-      if (now.right - now.left <= 2 * MARGIN && now.low >= low && now.high <= MARGIN) far = fit;
+      if (now.right - now.left <= 2 * wide && now.low >= low && now.high <= MARGIN) far = fit;
       else near = fit;
     }
     fit = far;
-    place(fit, shift);
+    place(fit);
     const now = edges(camera, half);
-    shift += ((now.left + now.right) / (now.right - now.left)) * half * (Math.abs(Math.cos(view.turn)) + Math.abs(Math.sin(view.turn)));
+    shift += ((now.left + now.right) / (now.right - now.left) / 2) * span;
+    reach += ((mid - (now.low + now.high) / 2) / (now.high - now.low)) * span;
   }
-  place(fit * view.zoom, shift);
+  place(fit * view.zoom);
   return fit;
 }
 
@@ -150,36 +162,42 @@ export function pinBoard(board: {
   button: HTMLElement;
   /** The page's buttons under the board, which a turned board stays above. */
   below?: HTMLElement;
+  /** What stands on the left edge of the picture: a turned board keeps clear of it. */
+  beside?: HTMLElement;
   /** Half the width of the board that must stay in the picture. */
   half: number;
   /** The haze over the far side; it backs off with the camera, or it would hide the board. */
   fog: THREE.Fog;
+  /** Turns the lights with the camera, by the angle from the page's own view. */
+  light(angle: number): void;
   text: (key: string) => string;
 }): { fitted(side: number): void; frame(): void; wasTurn(event: PointerEvent): boolean } {
-  const { game, camera, controls, canvas, button, below, half, fog, text } = board;
+  const { game, camera, controls, canvas, button, below, beside, half, fog, light, text } = board;
   const haze = { near: fog.near, far: fog.far };
   let pinned = true;
   let side = 1;
   /** The distance that fits the board at the turn shown now. */
   let distance = 1;
   let shown: View | null = null;
-  /** The page's own view: how it is turned, how far it stands and how low its near edge is. */
-  const straight = { turn: 0, distance: 1, low: -MARGIN };
+  /** The page's own view: how it is turned, how far it stands and where the board is in it. */
+  const straight = { turn: 0, distance: 1, low: -MARGIN, mid: 0, wide: MARGIN };
   /** The lowest a turned board may go: just above the buttons. */
   let free = -MARGIN;
-  let reach = 0;
+  let turnedWide = TURNED_MARGIN;
   const frameAt = (turn: number): Frame => {
     // On a wide screen the straight board runs a little under the picture; it
     // comes up as the board turns, so nothing jumps when a turn begins.
     const away = turn - straight.turn;
     const share = Math.min(1, Math.abs(Math.atan2(Math.sin(away), Math.cos(away))) / TURNED);
     const low = Math.min(straight.low, free);
-    return { half, reach, low: low + (free - low) * share };
+    const mix = (own: number, turned: number) => own + (turned - own) * share;
+    return { half, wide: mix(straight.wide, turnedWide), mid: mix(straight.mid, Math.max(straight.mid, 0)), low: mix(low, free) };
   };
   const clear = () => {
     const back = Math.max(0, camera.position.distanceTo(controls.target) - Math.min(straight.distance, HAZE));
     fog.near = haze.near + back;
     fog.far = haze.far + back;
+    light(shown!.turn - straight.turn);
   };
   let pressedAt: { x: number; y: number } | null = null;
   const show = () => {
@@ -221,14 +239,17 @@ export function pinBoard(board: {
   return {
     fitted(person) {
       side = person;
-      reach = Math.abs(controls.target.z);
       const box = canvas.getBoundingClientRect();
       free = below && box.height ? 1 - (2 * (below.getBoundingClientRect().top - box.top)) / box.height : -MARGIN;
       // The page may show the board smaller than it could: that is its zoom.
       const now = viewOf(camera, controls.target, side, 1);
       straight.turn = now.turn;
       straight.distance = now.zoom;
-      straight.low = edges(camera, half).low;
+      const own = edges(camera, half);
+      straight.low = own.low;
+      straight.mid = (own.low + own.high) / 2;
+      const bar = beside?.getBoundingClientRect();
+      turnedWide = bar?.width && box.width ? Math.min(TURNED_MARGIN, (1 - (2 * (bar.right - box.left)) / box.width) / EDGE) : TURNED_MARGIN;
       distance = applyView(camera.clone(), new THREE.Vector3(), side, { ...now, zoom: 1 }, frameAt(now.turn));
       const view = pinnedView(game);
       if (view) put(view);
