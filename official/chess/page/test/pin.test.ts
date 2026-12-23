@@ -30,7 +30,7 @@ test('it opens pinned; the button lets it turn, then keeps the view', () => {
   camera.position.set(0, 8, 10);
   const canvas = { ...element('canvas'), getBoundingClientRect: () => ({ top: 0, height: 0 }) };
   const controls = { enabled: true, enableDamping: true, maxDistance: 30, target: new THREE.Vector3(), update: () => void (camera.position.x += 5) };
-  const pin = pinBoard({ game: 'test', camera, controls, canvas: canvas, button, half: 5.7, fog: new THREE.Fog(0, 22, 46), text: (key) => key });
+  const pin = pinBoard({ game: 'test', camera, controls, canvas: canvas, button, half: 5.7, fog: new THREE.Fog(0, 22, 46), light() {}, text: (key) => key });
   pin.fitted(1);
   const slide = () => {
     on['canvas pointerdown']({ isPrimary: true, clientX: 0, clientY: 0 });
@@ -56,7 +56,7 @@ test('it opens pinned; the button lets it turn, then keeps the view', () => {
 });
 
 const HALF = 5.7;
-const frame = { half: HALF, reach: 1.4, low: -0.94 };
+const frame = { half: HALF, wide: 0.94, mid: 0, low: -0.94 };
 /** The page's own camera, as `fitCamera` in main.ts sets it. */
 function fitted(aspect: number, side: number) {
   const camera = new THREE.PerspectiveCamera(42, aspect, 0.1, 200);
@@ -87,10 +87,12 @@ test('CH13: a board turned any way stays whole and in the middle of the screen',
       const { camera, target } = fitted(aspect, side);
       const on: Record<string, () => void> = {};
       const button = { setAttribute() {}, addEventListener: (_: string, run: () => void) => void (on.click = run) } as any;
-      const canvas = { addEventListener() {}, getBoundingClientRect: () => ({ top: 0, height: 0 }) } as any;
+      const canvas = { addEventListener() {}, getBoundingClientRect: () => ({ top: 0, left: 0, width: 400, height: 0 }) } as any;
+      const beside = { getBoundingClientRect: () => ({ right: 26, width: 12 }) } as any;
+      let lit = 0;
       const controls = { enabled: true, enableDamping: true, maxDistance: 30, target, update() {} };
       const fog = new THREE.Fog(0, 22, 46);
-      const pin = pinBoard({ game: `turn-${name}-${side}`, camera, controls, canvas, button, half: HALF, fog, text: (key) => key });
+      const pin = pinBoard({ game: `turn-${name}-${side}`, camera, controls, canvas, button, half: HALF, fog, beside, light: (angle) => void (lit = angle), text: (key) => key });
       const before = camera.position.clone();
       pin.fitted(side);
       assert.ok(camera.position.equals(before), 'the straight board is left as it was');
@@ -109,12 +111,28 @@ test('CH13: a board turned any way stays whole and in the middle of the screen',
         const where = `${name}, side ${side}, ${degrees} degrees: ${JSON.stringify(now)}`;
         assert.ok(now.left >= -0.95 && now.right <= 0.95 && now.high <= 0.95, where);
         const away = Math.abs(((degrees + 180) % 360) - 180);
-        if (away >= 30) assert.ok(now.low >= -0.96, where);
+        if (away >= 30) {
+          assert.ok(now.low >= -0.96, where);
+          assert.ok(now.left * 1.04 >= -0.88, `under the bar beside it: ${where}`);
+        }
+        // The lights go round with the camera, so no angle meets their glare (CH14).
+        assert.ok(Math.abs(Math.sin((lit - (degrees * Math.PI) / 180) / 2)) < 1e-6, `the light stayed behind at ${where}`);
         assert.ok(Math.abs(now.low - last.low) < 0.12 && Math.abs(now.right - last.right) < 0.15, `a jump at ${where}`);
         assert.ok(seen() >= clear - 0.01, `the haze hides it at ${where}`);
         last = now;
         assert.ok(Math.abs(now.left + now.right) < 0.03, where);
       }
+    }
+  }
+});
+
+test('CH14: a board seen from low down stands in the middle, not at the top', () => {
+  for (const [name, aspect] of [['phone', 412 / 915], ['tablet', 800 / 1280]] as const) {
+    for (const turn of [0, 0.8, 1.57]) {
+      const camera = new THREE.PerspectiveCamera(42, aspect, 0.1, 200);
+      applyView(camera, new THREE.Vector3(), 1, { turn, tilt: Math.PI * 0.44, zoom: 1 }, frame);
+      const now = edges(camera, HALF);
+      assert.ok(Math.abs(now.low + now.high) < 0.03 && Math.abs(now.left + now.right) < 0.03, `${name}, ${turn}: ${JSON.stringify(now)}`);
     }
   }
 });
