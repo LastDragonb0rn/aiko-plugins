@@ -1028,3 +1028,38 @@ def test_a_move_the_engine_left_out_is_not_played(tmp_path, monkeypatch):
         board.play(board.parse(san))
     asyncio.run(chess._her_turn(board))
     assert not chess._state["moves"][-1]["san"].startswith("Qxf2")
+
+
+def test_she_does_not_move_a_piece_there_and_straight_back(tmp_path, monkeypatch):
+    """Case CH19, live game 2026-12-23: her knight went there and back eight times."""
+    board = engine.Board.start()
+    for san in ("e4", "e5", "Nf3", "Nc6", "a3", "Nf6"):
+        board.play(board.parse(san))
+    # White moves next; her last knight move was to f3.
+    for level in engine.LEVELS:
+        offered = {m.uci for m, _ in engine.sound_moves(board, level, "g1f3")}
+        assert offered and "f3g1" not in offered
+    brain = Brain(tmp_path, [{"move": "Nf6", "plan": ""}, {"move": "Ng8", "plan": ""}])
+    monkeypatch.setattr(chess, "_ctx", brain)
+    start("white")
+    play("e3")
+    play("h3")
+    assert "Ng8" not in brain.asked[1]["moves"] and len(brain.asked[1]["moves"]) >= 4
+
+
+def test_going_back_is_still_offered_when_it_is_needed_or_takes():
+    back, other = engine.Move(21, 6), engine.Move(8, 16)  # f3g1, a2a3
+    board = engine.Board.start()
+    lead = engine.BACK_WORTH + 1
+    assert engine._without_going_back(board, [(back, 0)], "g1f3") == [(back, 0)]
+    needed = [(back, 0), (other, -lead)]
+    assert engine._without_going_back(board, needed, "g1f3") == needed
+    board.squares[back.end] = "q"  # something to take there
+    takes = [(back, 0), (other, 0)]
+    assert engine._without_going_back(board, takes, "g1f3") == takes
+
+
+def test_she_is_told_not_to_guess_the_persons_gender():
+    """Case CH20."""
+    text, _ = chess.board_news([{"san": "Rd1", "by": "you"}], "", _quiet())
+    assert "man or a woman" in text
