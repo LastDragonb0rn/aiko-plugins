@@ -1,11 +1,14 @@
 """The chess plugin: a legal game by voice, her replies, the end of a game."""
 
 import asyncio
+import dataclasses
 import importlib.util
 import json
 import random
 import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1] / "server"
 
@@ -28,6 +31,14 @@ def _load():
 
 chess = _load()
 engine = sys.modules["chess_game.engine"]
+
+
+@pytest.fixture(autouse=True)
+def _no_long_thinking(monkeypatch):
+    """The shortest full look at every move: the tests do not wait for the deeper ones."""
+    monkeypatch.setattr(
+        engine, "LEVELS", {k: dataclasses.replace(v, seconds=0.0) for k, v in engine.LEVELS.items()}
+    )
 
 
 def play(text):
@@ -108,10 +119,11 @@ def test_she_answers_every_move_and_refuses_an_illegal_one():
 
 def test_her_engine_takes_a_free_queen():
     board = engine.Board.start()
-    for said in ("e4", "d5", "Qh5", "Qd6", "Qxd5"):
+    for said in ("e4", "d5", "Qg4"):
         board.play(board.parse(said))
-    # Black to move; the white queen on d5 is hanging to the black queen.
-    assert board.san(engine.best_move(board, "normal", random.Random(0))) == "Qxd5"
+    # Black to move; nothing guards the white queen on g4 from the bishop.
+    for level in engine.LEVELS:
+        assert board.san(engine.best_move(board, level, random.Random(0))) == "Bxg4"
 
 
 def test_the_board_app_shows_the_game_and_who_moved():
@@ -530,7 +542,7 @@ def test_her_own_model_chooses_her_move_and_keeps_a_plan(tmp_path, monkeypatch):
         tmp_path,
         [
             {"move": "Nc6", "plan": "Develop knights, then castle."},
-            {"move": "Nf6", "plan": "Castle soon."},
+            {"move": "d5", "plan": "Castle soon."},
         ],
     )
     monkeypatch.setattr(chess, "_ctx", brain)
@@ -581,17 +593,17 @@ def test_an_older_core_without_her_move_call_still_plays(tmp_path, monkeypatch):
 def test_she_is_shown_checks_without_the_mark_and_her_answer_may_carry_it(
     tmp_path, monkeypatch
 ):
-    brain = Brain(tmp_path, [{"move": "Qxf2+", "plan": "Attack the king."}])
+    brain = Brain(tmp_path, [{"move": "Qh4+", "plan": "Attack the king."}])
     monkeypatch.setattr(chess, "_ctx", brain)
     start("white")
     board = chess._state["board"]
-    for san in ("e4", "e5", "Bc4", "Qh4", "Nc3"):
+    for san in OWNER_GAME[:11]:
         board.play(board.parse(san))
-    # Black (her) to move after Nc3: Qxf2 gives check; she is offered it as "Qxf2".
+    # Black (her) to move: the queen's check on h4 is offered as "Qh4".
     asyncio.run(chess._her_turn(board))
     assert (
-        "Qxf2" in brain.asked[0]["moves"]
-        and chess._state["moves"][-1]["san"] == "Qxf2+"
+        "Qh4" in brain.asked[0]["moves"]
+        and chess._state["moves"][-1]["san"] == "Qh4+"
     )
 
 
@@ -923,3 +935,96 @@ def test_the_board_names_the_active_character():
     assert asyncio.run(chess.app_call({"op": "state"}))["her_name"] == ""
     bad = asyncio.run(chess.app_call({"op": "move", "uci": "a1a9", "from": sender}))
     assert bad["her_name"] == "Jarvis" and bad["error"]
+
+
+# The owner's game with her, 2026-12-23, level normal, every move her model's own:
+# in 13 moves she gave a queen, two bishops and two knights for four pawns.
+OWNER_GAME = (
+    "c4 e5 f4 Nf6 fxe5 Ne4 d3 d5 dxe4 dxe4 e3 Qd6 exd6 Be6 b3 Bxd6 Nc3 Bxc4 "
+    "bxc4 Bxh2 Rxh2 Nc6 Nxe4 Nd4 Qxd4 Rd8"
+).split()
+
+
+@pytest.mark.parametrize("level", ["easy", "normal", "hard"])
+def test_the_blunders_of_the_owners_game_are_not_offered_again(level):
+    board = engine.Board.start()
+    lost = {11: "Qd6", 17: "Bxc4", 19: "Bxh2", 23: "Nd4"}
+    for i, san in enumerate(OWNER_GAME):
+        if i in lost:
+            assert san == lost[i]
+            offered = [board.san(m) for m, _ in engine.sound_moves(board, level)]
+            assert offered and san not in offered
+        board.play(board.parse(san))
+
+
+# -- she gives nothing away (owner, 2026-12-23: "she just gives her pieces away") --
+
+
+@pytest.mark.parametrize("level", ["easy", "normal", "hard"])
+@pytest.mark.parametrize(
+    ("line", "bad"),
+    [
+        # Her queen for a guarded pawn.
+        ("e4 e5 Bc4 Qh4 Nc3", "Qxf2+ Qxe4+"),
+        # Her knight for a guarded pawn.
+        ("e4 Nf6 e5 Nd5 d4 d6 Nf3", "Nb4 Nf4 Ne3 Nc3"),
+        # A knight attacked by a pawn has to leave.
+        ("e4 Nf6 e5", "a6 h6 Nc6 d6 e6 Rg8"),
+        # Mate in one is threatened on f7.
+        ("e4 e5 Bc4 Nc6 Qh5", "Nf6 a6 h6 d6 b6"),
+    ],
+)
+def test_moves_that_lose_a_piece_are_never_offered(level, line, bad):
+    board = engine.Board.start()
+    for san in line.split():
+        board.play(board.parse(san))
+    offered = {board.san(m) for m, _ in engine.sound_moves(board, level)}
+    legal = {board.san(m) for m in board.legal_moves()}
+    assert offered and offered <= legal
+    if line.endswith("Nf3"):  # c3 is guarded; b4, f4 and e3 lose the knight, b6 does not
+        assert "Ne3" not in offered and "Nc3" not in offered and "Nf4" not in offered
+    else:
+        assert not offered & set(bad.split())
+
+
+def test_she_chooses_among_several_sound_moves_not_one():
+    """Owner, 2026-12-19: she plays herself. The engine only drops the blunders."""
+    board = engine.Board.start()
+    board.play(board.parse("e4"))
+    for level, least in (("easy", 6), ("normal", 5), ("hard", 3)):
+        assert len(engine.sound_moves(board, level)) >= least
+
+
+def test_a_mate_in_one_is_played_and_a_lost_side_still_moves():
+    board = engine.Board.start()
+    for san in ("f3", "e5", "g4"):
+        board.play(board.parse(san))
+    assert [board.san(m) for m, _ in engine.sound_moves(board, "easy")] == ["Qh4#"]
+    lost = _board_from({"h8": "k", "a1": "K", "b7": "R", "c1": "Q"}, False)
+    assert engine.sound_moves(lost)
+
+
+def test_she_is_told_what_each_offered_move_does(tmp_path, monkeypatch):
+    brain = Brain(tmp_path, [{"move": "Bxg4", "plan": "Keep the queen."}])
+    monkeypatch.setattr(chess, "_ctx", brain)
+    start("white")
+    play("e4")  # the engine is not asked here: the answer names no legal move
+    board = chess._state["board"] = engine.Board.start()
+    for san in ("e4", "d5", "Qg4"):
+        board.play(board.parse(san))
+    brain.answers = [{"move": "Bxg4", "plan": "Keep the queen."}]
+    asyncio.run(chess._her_turn(board))
+    asked = brain.asked[-1]
+    assert asked["moves"] == ["Bxg4"] and "Bxg4 (takes a queen)" in asked["position"]
+    assert "engine" not in chess._state["moves"][-1]
+
+
+def test_a_move_the_engine_left_out_is_not_played(tmp_path, monkeypatch):
+    brain = Brain(tmp_path, [{"move": "Qxf2", "plan": "Attack."}])
+    monkeypatch.setattr(chess, "_ctx", brain)
+    start("white")
+    board = chess._state["board"]
+    for san in ("e4", "e5", "Bc4", "Qh4", "Nc3"):
+        board.play(board.parse(san))
+    asyncio.run(chess._her_turn(board))
+    assert not chess._state["moves"][-1]["san"].startswith("Qxf2")
