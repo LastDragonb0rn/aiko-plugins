@@ -126,8 +126,6 @@ const BASE_FOV = 40;
 const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.1, 100);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
-/** The view stays put until the person asks to turn the board. */
-const pin = pinBoard({ game: 'chess', camera, controls, canvas, button: document.querySelector<HTMLElement>('#pin')!, text });
 controls.enablePan = false;
 controls.minDistance = 6;
 controls.maxDistance = 24;
@@ -143,6 +141,18 @@ applyLights(1);
 // Squares are wider than a piece's foot, so the pieces have room around them.
 const TILE = 1.35;
 const HALF = TILE * 4;
+/** The view stays put until the person asks to turn the board. */
+const pin = pinBoard({
+  game: 'chess',
+  camera,
+  controls,
+  canvas,
+  button: document.querySelector<HTMLElement>('#pin')!,
+  below: document.querySelector<HTMLElement>('.actions')!,
+  half: HALF + 0.3,
+  fog: scene.fog as THREE.Fog,
+  text,
+});
 /** How far the camera stands from the board on a wide screen. */
 const DEFAULT_DISTANCE = Math.hypot(2.2, 8.6, 11.5 - 1.4);
 /** The farthest the camera backs off to fit the board on a narrow screen. */
@@ -691,6 +701,7 @@ function drawFrame(): void {
   // The flat board draws nothing here: the 3D table rests until it is shown again.
   if (mode === '3d') {
     controls.update();
+    pin.frame();
     renderer.render(scene, camera);
   }
   // The first frames compile the shaders; the spinner goes once the board is up (M106).

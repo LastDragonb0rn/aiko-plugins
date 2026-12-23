@@ -4,14 +4,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { applyView, keepView, pinnedView, turned, viewOf, viewKey, pinBoard } from '../pin.ts';
+import { applyView, edges, keepView, pinnedView, turned, viewOf, viewKey, pinBoard } from '../pin.ts';
+import { fitBoard } from '../fit.ts';
 import { keep } from '../../../_table/store.ts';
 
 for (const game of ['chess', 'checkers']) {
   const main = readFileSync(new URL(`../../../${game}/page/main.ts`, import.meta.url), 'utf8');
   const html = readFileSync(new URL(`../../../${game}/page/index.html`, import.meta.url), 'utf8');
   test(`${game}: the 3D board is pinned with its own button, hidden on the flat board`, () => {
-    assert.match(main, new RegExp(`pinBoard\\(\\{ game: '${game}'`));
+    assert.match(main, new RegExp(`pinBoard\\(\\{\\s+game: '${game}'`));
+    assert.match(main, /controls\.update\(\);\s+pin\.frame\(\);\s+renderer\.render/);
     assert.match(main, /pin\.fitted\(personSide\)/);
     assert.match(main, /if \(pin\.wasTurn\(event\)\) return;/);
     assert.match(html, /id="pin"/);
@@ -26,8 +28,9 @@ test('it opens pinned; the button lets it turn, then keeps the view', () => {
   const button = element('button');
   const camera = new THREE.PerspectiveCamera();
   camera.position.set(0, 8, 10);
-  const controls = { enabled: true, enableDamping: true, target: new THREE.Vector3(), update: () => void (camera.position.x += 5) };
-  const pin = pinBoard({ game: 'test', camera, controls, canvas: element('canvas'), button, text: (key) => key });
+  const canvas = { ...element('canvas'), getBoundingClientRect: () => ({ top: 0, height: 0 }) };
+  const controls = { enabled: true, enableDamping: true, maxDistance: 30, target: new THREE.Vector3(), update: () => void (camera.position.x += 5) };
+  const pin = pinBoard({ game: 'test', camera, controls, canvas: canvas, button, half: 5.7, fog: new THREE.Fog(0, 22, 46), text: (key) => key });
   pin.fitted(1);
   const slide = () => {
     on['canvas pointerdown']({ isPrimary: true, clientX: 0, clientY: 0 });
@@ -44,27 +47,76 @@ test('it opens pinned; the button lets it turn, then keeps the view', () => {
   on['button click']({});
   assert.equal(controls.enabled, false);
   // The glide left in the controls (update moves the camera) is dropped.
-  assert.ok(camera.position.distanceTo(new THREE.Vector3(4, 8, 9)) < 1e-6);
+  const turn = () => viewOf(camera, controls.target, 1, 1).turn;
+  assert.ok(Math.abs(turn() - Math.atan2(4, 9)) < 1e-6);
   camera.position.set(0, 8, 10);
+  controls.target.set(0, 0, 0);
   pin.fitted(1);
-  assert.ok(Math.abs(camera.position.x / camera.position.z - 4 / 9) < 1e-6, 'a new game keeps the view');
+  assert.ok(Math.abs(turn() - Math.atan2(4, 9)) < 1e-6, 'a new game keeps the view');
 });
+
+const HALF = 5.7;
+const frame = { half: HALF, reach: 1.4, low: -0.94 };
+/** The page's own camera, as `fitCamera` in main.ts sets it. */
+function fitted(aspect: number, side: number) {
+  const camera = new THREE.PerspectiveCamera(42, aspect, 0.1, 200);
+  const target = new THREE.Vector3(0, 0, 1.4 * side);
+  camera.position.set(2.2, 8.6, 11.5 * side);
+  fitBoard(camera, target, { half: HALF, minDistance: 13.5, maxDistance: 60, baseFov: 42 });
+  camera.lookAt(target);
+  return { camera, target };
+}
 
 test('a pinned view comes back the same, and from the other side when the colours change', () => {
   assert.equal(pinnedView('chess'), null);
-  const camera = new THREE.PerspectiveCamera();
-  const target = new THREE.Vector3(0, 0, 1.4);
-  camera.position.set(3, 8, 10);
-  const view = viewOf(camera, target, 1, 10);
+  const view = { turn: 0.4, tilt: 0.8, zoom: 0.9 };
   keepView('chess', view);
-  const again = new THREE.PerspectiveCamera();
-  applyView(again, target, 1, 10, pinnedView('chess')!);
-  assert.ok(again.position.distanceTo(camera.position) < 1e-6);
-  applyView(again, new THREE.Vector3(0, 0, -1.4), -1, 10, pinnedView('chess')!);
-  assert.ok(again.position.distanceTo(new THREE.Vector3(-3, 8, -10)) < 1e-6);
-  // A screen that needs the camera farther away keeps the angle and the zoom.
-  applyView(again, target, 1, 20, pinnedView('chess')!);
-  assert.ok(Math.abs(again.position.distanceTo(target) - 2 * camera.position.distanceTo(target)) < 1e-6);
+  const camera = new THREE.PerspectiveCamera(42, 1);
+  const target = new THREE.Vector3();
+  const fit = applyView(camera, target, 1, pinnedView('chess')!, frame);
+  const back = viewOf(camera, target, 1, fit);
+  for (const key of ['turn', 'tilt', 'zoom'] as const) assert.ok(Math.abs(back[key] - view[key]) < 1e-6, key);
+  const other = new THREE.PerspectiveCamera(42, 1);
+  applyView(other, new THREE.Vector3(), -1, pinnedView('chess')!, frame);
+  assert.ok(other.position.distanceTo(new THREE.Vector3(-camera.position.x, camera.position.y, -camera.position.z)) < 1e-6);
+});
+
+test('CH13: a board turned any way stays whole and in the middle of the screen', () => {
+  for (const [name, aspect] of [['phone', 412 / 915], ['tablet', 800 / 1280], ['PC', 1600 / 900]] as const) {
+    for (const side of [1, -1]) {
+      const { camera, target } = fitted(aspect, side);
+      const on: Record<string, () => void> = {};
+      const button = { setAttribute() {}, addEventListener: (_: string, run: () => void) => void (on.click = run) } as any;
+      const canvas = { addEventListener() {}, getBoundingClientRect: () => ({ top: 0, height: 0 }) } as any;
+      const controls = { enabled: true, enableDamping: true, maxDistance: 30, target, update() {} };
+      const fog = new THREE.Fog(0, 22, 46);
+      const pin = pinBoard({ game: `turn-${name}-${side}`, camera, controls, canvas, button, half: HALF, fog, text: (key) => key });
+      const before = camera.position.clone();
+      pin.fitted(side);
+      assert.ok(camera.position.equals(before), 'the straight board is left as it was');
+      const seen = () => fog.near - camera.position.distanceTo(target);
+      const clear = seen();
+      assert.ok(clear >= -8.01, `${name}: the haze hides the straight board`);
+      let last = edges(camera, HALF);
+      on.click!();
+      for (let degrees = 5; degrees <= 360; degrees += 5) {
+        // What the controls do to the camera: around the target, at the same distance.
+        const arm = camera.position.clone().sub(target).applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 36);
+        camera.position.copy(target).add(arm);
+        camera.lookAt(target);
+        pin.frame();
+        const now = edges(camera, HALF);
+        const where = `${name}, side ${side}, ${degrees} degrees: ${JSON.stringify(now)}`;
+        assert.ok(now.left >= -0.95 && now.right <= 0.95 && now.high <= 0.95, where);
+        const away = Math.abs(((degrees + 180) % 360) - 180);
+        if (away >= 30) assert.ok(now.low >= -0.96, where);
+        assert.ok(Math.abs(now.low - last.low) < 0.12 && Math.abs(now.right - last.right) < 0.15, `a jump at ${where}`);
+        assert.ok(seen() >= clear - 0.01, `the haze hides it at ${where}`);
+        last = now;
+        assert.ok(Math.abs(now.left + now.right) < 0.03, where);
+      }
+    }
+  }
 });
 
 test('a broken kept view is no view', () => {
