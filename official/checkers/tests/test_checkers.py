@@ -269,10 +269,10 @@ def test_the_board_remembers_animations_and_sound(tmp_path, monkeypatch):
     monkeypatch.setattr(checkers, "_ctx", Ctx())
     state = asyncio.run(checkers.app_call({"op": "settings", "walk": False, "sound": False}))
     assert state["walk"] is False and state["sound"] is False
-    assert json.loads((tmp_path / "settings.json").read_text()) == {"walk": False, "sound": False}
+    assert json.loads((tmp_path / "settings.json").read_text()) == {"walk": False, "sound": False, "bar": True}
     checkers._settings.update(walk=True, sound=True)
     checkers._load_settings()
-    assert checkers._settings == {"walk": False, "sound": False}
+    assert checkers._settings == {"walk": False, "sound": False, "bar": True}
     asyncio.run(checkers.app_call({"op": "settings", "walk": True, "sound": True}))
 
 
@@ -618,3 +618,19 @@ def test_she_hears_the_score_against_the_owner_at_a_new_game(monkeypatch, tmp_pa
     assert got["score"].endswith("you won 5, they won 2, draws: 1.")
     monkeypatch.setattr(checkers, "_ctx", _Recorder(tmp_path))
     assert "score" not in asyncio.run(checkers.new_game("white"))
+
+
+def test_the_board_names_the_active_character_and_keeps_the_bar_switch(tmp_path, monkeypatch):
+    """The chess 2.0 look (roadmap 6.3.24): the row beside the board says who plays, and «Who is winning» is kept."""
+
+    class Ctx:
+        data_dir = tmp_path
+
+    monkeypatch.setattr(checkers, "_ctx", Ctx())
+    sender = {"companion": {"name": "Jarvis", "gender": "male", "body": False}}
+    state = asyncio.run(checkers.app_call({"op": "state", "from": sender}))
+    assert state["her_name"] == "Jarvis" and state["bar"] is True
+    assert asyncio.run(checkers.app_call({"op": "state"}))["her_name"] == ""
+    off = asyncio.run(checkers.app_call({"op": "settings", "bar": False}))
+    assert off["bar"] is False
+    asyncio.run(checkers.app_call({"op": "settings", "bar": True}))

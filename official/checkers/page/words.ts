@@ -1,21 +1,32 @@
 /** The page's few words in English, Ukrainian, Russian, Spanish and Japanese (`aiko.lang`). */
 import { VIEW_WORDS } from '../../_table/view.ts';
+import { CHARACTER_NAMES, LOBBY } from '../../_table/words.ts';
 
 const WORDS: Record<string, { uk: string; ru: string; es: string; ja: string }> = {
   'Your move': { uk: 'Ваш хід', ru: 'Ваш ход', es: 'Su turno', ja: 'あなたの番です' },
   'Your move: you must take': { uk: 'Ваш хід: треба бити', ru: 'Ваш ход: нужно бить', es: 'Su turno: debe capturar', ja: 'あなたの番です：取らなければなりません' },
-  'Animations: on': { uk: 'Анімації: увімк.', ru: 'Анимации: вкл.', es: 'Animaciones: sí', ja: 'アニメーション：オン' },
-  'Animations: off': { uk: 'Анімації: вимк.', ru: 'Анимации: выкл.', es: 'Animaciones: no', ja: 'アニメーション：オフ' },
-  'Sound: on': { uk: 'Звук: увімк.', ru: 'Звук: вкл.', es: 'Sonido: sí', ja: 'サウンド：オン' },
-  'Sound: off': { uk: 'Звук: вимк.', ru: 'Звук: выкл.', es: 'Sonido: no', ja: 'サウンド：オフ' },
   'Thinking…': { uk: 'Думає…', ru: 'Думает…', es: 'Pensando…', ja: '考えています…' },
   'The engine made this move': { uk: 'Цей хід зробив рушій', ru: 'Этот ход сделал движок', es: 'Esta jugada la hizo el motor', ja: 'この手はエンジンが指しました' },
   'she won': { uk: 'Ви програли', ru: 'Вы проиграли', es: 'Ha perdido', ja: 'あなたの負けです' },
   'the person won': { uk: 'Ви виграли!', ru: 'Вы выиграли!', es: '¡Ha ganado!', ja: 'あなたの勝ちです！' },
   draw: { uk: 'Нічия', ru: 'Ничья', es: 'Tablas', ja: '引き分け' },
   'she won (the person resigned)': { uk: 'Ви здалися', ru: 'Вы сдались', es: 'Se ha rendido', ja: '投了しました' },
-  'New game: I play white': { uk: 'Нова гра: я білими', ru: 'Новая игра: я белыми', es: 'Nueva partida: juego con blancas', ja: '新しいゲーム：私が白' },
-  'New game: I play black': { uk: 'Нова гра: я чорними', ru: 'Новая игра: я чёрными', es: 'Nueva partida: juego con negras', ja: '新しいゲーム：私が黒' },
+  // The buttons under the board and the players' rows (the chess 2.0 look, roadmap 6.3.24).
+  'New game': { uk: 'Нова гра', ru: 'Новая игра', es: 'Nueva partida', ja: '新しいゲーム' },
+  'Which side do you play?': { uk: 'Якими гратимете?', ru: 'Какими будете играть?', es: '¿Con qué piezas juega?', ja: 'どちらで指しますか？' },
+  'The game on the board will end': { uk: 'Поточна партія закінчиться', ru: 'Текущая партия закончится', es: 'La partida actual terminará', ja: '現在の対局は終了します' },
+  White: { uk: 'Білими', ru: 'Белыми', es: 'Blancas', ja: '白' },
+  Black: { uk: 'Чорними', ru: 'Чёрными', es: 'Negras', ja: '黒' },
+  Turn: { uk: 'Повернути', ru: 'Повернуть', es: 'Girar', ja: '回す' },
+  Pin: { uk: 'Закріпити', ru: 'Закрепить', es: 'Fijar', ja: '固定' },
+  Settings: { uk: 'Налаштування', ru: 'Настройки', es: 'Ajustes', ja: '設定' },
+  Animations: { uk: 'Анімації', ru: 'Анимации', es: 'Animaciones', ja: 'アニメーション' },
+  Sound: { uk: 'Звук', ru: 'Звук', es: 'Sonido', ja: 'サウンド' },
+  'Who is winning': { uk: 'Хто виграє', ru: 'Кто выигрывает', es: 'Quién va ganando', ja: '形勢表示' },
+  You: { uk: 'Ви', ru: 'Вы', es: 'Usted', ja: 'あなた' },
+  Companion: { uk: 'Компаньйон', ru: 'Компаньон', es: 'Compañía', ja: 'パートナー' },
+  Moves: { uk: 'Ходи', ru: 'Ходы', es: 'Jugadas', ja: '棋譜' },
+  ...Object.fromEntries(CHARACTER_NAMES.map((name) => [name, LOBBY[name]])),
   // The «who is winning» bar and the flat board (roadmap 6.5.7).
   'Pieces left: yours {mine}, hers {theirs}': { uk: 'Шашок лишилося: ваших {mine}, її {theirs}', ru: 'Шашек осталось: ваших {mine}, её {theirs}', es: 'Piezas restantes: suyas {mine}, de ella {theirs}', ja: '残りの駒：あなた {mine}、相手 {theirs}' },
   'Your move: tap a piece, then a lit square': { uk: 'Ваш хід: торкніться шашки, потім підсвіченої клітинки', ru: 'Ваш ход: коснитесь шашки, потом подсвеченной клетки', es: 'Su turno: toque una pieza y luego una casilla marcada', ja: 'あなたの番です：駒をタップしてから、印のあるマスをタップしてください' },

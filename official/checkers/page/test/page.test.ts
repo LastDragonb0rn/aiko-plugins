@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { text, KEYS } from '../words.ts';
+import { CHARACTER_NAMES } from '../../../_table/words.ts';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const main = readFileSync(new URL('../main.ts', import.meta.url), 'utf8');
@@ -18,7 +19,8 @@ test('every word on the page is translated', () => {
   for (const key of KEYS) {
     assert.notEqual(text(key, 'uk'), key, `uk: ${key}`);
     assert.notEqual(text(key, 'ru'), key, `ru: ${key}`);
-    assert.notEqual(text(key, 'es'), key, `es: ${key}`);
+    // A character's name is written the same in Spanish.
+    if (!CHARACTER_NAMES.includes(key)) assert.notEqual(text(key, 'es'), key, `es: ${key}`);
     assert.notEqual(text(key, 'ja'), key, `ja: ${key}`);
   }
   for (const key of ['Pieces left: yours {mine}, hers {theirs}', 'Your move: tap a piece, then a lit square', 'Your move: you must take; tap a piece, then a lit square']) {
@@ -44,4 +46,14 @@ test('no move can hold the board: moves are time-limited and the frame loop surv
   assert.match(main, /everyFrame\(/);
   assert.doesNotMatch(main, /requestAnimationFrame\(frameLoop\)/);
   assert.match(main, /\.catch\(\(\) => refresh\(\)\)/);
+});
+
+// Roadmap 6.3.24: checkers in the chess 2.0 look (cases CK12-CK14).
+test('the page has the chess 2.0 parts: players, move list, one row of buttons, a menu her pointer can open', () => {
+  for (const part of ['id="her"', 'id="you"', '<ol id="moves">', 'id="new"', 'id="pin"', 'id="more"', 'id="menu"', 'id="start"', 'data-bar', 'data-aiko="sound"', 'data-aiko="animations"', 'data-aiko="new_white"']) {
+    assert.ok(html.includes(part), part);
+  }
+  assert.match(main, /aikoApp !== 'highlight'/);
+  assert.match(main, /state\.her_name/);
+  assert.doesNotMatch(html, /class="hud"|class="tools"/);
 });
