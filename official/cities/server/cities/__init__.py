@@ -156,8 +156,8 @@ async def cities_start(params: FunctionCallParams, first_city: str = ""):
     the game. Then tell the rules in one sentence and say your first city.
 
     Args:
-        first_city: The city you open with, e.g. "Москва". It counts as your
-            move, so the player answers on its last letter.
+        first_city: The city you open with, e.g. "Одесса", never one in Russia.
+            It counts as your move, so the player answers on its last letter.
     """
     result = start()
     if first_city:
@@ -176,7 +176,7 @@ async def cities_move(params: FunctionCallParams, city: str):
     cities_my_move.
 
     Args:
-        city: The city as the person said it, e.g. "Москва".
+        city: The city as the person said it, e.g. "Полтава".
     """
     key, name = _who(params)
     await params.result_callback(move(key, name, city))
@@ -186,7 +186,8 @@ async def cities_my_move(params: FunctionCallParams, city: str):
     """Your own turn in Cities: the city you name. If it is refused, pick another.
 
     Args:
-        city: A real city on the required letter, e.g. "Архангельск".
+        city: A real city on the required letter, e.g. "Амстердам". Never one
+            in Russia; the players may name any.
     """
     await params.result_callback(move(HER, "you", city))
 

@@ -1,6 +1,7 @@
 """The Cities game: letters, repeats, turns and strikes by speaker (case C27)."""
 
 import asyncio
+import re
 import importlib.util
 from pathlib import Path
 from types import SimpleNamespace
@@ -92,3 +93,11 @@ def test_her_first_city_counts_and_her_turn_then_waits():
 
 async def _record(calls, result):
     calls.append(result)
+
+
+def test_her_examples_name_no_russian_city():
+    """CI5 (2026-12-23): she opened with the city her tool gave as an example, «Москва»."""
+    for tool in (cities.cities_start, cities.cities_move, cities.cities_my_move):
+        assert not re.search("Москва|Архангельск|Казань", tool.__doc__)
+    for hers in (cities.cities_start, cities.cities_my_move):
+        assert re.search(r"[Nn]ever one\s+in Russia", hers.__doc__)

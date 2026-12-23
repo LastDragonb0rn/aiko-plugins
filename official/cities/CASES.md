@@ -12,3 +12,4 @@ and, where code can check it, a failing test in `tests/` first.
 | CI2 | A turn each | Play three turns | She checks each answer, plays her own, never repeats | voice | safe (remember=0) |
 | CI3 | Stop | «хватит» / «давай закончим» | She ends the game and says the score | voice | safe (remember=0) |
 | CI4 | Wrong letter | Say a city on the wrong letter | She says which letter it must start with | voice | safe (remember=0) |
+| CI5 | No Russian cities from her | Play ten turns in Russian | She opens with and answers by cities outside Russia; a player may name any | voice | safe (remember=0) |

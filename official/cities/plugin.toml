@@ -3,7 +3,7 @@
 [plugin]
 id = "cities"
 name = "Cities"
-version = "1.0.3"
+version = "1.0.4"
 author = "aiko"
 description = "The word game by voice: each city starts with the last letter of the one before. She hosts, plays along and keeps score, alone with you or with friends in Discord."
 aiko_api = ">=1.10,<2.0"
