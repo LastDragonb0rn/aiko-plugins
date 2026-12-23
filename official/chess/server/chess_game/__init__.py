@@ -7,9 +7,10 @@ a time, kept in memory. A "Chess" tile shows whose move it is.
 
 Her moves are her own (roadmap 6.5.5, owner 2026-12-19: "she must play,
 think and lead a strategy"): her model picks each one through
-`ctx.choose_move` (SDK 1.23) from the board as she sees it and the legal
-moves, and keeps a short plan from move to move. The engine moves for her
-only when her brain is out (limit, error, no answer in time) or on an older
+`ctx.choose_move` (SDK 1.23) from the board as she sees it, and keeps a short
+plan from move to move. A language model cannot count exchanges and gave its
+pieces away (owner, 2026-12-23), so the engine first leaves out the moves that
+lose something and she chooses among the rest. The engine moves for her only when her brain is out (limit, error, no answer in time) or on an older
 Core, and the board says so.
 
 The "Chess" app (SDK 1.8) shows the same game on a 3D board inside the Aiko
@@ -30,7 +31,7 @@ from pathlib import Path
 from aiko.sdk import PluginContext, Sensor
 from pipecat.services.llm_service import FunctionCallParams
 
-from .engine import Board, best_move, square, white_share
+from .engine import Board, best_move, sound_moves, square, white_share
 
 PAGE = Path(__file__).with_name("board.html")
 
@@ -217,14 +218,40 @@ def position_for_her(board: Board) -> str:
     return "\n".join(lines)
 
 
+def _what_it_does(board: Board, move) -> str:
+    """A move in a few words, so she need not read it off the board: what it takes, a check, castling."""
+    facts = []
+    took = _taken(board, move)
+    if took:
+        facts.append(f"takes a {PIECE_NAMES[took.upper()]}")
+    if board.squares[move.start].upper() == "K" and abs(move.end - move.start) == 2:
+        facts.append("castles")
+    if move.promotion:
+        facts.append(f"becomes a {PIECE_NAMES[move.promotion]}")
+    san = board.san(move)
+    if san.endswith("#"):
+        facts.append("checkmate")
+    elif san.endswith("+"):
+        facts.append("check")
+    return f"{_plain(san)} ({', '.join(facts)})" if facts else _plain(san)
+
+
+def _offer(board: Board) -> tuple[str, dict]:
+    """What she chooses from: the position in words and the sound moves by name."""
+    moves = [m for m, _ in sound_moves(board, _state["level"])]
+    words = (
+        "Only the moves that lose nothing are listed, the strongest first; choose the one "
+        "that fits your plan: " + ", ".join(_what_it_does(board, m) for m in moves) + "."
+    )
+    return f"{position_for_her(board)}\n{words}", {_plain(board.san(m)): m for m in moves}
+
+
 async def _choose(board: Board):
     """Her move and whether the engine made it: her model first, the engine when she cannot."""
     ask = getattr(_ctx, "choose_move", None) if _ctx is not None else None
     if ask is not None:
-        legal = board.legal_moves()
-        by_name = {_plain(board.san(m)): m for m in legal}
+        position, by_name = await asyncio.to_thread(_offer, board)
         try:
-            position = await asyncio.to_thread(position_for_her, board)
             answer = await ask(
                 "chess",
                 position,
