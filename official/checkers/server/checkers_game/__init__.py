@@ -405,6 +405,15 @@ async def _tell_her(text: str, *, speak: bool = True, delay_s: float = 0.0) -> N
         pass
 
 
+# As in chess (live checks 2026-12-23): «ты двинула» to a person nobody had told her about.
+NO_GENDER = (
+    " Unless you know whether the person is a man or a woman, never use a past tense verb or an"
+    " adjective about them that shows it. In Russian and Ukrainian speak of the move or the piece,"
+    " not of what the person did: «хороший ход», «твоя шашка съела мою», «интересно, что у тебя"
+    " на уме»; never «ты двинула», «ты снял», «что ты задумала»."
+)
+
+
 def board_news(
     moves: list[dict], result: str, rng: random.Random = _rng, plan: str = "", now: str = ""
 ) -> tuple[str, bool]:
@@ -440,7 +449,7 @@ def board_news(
         if speak
         else " Just keep it in mind; no need to answer."
     )
-    return "On the 3D draughts board: " + " ".join(lines) + ask, speak
+    return "On the 3D draughts board: " + " ".join(lines) + ask + NO_GENDER, speak
 
 
 def _her_name(request: dict) -> str:

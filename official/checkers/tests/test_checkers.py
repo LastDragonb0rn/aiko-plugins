@@ -634,3 +634,9 @@ def test_the_board_names_the_active_character_and_keeps_the_bar_switch(tmp_path,
     off = asyncio.run(checkers.app_call({"op": "settings", "bar": False}))
     assert off["bar"] is False
     asyncio.run(checkers.app_call({"op": "settings", "bar": True}))
+
+
+def test_she_is_told_not_to_guess_the_persons_gender():
+    """Case CK15."""
+    text, _ = checkers.board_news([{"uci": "c3-d4", "san": "c3-d4", "by": "you"}], "")
+    assert "man or a woman" in text and "«хороший ход»" in text
