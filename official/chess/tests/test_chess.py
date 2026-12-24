@@ -767,7 +767,7 @@ def test_every_board_line_she_hears_ends_with_the_material(tmp_path, monkeypatch
     asyncio_run(move("e2e4"))
     told = brain.told[-1]
     assert "Now: You play black" in told and "Material is even." in told
-    ask = told.find(" React") if " React" in told else told.find(" Just keep it in mind")
+    ask = next(told.find(w) for w in (" Say it now", " React", " Just keep it in mind") if w in told)
     assert 0 < told.index("Now:") < ask
     assert not SQUARE.findall(told.split("never name a square")[0]), told
 
@@ -1065,3 +1065,17 @@ def test_she_is_told_not_to_guess_the_persons_gender():
     assert "man or a woman" in text and "«хороший ход»" in text
     # Said with every move by voice too.
     assert "man or a woman" in chess._words([{"san": "Rd1", "by": "you"}])["note"]
+
+
+def test_she_says_her_plan_with_her_move():
+    """D166/D167 live 2026-12-24: she chose her moves but never said her plan,
+    and her line came 6-8 s after the move. A move she chose with a plan is
+    always spoken of, plan included, and told early enough to land with it."""
+    never = random.Random(0)
+    never.random = lambda: 0.99
+    text, speak = chess.board_news([{"uci": "e7e5", "san": "e5", "by": "her"}], "", never, plan="Open the centre.")
+    assert speak is True
+    assert "Open the centre." in text and chess.PLAN_ASK in text
+    assert chess.news_delay(walk=True, planned=True) <= chess.SHOW_S[True] - chess.LEAD_S
+    assert chess.news_delay(walk=True, planned=False) == chess.SHOW_S[True]
+    assert chess.news_delay(walk=False, planned=True) == 0.0

@@ -513,7 +513,7 @@ def test_every_board_line_she_hears_ends_with_the_count(tmp_path, monkeypatch):
     asyncio.run(move("c3-d4"))
     assert "Now: You play black" in brain.told[-1] and "Material is even." in brain.told[-1]
     told = brain.told[-1]
-    ask = told.find(" React") if " React" in told else told.find(" Just keep it in mind")
+    ask = next(told.find(w) for w in (" Say it now", " React", " Just keep it in mind") if w in told)
     assert 0 < told.index("Now:") < ask
 
 
@@ -640,3 +640,17 @@ def test_she_is_told_not_to_guess_the_persons_gender():
     """Case CK15."""
     text, _ = checkers.board_news([{"uci": "c3-d4", "san": "c3-d4", "by": "you"}], "")
     assert "man or a woman" in text and "«хороший ход»" in text
+
+
+def test_she_says_her_plan_with_her_move():
+    """D166/D167 live 2026-12-24: she chose her moves but never said her plan,
+    and her line came 6-8 s after the move. A move she chose with a plan is
+    always spoken of, plan included, and told early enough to land with it."""
+    never = random.Random(0)
+    never.random = lambda: 0.99
+    text, speak = checkers.board_news([{"uci": "c5-d4", "san": "c5-d4", "by": "her"}], "", never, plan="Open the centre.")
+    assert speak is True
+    assert "Open the centre." in text and checkers.PLAN_ASK in text
+    assert checkers.news_delay(walk=True, planned=True) <= checkers.SHOW_S[True] - checkers.LEAD_S
+    assert checkers.news_delay(walk=True, planned=False) == checkers.SHOW_S[True]
+    assert checkers.news_delay(walk=False, planned=True) == 0.0
