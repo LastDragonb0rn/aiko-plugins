@@ -58,6 +58,10 @@ PLACES = {
 _ctx: PluginContext | None = None
 
 
+# What a shot did, in what she hears: she guessed it before (aisuka D219).
+SHOT_WORDS = {"miss": "a miss", "hit": "a hit", "sunk": "sunk a ship"}
+
+
 class Battleship(TableGame):
     name = "Battleship"
     min_seats = 2
@@ -99,7 +103,10 @@ class Battleship(TableGame):
 
     def play(self, seat, move):
         assert self.battle is not None
-        self.battle.act(seat, move, self.rng)
+        result = self.battle.act(seat, move, self.rng)
+        if move.get("action") == "fire":
+            # Kept with the move, so what she hears says whether it hit (aisuka D219).
+            move["result"] = result
 
     def view(self, mine):
         return self.battle.view(mine) if self.battle else {}
@@ -125,7 +132,9 @@ class Battleship(TableGame):
 
     def describe(self, move):
         if move.get("action") == "fire":
-            return f"fired at {cell_name(move['cell'])}"
+            shot = f"fired at {cell_name(move['cell'])}"
+            said = SHOT_WORDS.get(str(move.get("result") or ""))
+            return f"{shot}: {said}" if said else shot
         return (
             "set your ships"
             if move.get("action") == "ready"
