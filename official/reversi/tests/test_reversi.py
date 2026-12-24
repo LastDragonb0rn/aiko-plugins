@@ -310,3 +310,11 @@ def test_a_finished_game_is_kept_for_the_ratings():
 def test_her_plan_may_be_said_because_nothing_is_hidden():
     """aisuka D220: only a game with nothing hidden hands her plan to speak."""
     assert rv.ReversiGame.open_information is True
+
+
+def test_her_options_use_the_board_names():
+    """aisuka D222: options 0-based, the news 1-based: «с 13-й … на 12-й держу» for one point."""
+    game = rv.ReversiGame()
+    move = {"action": "place", "cell": [4, 0]}
+    place = game.label(move).split()[-1]
+    assert place in game.describe(move) and "=" not in game.label(move)

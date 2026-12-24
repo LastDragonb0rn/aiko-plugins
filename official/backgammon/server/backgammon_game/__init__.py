@@ -117,6 +117,13 @@ class NardyGame(TableGame):
     def bot_move(self, view, seat, legal):
         return nardy_move(view, seat, legal, self.rng)
 
+    def label(self, move):
+        # The board's own point numbers, as in what she hears after the move:
+        # the options were 0-based and her plan was off by one (aisuka D222).
+        if move.get("action") == "pass":
+            return "pass"
+        return f"checker {move.get('die')} from {point_name(move.get('at', 0))}"
+
     def describe(self, move):
         if move.get("action") == "pass":
             return "could not move and passed"
