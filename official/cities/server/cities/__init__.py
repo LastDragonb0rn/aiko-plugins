@@ -152,8 +152,10 @@ def _who(params) -> tuple[str, str]:
 async def cities_start(params: FunctionCallParams, first_city: str = ""):
     """Start a new game of Cities (Города): you host it and play along.
 
-    Call it as soon as someone asks to play, before you say anything about
-    the game. Then tell the rules in one sentence and say your first city.
+    Call it as soon as someone asks to play Cities (Города) or a word game,
+    before you say anything about the game. Then tell the rules in one
+    sentence and say your first city. A bare «давай поиграем» while another
+    game is open in the app means that game: do not start Cities over it.
 
     Args:
         first_city: The city you open with, e.g. "Одесса", never one in Russia.
