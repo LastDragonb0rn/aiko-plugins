@@ -1,0 +1,25 @@
+{
+  "schema": "aiko.registry.plugin/1",
+  "id": "tailscale",
+  "name": {
+    "en": "Tailscale: Aiko away from home",
+    "uk": "Tailscale: Aiko поза домом",
+    "ru": "Tailscale: Aiko вне дома",
+    "es": "Tailscale: Aiko fuera de casa",
+    "ja": "Tailscale：外出先から Aiko"
+  },
+  "description": {
+    "en": "Reach the home computer from a phone anywhere through Tailscale, a third-party service: a step-by-step guide, installing it on the home computer and signing in.",
+    "uk": "Доступ до домашнього комп’ютера з телефона будь-де через Tailscale, сторонній сервіс: покрокова інструкція, встановлення на домашній комп’ютер і вхід.",
+    "ru": "Доступ к домашнему компьютеру с телефона где угодно через Tailscale, сторонний сервис: пошаговая инструкция, установка на домашний компьютер и вход.",
+    "es": "Llegue al ordenador de casa desde el teléfono en cualquier lugar con Tailscale, un servicio de terceros: una guía paso a paso, la instalación en el ordenador de casa y el inicio de sesión.",
+    "ja": "第三者のサービス Tailscale で、どこからでもスマートフォンから自宅のパソコンにつなぎます。手順ガイド、自宅のパソコンへのインストールとサインイン。"
+  },
+  "author": "Aiko",
+  "license": "MIT",
+  "category": "pc",
+  "source": {
+    "repo": "LastDragonb0rn/aiko-plugins"
+  },
+  "homepage": "https://github.com/LastDragonb0rn/aiko-plugins/tree/main/official/tailscale"
+}

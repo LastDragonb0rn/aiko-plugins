@@ -1,0 +1,18 @@
+# An official plugin of the Aiko plugin registry (LastDragonb0rn/aiko-plugins).
+
+[plugin]
+id = "tailscale"
+name = "Tailscale: Aiko away from home"
+version = "1.0.0"
+author = "aiko"
+description = "Reach the home computer from a phone anywhere through Tailscale, a third-party service: a step-by-step guide, installing it on the home computer and signing in."
+aiko_api = ">=1.27,<2.0"
+kind = "code"
+
+[entry]
+server = "tailscale_away:register"
+
+[permissions]
+# Only its own pages are named (sign-up, terms, privacy, download); the plugin
+# itself fetches nothing. Installing and signing in run Tailscale's own programs.
+network = ["tailscale.com", "login.tailscale.com"]

@@ -1,0 +1,241 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { margin: 0; padding: 16px; font: 15px/1.45 system-ui, sans-serif; background: var(--ground); color: var(--text); max-width: 680px; }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  p { margin: 8px 0; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin: 12px 0; }
+  ol { margin: 0; padding-inline-start: 1.4em; display: grid; gap: 8px; }
+  li.done { color: var(--muted); }
+  li.done::marker { content: '✓  '; }
+  button { font: inherit; border: 0; cursor: pointer; }
+  .button { background: var(--text); color: var(--ground); border-radius: 20px; padding: 9px 18px; }
+  .button:disabled { opacity: .4; cursor: default; }
+  .link { background: none; color: var(--text); text-decoration: underline; padding: 2px 4px; border-radius: 10px; }
+  label.tick { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; }
+  label.tick input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--text); flex: none; }
+  .ok { color: var(--ok); }
+  .error { color: var(--danger); }
+  .url { font-family: ui-monospace, monospace; font-size: 12px; word-break: break-all; }
+</style>
+</head>
+<body>
+<h1 id="h"></h1>
+<p class="muted" id="lead"></p>
+<div class="card" id="state"></div>
+<div class="card"><ol id="steps"></ol></div>
+<div class="card" id="note"></div>
+<div id="actions"></div>
+<script>
+  const T = {
+    en: {
+      h: 'Away from home',
+      lead: 'Talk to Aiko from a phone anywhere, not only on the home Wi-Fi: Tailscale links the home computer and the phone into a private network of your own.',
+      on: 'Tailscale is on: the phone reaches this computer anywhere as {name}.',
+      signin: 'Tailscale is installed on the home computer but not signed in.',
+      missing: 'Tailscale is not installed on the home computer yet.',
+      s1: 'Create a free Tailscale account (Google, Apple, Microsoft or GitHub sign-in).', s1b: 'Create an account',
+      s2: 'Install Tailscale on the home computer.',
+      s3: 'Sign in to Tailscale on the home computer with that account.',
+      s4: 'Install the Tailscale app on the phone or tablet.', s4b: 'Download Tailscale',
+      s5: 'Sign in on the phone to the same account and turn Tailscale on. Aiko then finds the home computer by itself.',
+      note: "Tailscale is a separate service made by Tailscale Inc., not by Aiko. It links your devices into a private network of your own, so the phone reaches the home computer without opening anything on the router; Aiko's own pairing and encryption stay on top. Its own terms and privacy policy apply. Aiko only recommends it and is not responsible for it.",
+      terms: 'Terms of Service', privacy: 'Privacy policy',
+      tick: 'I understand: I install a third-party service and accept its terms myself.',
+      install: 'Install Tailscale', login: 'Sign in to Tailscale',
+      installing: 'Installing Tailscale: {s} s', waiting: 'Waiting for the sign-in in the browser…',
+      failed: 'Tailscale: {p}', away: 'Installing and signing in happen in the Aiko app on the home computer.',
+      download: 'This computer does not install it by itself: download Tailscale from its site.',
+      open: 'Open this address in a browser:',
+    },
+    uk: {
+      h: 'Поза домом',
+      lead: 'Розмовляйте з Aiko з телефона будь-де, а не лише в домашньому Wi-Fi: Tailscale об’єднує домашній комп’ютер і телефон у вашу власну приватну мережу.',
+      on: 'Tailscale увімкнено: телефон дістається цього комп’ютера будь-де як {name}.',
+      signin: 'Tailscale встановлено на домашньому комп’ютері, але вхід не виконано.',
+      missing: 'Tailscale ще не встановлено на домашньому комп’ютері.',
+      s1: 'Створіть безкоштовний акаунт Tailscale (вхід через Google, Apple, Microsoft або GitHub).', s1b: 'Створити акаунт',
+      s2: 'Встановіть Tailscale на домашній комп’ютер.',
+      s3: 'Увійдіть у Tailscale на домашньому комп’ютері з цим акаунтом.',
+      s4: 'Встановіть застосунок Tailscale на телефон або планшет.', s4b: 'Завантажити Tailscale',
+      s5: 'Увійдіть на телефоні в той самий акаунт і увімкніть Tailscale. Далі Aiko сама знайде домашній комп’ютер.',
+      note: 'Tailscale — окремий сервіс компанії Tailscale Inc., а не Aiko. Він об’єднує ваші пристрої у вашу власну приватну мережу, тож телефон дістається домашнього комп’ютера без жодних відкритих портів на роутері; сполучення й шифрування Aiko працюють поверх нього. Діють його власні умови та політика конфіденційності. Aiko лише рекомендує його і не відповідає за нього.',
+      terms: 'Умови використання', privacy: 'Політика конфіденційності',
+      tick: 'Розумію: це сторонній сервіс, його умови я приймаю самостійно.',
+      install: 'Встановити Tailscale', login: 'Увійти в Tailscale',
+      installing: 'Встановлення Tailscale: {s} с', waiting: 'Очікуємо вхід у браузері…',
+      failed: 'Tailscale: {p}', away: 'Встановлення і вхід виконуються в застосунку Aiko на домашньому комп’ютері.',
+      download: 'Цей комп’ютер не встановлює його сам: завантажте Tailscale з його сайту.',
+      open: 'Відкрийте цю адресу в браузері:',
+    },
+    ru: {
+      h: 'Вне дома',
+      lead: 'Разговаривайте с Aiko с телефона где угодно, а не только в домашнем Wi-Fi: Tailscale объединяет домашний компьютер и телефон в вашу собственную частную сеть.',
+      on: 'Tailscale включён: телефон достаёт до этого компьютера где угодно как {name}.',
+      signin: 'Tailscale установлен на домашнем компьютере, но вход не выполнен.',
+      missing: 'Tailscale ещё не установлен на домашнем компьютере.',
+      s1: 'Создайте бесплатный аккаунт Tailscale (вход через Google, Apple, Microsoft или GitHub).', s1b: 'Создать аккаунт',
+      s2: 'Установите Tailscale на домашний компьютер.',
+      s3: 'Войдите в Tailscale на домашнем компьютере с этим аккаунтом.',
+      s4: 'Установите приложение Tailscale на телефон или планшет.', s4b: 'Скачать Tailscale',
+      s5: 'Войдите на телефоне в тот же аккаунт и включите Tailscale. Дальше Aiko сама найдёт домашний компьютер.',
+      note: 'Tailscale — отдельный сервис компании Tailscale Inc., а не Aiko. Он объединяет ваши устройства в вашу собственную частную сеть, так что телефон достаёт до домашнего компьютера без открытых портов на роутере; сопряжение и шифрование Aiko работают поверх него. Действуют его собственные условия и политика конфиденциальности. Aiko только рекомендует его и не отвечает за него.',
+      terms: 'Условия использования', privacy: 'Политика конфиденциальности',
+      tick: 'Понятно: это сторонний сервис, и его условия принимаю я, а не Aiko.',
+      install: 'Установить Tailscale', login: 'Войти в Tailscale',
+      installing: 'Установка Tailscale: {s} с', waiting: 'Ждём вход в браузере…',
+      failed: 'Tailscale: {p}', away: 'Установка и вход выполняются в приложении Aiko на домашнем компьютере.',
+      download: 'Этот компьютер не устанавливает его сам: скачайте Tailscale с его сайта.',
+      open: 'Откройте этот адрес в браузере:',
+    },
+    es: {
+      h: 'Fuera de casa',
+      lead: 'Hable con Aiko desde el teléfono en cualquier lugar, no solo en el wifi de casa: Tailscale une el ordenador de casa y el teléfono en una red privada propia.',
+      on: 'Tailscale está activo: el teléfono llega a este ordenador desde cualquier lugar como {name}.',
+      signin: 'Tailscale está instalado en el ordenador de casa, pero sin iniciar sesión.',
+      missing: 'Tailscale aún no está instalado en el ordenador de casa.',
+      s1: 'Cree una cuenta gratuita de Tailscale (con Google, Apple, Microsoft o GitHub).', s1b: 'Crear una cuenta',
+      s2: 'Instale Tailscale en el ordenador de casa.',
+      s3: 'Inicie sesión en Tailscale en el ordenador de casa con esa cuenta.',
+      s4: 'Instale la app de Tailscale en el teléfono o la tableta.', s4b: 'Descargar Tailscale',
+      s5: 'Inicie sesión en el teléfono con la misma cuenta y active Tailscale. Aiko encontrará el ordenador de casa por sí misma.',
+      note: 'Tailscale es un servicio aparte de Tailscale Inc., no de Aiko. Une sus dispositivos en una red privada propia, así el teléfono llega al ordenador de casa sin abrir nada en el router; el emparejamiento y el cifrado de Aiko siguen por encima. Se aplican sus propias condiciones y política de privacidad. Aiko solo lo recomienda y no es responsable de él.',
+      terms: 'Condiciones del servicio', privacy: 'Política de privacidad',
+      tick: 'Entiendo: instalo un servicio de terceros y acepto sus condiciones por mi cuenta.',
+      install: 'Instalar Tailscale', login: 'Iniciar sesión en Tailscale',
+      installing: 'Instalando Tailscale: {s} s', waiting: 'Esperando el inicio de sesión en el navegador…',
+      failed: 'Tailscale: {p}', away: 'La instalación y el inicio de sesión se hacen en la app de Aiko del ordenador de casa.',
+      download: 'Este ordenador no lo instala por sí mismo: descargue Tailscale desde su sitio.',
+      open: 'Abra esta dirección en un navegador:',
+    },
+    ja: {
+      h: '外出先から',
+      lead: '自宅の Wi-Fi だけでなく、どこからでもスマートフォンで Aiko と話せます。Tailscale が自宅のパソコンとスマートフォンを自分だけのプライベートネットワークでつなぎます。',
+      on: 'Tailscale はオンです。スマートフォンはどこからでも {name} としてこのパソコンにつながります。',
+      signin: '自宅のパソコンに Tailscale はインストール済みですが、サインインしていません。',
+      missing: '自宅のパソコンにまだ Tailscale がインストールされていません。',
+      s1: 'Tailscale の無料アカウントを作成してください（Google、Apple、Microsoft、GitHub でサインイン）。', s1b: 'アカウントを作成',
+      s2: '自宅のパソコンに Tailscale をインストールしてください。',
+      s3: 'そのアカウントで自宅のパソコンの Tailscale にサインインしてください。',
+      s4: 'スマートフォンまたはタブレットに Tailscale アプリをインストールしてください。', s4b: 'Tailscale をダウンロード',
+      s5: 'スマートフォンで同じアカウントにサインインし、Tailscale をオンにしてください。あとは Aiko が自宅のパソコンを自動で見つけます。',
+      note: 'Tailscale は Aiko ではなく Tailscale Inc. の別のサービスです。お使いのデバイスを自分だけのプライベートネットワークでつなぐため、ルーターで何も開けずにスマートフォンから自宅のパソコンに届きます。Aiko のペアリングと暗号化はその上でそのまま使われます。Tailscale 自身の利用規約とプライバシーポリシーが適用されます。Aiko は推奨するだけで、責任は負いません。',
+      terms: '利用規約', privacy: 'プライバシーポリシー',
+      tick: '了解しました：第三者のサービスをインストールし、その規約に自分で同意します。',
+      install: 'Tailscale をインストール', login: 'Tailscale にサインイン',
+      installing: 'Tailscale をインストール中：{s} 秒', waiting: 'ブラウザでのサインインを待っています…',
+      failed: 'Tailscale：{p}', away: 'インストールとサインインは自宅のパソコンの Aiko アプリで行います。',
+      download: 'このパソコンは自動でインストールできません。サイトから Tailscale をダウンロードしてください。',
+      open: 'このアドレスをブラウザで開いてください：',
+    },
+  };
+  const LINKS = {
+    signup: 'https://login.tailscale.com/start',
+    terms: 'https://tailscale.com/legal/terms',
+    privacy: 'https://tailscale.com/privacy-policy',
+    download: 'https://tailscale.com/download',
+  };
+  const lang = (window.aiko && aiko.lang) in T ? aiko.lang : 'en';
+  const t = T[lang];
+  const say = (text, values) => text.replace(/\{(\w+)\}/g, (_, k) => (values && k in values ? values[k] : ''));
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+  let understood = false;
+  let state = null;
+  let problem = '';
+  let opened = null;
+
+  // An older app has no aiko.open: the address is shown to copy instead.
+  function link(label, url) {
+    const b = el('button', 'link', label);
+    b.type = 'button';
+    b.dataset.url = url;
+    b.onclick = () => {
+      if (window.aiko && typeof aiko.open === 'function') aiko.open(url);
+      else { const shown = el('div', 'url', t.open + ' ' + url); b.after(shown); }
+    };
+    return b;
+  }
+
+  async function ask(op) {
+    try {
+      const answer = await aiko.call({ op });
+      if (answer.problem === 'home-only') problem = t.away;
+      else if (answer.download && op === 'install') { problem = t.download; window.aiko && aiko.open && aiko.open(answer.download); }
+      else { state = answer; problem = ''; }
+    } catch (e) { problem = String(e && e.message || e); }
+    render();
+  }
+
+  function render() {
+    $('h').textContent = t.h;
+    $('lead').textContent = t.lead;
+    if (!state) return;
+    const job = state.job;
+    const running = job && job.state === 'running';
+    const now = state.running ? 'on' : state.installed ? 'signin' : 'missing';
+    const box = $('state');
+    box.replaceChildren();
+    box.append(el('div', now === 'on' ? 'ok' : '', now === 'on' ? say(t.on, { name: state.name || (state.addresses || [])[0] || '' }) : t[now]));
+    if (running) box.append(el('div', 'muted', job.action === 'install' ? say(t.installing, { s: job.elapsed_secs }) : t.waiting));
+    if (job && job.state === 'failed') box.append(el('div', 'error', say(t.failed, { p: job.problem || '' })));
+    if (problem) box.append(el('div', 'error', problem));
+    if (!state.here && now !== 'on') box.append(el('div', 'muted', t.away));
+
+    const steps = [
+      [t.s1, state.running, [t.s1b, LINKS.signup]],
+      [t.s2, state.installed],
+      [t.s3, state.running],
+      [t.s4, false, [t.s4b, LINKS.download]],
+      [t.s5, false],
+    ];
+    const list = $('steps');
+    list.replaceChildren();
+    for (const [text, done, more] of steps) {
+      const li = el('li', done ? 'done' : '', text);
+      if (more) { li.append(' '); li.append(link(more[0], more[1])); }
+      list.append(li);
+    }
+
+    const note = $('note');
+    note.replaceChildren(el('p', 'muted', t.note));
+    note.querySelector('p').append(' ', link(t.terms, LINKS.terms), ' ', link(t.privacy, LINKS.privacy));
+
+    const actions = $('actions');
+    actions.replaceChildren();
+    if (!state.here || running || now === 'on') return;
+    if (now === 'missing') {
+      const label = el('label', 'tick');
+      const box2 = document.createElement('input');
+      box2.type = 'checkbox';
+      box2.id = 'understood';
+      box2.checked = understood;
+      box2.onchange = () => { understood = box2.checked; render(); };
+      label.append(box2, el('span', '', t.tick));
+      actions.append(label);
+    }
+    const go = el('button', 'button', now === 'missing' ? t.install : t.login);
+    go.type = 'button';
+    go.id = 'go';
+    go.disabled = now === 'missing' && !understood;
+    go.onclick = () => ask(now === 'missing' ? 'install' : 'login');
+    actions.append(go);
+  }
+
+  // The sign-in page opens by itself, once; the state refreshes while a job runs.
+  setInterval(() => {
+    const job = state && state.job;
+    if (job && job.state === 'running') {
+      if (job.login_url && opened !== job.login_url && window.aiko && aiko.open) { opened = job.login_url; aiko.open(job.login_url); }
+      ask('state');
+    }
+  }, 3000);
+  render();
+  ask('state');
+</script>
+</body>
+</html>
