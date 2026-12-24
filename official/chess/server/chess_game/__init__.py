@@ -473,6 +473,20 @@ CHAT_CHANCE = 0.5
 # Seconds the board takes to show the moves with walking on, so she speaks
 # about a move once it has been seen.
 SHOW_S = {True: 5.0, False: 1.5}
+# How long her reply takes to be heard: news of a move she chose is told this
+# much earlier, so her line lands with the move, not 6-8 s after it (D166/D167).
+LEAD_S = 3.0
+# Asked of her after a move she chose herself: the move and the idea behind it.
+PLAN_ASK = (
+    " Say it now, with the move: in one short line, what you did and the idea of your plan,"
+    " in your own character."
+)
+
+
+def news_delay(*, walk: bool, planned: bool) -> float:
+    """How long to wait before telling her of the moves: the board shows them first."""
+    show = SHOW_S[walk]
+    return max(0.0, show - LEAD_S) if planned else show
 
 _settings: dict = {"walk": True, "sound": True, "bar": True}
 # A swing of the bar this big (points of white's share) in one exchange is worth a word.
@@ -661,12 +675,14 @@ def board_news(
     if now:
         # Every line she hears carries where the game stands, so she never guesses the material.
         lines.append(f"Now: {now}")
-    speak = worth or rng.random() < CHAT_CHANCE
-    ask = (
-        " React the way you would at a real board, in your own character, in one short line."
-        if speak
-        else " Just keep it in mind; no need to answer."
-    )
+    planned = bool(plan and not result)
+    speak = worth or planned or rng.random() < CHAT_CHANCE
+    if planned:
+        ask = PLAN_ASK
+    elif speak:
+        ask = " React the way you would at a real board, in your own character, in one short line."
+    else:
+        ask = " Just keep it in mind; no need to answer."
     return "On the 3D chess board: " + " ".join(lines) + ask + " " + NO_SQUARES + NO_GENDER, speak
 
 
@@ -795,7 +811,10 @@ async def _answer_on_board(board: Board, before: int, was: int | None) -> None:
         now=now_words,
         why=result_for_her() if _state["result"] else "",
     )
-    await _tell_her(text, speak=speak, delay_s=SHOW_S[bool(_settings["walk"])])
+    planned = bool(hers and _state["plan"] and not _state["result"])
+    await _tell_her(
+        text, speak=speak, delay_s=news_delay(walk=bool(_settings["walk"]), planned=planned)
+    )
 
 
 def _her_share(board: Board) -> int:
