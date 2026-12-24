@@ -1,0 +1,23 @@
+{
+  "schema": "aiko.registry.version/1",
+  "id": "cities",
+  "version": "1.0.5",
+  "published_at": "2026-12-24T19:39:34Z",
+  "review": "reviewed",
+  "release": {
+    "repo": "LastDragonb0rn/aiko-plugins",
+    "tag": "cities-v1.0.5",
+    "commit": "0fdf121e649a61642a93021e4b8459946a8484e7"
+  },
+  "artifact": {
+    "url": "https://github.com/LastDragonb0rn/aiko-plugins/releases/download/cities-v1.0.5/cities-1.0.5.aiko",
+    "sha256": "9992110ffd9249b5f4dfe99f0e810413e9461b7f045bd84ed362b0d07ed8b669",
+    "size": 3764
+  },
+  "aiko_api": ">=1.10,<2.0",
+  "kind": "code",
+  "experimental": false,
+  "device": false,
+  "permissions": {},
+  "findings": []
+}
