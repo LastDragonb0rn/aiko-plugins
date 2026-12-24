@@ -187,6 +187,26 @@ shared workflow, with tags `<id>-v<version>`. Bump `version` in a plugin's
 `plugin.toml` and merge: the workflow releases every official plugin whose
 version is not listed yet, writes the listings and publishes the index.
 
+### Versions
+
+Official plugins move by small steps (owner's rule, 2026-12-24):
+
+- **Patch** (`2.1.4` → `2.1.5`) for every change: fixes, wording, tuning,
+  small additions. This is the default.
+- **Minor** (`2.1.4` → `2.2.0`) only for a new feature people will notice,
+  and rarely.
+- **Major** is never raised without the owner's own yes.
+- One step per release: no skipped numbers, and versions are plain `X.Y.Z`.
+  There are no pre-release or "stage" versions: Core's store offers the
+  highest listed release to everyone, so `2.1.5rc1` would reach every user,
+  not only the test Core. A change is tried on the test Core as an ordinary
+  patch release, and a fix after that check is the next patch.
+- A released number is never reused or rolled back (Core would not see it as
+  an update).
+
+[`tests/test_versions.py`](tests/test_versions.py) fails on a version that is
+not one small step above the highest listed one.
+
 Their tests import Aiko's plugin SDK, so they run from a Core checkout:
 
 ```bash
