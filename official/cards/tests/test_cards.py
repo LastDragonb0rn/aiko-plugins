@@ -453,5 +453,10 @@ def test_cards_are_named_in_words_not_codes():
     assert cards.card_words("Kc") == "the king of clubs"
     assert cards.card_words("6s") == "the six of spades"
     said = cards.describe_move("durak", {"action": "attack", "card": "Qd"})
-    assert said == "put the queen of diamonds on the table" and "Qd" not in said
+    assert said == "attacked with the queen of diamonds" and "Qd" not in said
     assert cards.describe_move("durak", {"action": "defend", "card": "As"}).endswith("the ace of spades")
+
+
+def test_her_own_attack_reads_as_hers():
+    """CD15, live 2026-12-24: «Десятка пиковая, ну ты и давишь» about her own card."""
+    assert cards.describe_move("durak", {"action": "attack", "card": "Ts"}) == "attacked with the ten of spades"
