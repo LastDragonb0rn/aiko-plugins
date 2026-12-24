@@ -444,3 +444,14 @@ def test_she_hears_no_score_of_a_game_at_a_friends_table():
     run(room.call({"op": "news", "host": "Паша", "event": "game", "outcome": "you won"}))
     run(room.settled())
     assert "Now:" not in ctx.told[-1]
+
+
+def test_cards_are_named_in_words_not_codes():
+    """aisuka D219/D220 live 2026-12-24: «Кд уже лёг на Тип», «Th», «Kc» read out:
+    she was told card codes. What she hears names the cards."""
+    assert cards.card_words("Th") == "the ten of hearts"
+    assert cards.card_words("Kc") == "the king of clubs"
+    assert cards.card_words("6s") == "the six of spades"
+    said = cards.describe_move("durak", {"action": "attack", "card": "Qd"})
+    assert said == "put the queen of diamonds on the table" and "Qd" not in said
+    assert cards.describe_move("durak", {"action": "defend", "card": "As"}).endswith("the ace of spades")
