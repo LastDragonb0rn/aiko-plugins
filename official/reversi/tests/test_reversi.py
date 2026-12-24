@@ -305,3 +305,8 @@ def test_a_finished_game_is_kept_for_the_ratings():
     ((name, players),) = ctx.kept
     by_role = {p["role"]: p["outcome"] for p in players}
     assert by_role["owner"] == "win" and by_role["her"] == "win" and by_role["friend"] == "loss"
+
+
+def test_her_plan_may_be_said_because_nothing_is_hidden():
+    """aisuka D220: only a game with nothing hidden hands her plan to speak."""
+    assert rv.ReversiGame.open_information is True
