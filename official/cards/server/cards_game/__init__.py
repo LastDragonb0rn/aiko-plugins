@@ -43,6 +43,21 @@ REACT = "React the way you would at a real card table, in your own character, in
 _ctx: PluginContext | None = None
 
 
+SUIT_NAMES = {"s": "spades", "h": "hearts", "d": "diamonds", "c": "clubs"}
+RANK_NAMES = {
+    "2": "two", "3": "three", "4": "four", "5": "five", "6": "six", "7": "seven",
+    "8": "eight", "9": "nine", "T": "ten", "J": "jack", "Q": "queen", "K": "king", "A": "ace",
+}
+
+
+def card_words(card: str) -> str:
+    """ "Th" -> "the ten of hearts": codes read aloud came out as «Тип» (aisuka D220)."""
+    text = str(card or "")
+    if len(text) != 2 or text[0] not in RANK_NAMES or text[1] not in SUIT_NAMES:
+        return text
+    return f"the {RANK_NAMES[text[0]]} of {SUIT_NAMES[text[1]]}"
+
+
 def describe_move(game: str, move: dict) -> str:
     action = move.get("action", "")
     if game == "poker":
@@ -53,14 +68,11 @@ def describe_move(game: str, move: dict) -> str:
             "raise": f"raised to {move.get('amount', 0)} chips",
         }.get(action, action)
     return {
-        "attack": f"put {move.get('card', '')} on the table",
-        "defend": f"beat a card with {move.get('card', '')}",
+        "attack": f"put {card_words(move.get('card', ''))} on the table",
+        "defend": f"beat a card with {card_words(move.get('card', ''))}",
         "take": "took the cards",
         "pass": "said «бито» (passed)",
     }.get(action, action)
-
-
-SUIT_NAMES = {"s": "spades", "h": "hearts", "d": "diamonds", "c": "clubs"}
 
 
 def plural(n: int, word: str) -> str:
@@ -180,7 +192,7 @@ class Poker(SeesTheTable, TableGame):
 
         parts = ["Chips (not counting the pot): " + "; ".join(state(p) for p in order) + "."]
         if e.in_progress:
-            board = " ".join(e.board) if e.board else "no cards yet"
+            board = ", ".join(card_words(c) for c in e.board) if e.board else "no cards yet"
             parts.append(f"Hand {e.hand_no}, {e.street}: on the board {board}; the pot is {plural(e.pot(), 'chip')}.")
             if e.current_bet:
                 parts.append(f"The bet this street is {e.current_bet}.")
@@ -299,7 +311,7 @@ class DurakGame(SeesTheTable, TableGame):
         trump = SUIT_NAMES.get(e.trump, e.trump)
         if e.deck:
             parts.append(
-                f"Trumps are {trump} ({e.trump_card} lies under the deck). "
+                f"Trumps are {trump} ({card_words(e.trump_card)} lies under the deck). "
                 f"The deck has {plural(len(e.deck), 'card')} left; {len(e.discard)} in the discard."
             )
         else:
@@ -310,7 +322,8 @@ class DurakGame(SeesTheTable, TableGame):
             return " ".join(parts)
         bout = []
         for pair in e.table:
-            bout.append(f"{pair.attack} beaten by {pair.defend}" if pair.defend else f"{pair.attack} not beaten yet")
+            attack = card_words(pair.attack)
+            bout.append(f"{attack} beaten by {card_words(pair.defend)}" if pair.defend else f"{attack} not beaten yet")
         attacker, defender = self.who(seat, e.attacker), self.who(seat, e.defender)
         parts.append(f"{attacker[:1].upper() + attacker[1:]} attack{'' if attacker == 'you' else 's'}, {defender} defend{'' if defender == 'you' else 's'}.")
         if bout:
