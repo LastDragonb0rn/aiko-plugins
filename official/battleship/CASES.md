@@ -22,3 +22,4 @@ and, where code can check it, a failing test in `tests/` first.
 | BS12 | Result is kept | Finish a game (sandbox Core only) | The People card's Games tab and the lobby score count it | phone | SANDBOX ONLY: writes a result |
 | BS13 | Placing ships | Auto-place, then drag one ship | Ships never touch; labels never cover the sea | phone, tablet | safe |
 | BS14 | Two seas on a phone | Open on a phone | The seas stack and both fit; aim and Fire reachable with a thumb | phone | safe |
+| BS15 | She knows what each shot did | Play 6+ shots with her in a conversation (sandbox Core): hits, a sunk ship, misses | What she says about her shots and yours matches the board: a hit is a hit, a miss a miss. Live check 2026-12-24 on develop (aisuka D219): «три мимо» after a hit, a sunk ship and one miss; she was told only the cells |

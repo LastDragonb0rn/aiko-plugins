@@ -287,3 +287,12 @@ def test_she_knows_how_the_battle_stands_in_every_line_and_when_asked():
         assert "8 of 10 ships afloat" in params.value["situation"]
 
     asyncio.run(go())
+
+
+def test_she_hears_whether_each_shot_hit():
+    """aisuka D219 live 2026-12-24: she was told only the cells she fired at
+    and guessed the rest: «три мимо» after a hit, a sunk ship and one miss."""
+    game = bs.Battleship()
+    for result, words in (("miss", "a miss"), ("hit", "a hit"), ("sunk", "sunk a ship")):
+        assert words in game.describe({"action": "fire", "cell": [0, 0], "result": result})
+    assert game.describe({"action": "fire", "cell": [0, 0]}).startswith("fired at")
