@@ -68,7 +68,9 @@ def describe_move(game: str, move: dict) -> str:
             "raise": f"raised to {move.get('amount', 0)} chips",
         }.get(action, action)
     return {
-        "attack": f"put {card_words(move.get('card', ''))} on the table",
+        # "put X on the table" read as the other side's attack: she said
+        # «ну ты и давишь» about her own card (CD15).
+        "attack": f"attacked with {card_words(move.get('card', ''))}",
         "defend": f"beat a card with {card_words(move.get('card', ''))}",
         "take": "took the cards",
         "pass": "said «бито» (passed)",

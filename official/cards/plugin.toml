@@ -3,7 +3,7 @@
 [plugin]
 id = "cards"
 name = "Cards"
-version = "1.3.6"
+version = "1.3.7"
 author = "aiko"
 description = "Poker and durak at one table with friends and companions: friends join from their own Aiko app over the home network or Hamachi, alone or with their companion. Play chips only."
 aiko_api = ">=1.21,<2.0"

@@ -22,3 +22,4 @@ and, where code can check it, a failing test in `tests/` first.
 | CD12 | Result is kept | Finish a game (sandbox Core only) | The People card's Games tab and the lobby score count it | phone | SANDBOX ONLY: writes a result |
 | CD13 | Poker and durak | Pick each game in the lobby | Each deals correctly; her hand is never shown | phone, tablet | safe |
 | CD14 | Cards named in words | Durak and hold'em with her in a conversation (sandbox Core), 5+ of her lines about cards on the table | She names cards as words («десятка червей», «король треф»), never as codes. Live check 2026-12-24 on develop (aisuka D220): «Кд уже лёг на Тип», «Th», «Kc» read out |
+| CD15 | Her own attack is hers | Durak with her in a conversation (sandbox Core), 5 of her attacks | She speaks of her own attacking card as hers, never as the person's pressure. Live check 2026-12-24 (aisuka): «Десятка пиковая, ну ты и давишь» about a card she put down herself, three times |
