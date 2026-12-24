@@ -58,6 +58,8 @@ def plural(n: int, word: str) -> str:
 
 
 class ReversiGame(TableGame):
+    # Everyone sees the whole board: her plan is hers to say with her move (aisuka D220).
+    open_information = True
     name = "reversi"
     min_seats = 2
     max_seats = 4

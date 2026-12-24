@@ -338,3 +338,8 @@ def test_she_hears_no_score_of_a_game_at_a_friends_table():
     asyncio.run(game.call({"op": "news", "host": "Pasha", "event": "game", "outcome": "you won"}))
     asyncio.run(game.settled())
     assert "Now:" not in ctx.told[-1]
+
+
+def test_her_plan_may_be_said_because_nothing_is_hidden():
+    """aisuka D220: only a game with nothing hidden hands her plan to speak."""
+    assert bg.NardyGame.open_information is True
