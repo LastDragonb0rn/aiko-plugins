@@ -1,0 +1,31 @@
+{
+  "schema": "aiko.registry.version/1",
+  "id": "tailscale",
+  "version": "1.0.0",
+  "published_at": "2026-12-24T21:02:45Z",
+  "review": "reviewed",
+  "release": {
+    "repo": "LastDragonb0rn/aiko-plugins",
+    "tag": "tailscale-v1.0.0",
+    "commit": "981623725178872edb6301e6e2915ff5f9cae406"
+  },
+  "artifact": {
+    "url": "https://github.com/LastDragonb0rn/aiko-plugins/releases/download/tailscale-v1.0.0/tailscale-1.0.0.aiko",
+    "sha256": "cf8ea8c7344cc79654cae14ed4e1e955906574e385d9999325caf8b8225cd614",
+    "size": 9877
+  },
+  "aiko_api": ">=1.27,<2.0",
+  "kind": "code",
+  "experimental": false,
+  "device": false,
+  "permissions": {
+    "network": [
+      "tailscale.com",
+      "login.tailscale.com"
+    ]
+  },
+  "findings": [
+    "runs-programs",
+    "undeclared-network"
+  ]
+}
