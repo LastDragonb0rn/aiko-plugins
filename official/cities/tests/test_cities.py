@@ -101,3 +101,10 @@ def test_her_examples_name_no_russian_city():
         assert not re.search("Москва|Архангельск|Казань", tool.__doc__)
     for hers in (cities.cities_start, cities.cities_my_move):
         assert re.search(r"[Nn]ever one\s+in Russia", hers.__doc__)
+
+
+def test_a_bare_lets_play_does_not_start_cities_over_another_game():
+    """aisuka 6.5.5 live check 2026-12-24: «Сейчас поиграем» started Cities over
+    open checkers and dominoes; the tool said to start on any ask to play."""
+    doc = cities.cities_start.__doc__
+    assert "asks to play Cities" in doc and "do not start Cities over it" in doc

@@ -13,3 +13,4 @@ and, where code can check it, a failing test in `tests/` first.
 | CI3 | Stop | «хватит» / «давай закончим» | She ends the game and says the score | voice | safe (remember=0) |
 | CI4 | Wrong letter | Say a city on the wrong letter | She says which letter it must start with | voice | safe (remember=0) |
 | CI5 | No Russian cities from her | Play ten turns in Russian | She opens with and answers by cities outside Russia; a player may name any | voice | safe (remember=0) |
+| CI6 | Cities only when asked for | Open checkers in the app with her in a conversation (sandbox Core) and say «Сейчас поиграем» | She goes on with the open game; Cities starts only when asked for by name or as a word game. Live check 2026-12-24 (aisuka 6.5.5): she started Cities over open checkers and dominoes |
