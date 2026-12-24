@@ -117,6 +117,11 @@ class ReversiGame(TableGame):
     def bot_move(self, view, seat, legal):
         return reversi_move(view, seat, legal, self.rng)
 
+    def label(self, move):
+        # The board's own names, as in what she hears after the move: the
+        # options were 0-based cells and her plan was off by one (aisuka D222).
+        return f"disc on {cell_name(move.get('cell', [0, 0]))}"
+
     def describe(self, move):
         turned = len(self.game.last.get("turned", [])) if self.game else 0
         return f"put a disc on {cell_name(move.get('cell', [0, 0]))} and turned {turned}"
