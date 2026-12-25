@@ -33,17 +33,53 @@ Core, and the table says so (`engine_moved` in `state`).
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import inspect
 import json
+import pickle
 import random
+import re
+import sys
+import time
+from pathlib import Path
 from typing import Any
 
 from .table import HER, OWNER, Seat, Table, caller_id, companion_of
 
 # How often she comments on an ordinary move of her own; big moments always.
 CHAT_CHANCE = 0.35
+# A game nobody has touched for this long was left, not paused: opening it
+# starts a new one instead of going on where nobody remembers (case M363).
+LEFT_AFTER_S = 24 * 3600.0
 # Her moves in a row at most, so a broken rule can never spin forever.
 MAX_HER_MOVES = 60
+
+#: The file in the plugin's data folder that keeps a table across a Core restart:
+#: one per game, since one plugin may hold several (cards: poker and durak).
+KEPT_TABLE = "table-{game}.pickle"
+# What is never kept: Core's handles, locks, tasks, and what is asked anew.
+_NOT_KEPT = frozenset(
+    {"ctx", "rng", "_telling", "_her_turns", "score", "_score_asked", "_resume", "_next_ask"}
+)
+
+
+#: Told to her when a game starts: the people at the table hear her.
+TALK_TO_THEM = (
+    "Speak to the people at the table directly, as «you»; never about them "
+    "in the third person, never as «the opponent»."
+)
+
+
+_SEAT_LABELS = re.compile(r"\b(Host|Guest)\b")
+
+
+def seat_words(text: str) -> str:
+    """Put plain words in place of the unnamed seat labels in what she reads (C121).
+
+    A person with no name sits as "Host" or "Guest"; read aloud as a name she
+    says «Host ведёт по фишкам». She reads "the owner" and "a guest" instead.
+    """
+    return _SEAT_LABELS.sub(lambda m: "the owner" if m.group(1) == "Host" else "a guest", text)
 
 
 class TableGame:
@@ -56,6 +92,19 @@ class TableGame:
     #: How she should react, appended to news she is asked to answer.
     react_hint = (
         "React the way you would at a real game table, in your own character, in one short line."
+    )
+
+    #: True only when every player sees everything (reversi, backgammon): her
+    #: plan is then hers to say with the move. With hidden cards, tiles or
+    #: ships her plan names them, so it is kept for her choices and never
+    #: handed to her to speak (D220: «козырную Kc берегу на защиту»).
+    open_information = False
+
+    #: Asked of her after a move she chose herself: her line comes with the
+    #: move and says the idea behind it (cases D166-D173).
+    plan_ask = (
+        "Say it now, with the move: in one short line, what you did and the idea "
+        "of your plan, in your own character."
     )
 
     #: A few words on the game for her when she chooses a move: the rules in
@@ -80,6 +129,11 @@ class TableGame:
         # The owner against her in this game (SDK 1.26): None until Core answers or on an older Core.
         self.score: dict | None = None
         self._score_asked = False
+        # A table kept from before a Core restart (M333): taken back on the first
+        # call, once the subclass has set up its own fields.
+        self._resume = True
+        # When the table last changed (wall time: it is kept across a restart).
+        self.touched = time.time()
 
     # ---- the rules: a subclass fills these in -----------------------------------------
 
@@ -186,6 +240,10 @@ class TableGame:
 
     # ---- what a caller sees -------------------------------------------------------------
 
+    def _left(self) -> bool:
+        """Whether an unfinished game was left so long ago that it is over for everybody."""
+        return self.playing and time.time() - self.touched > LEFT_AFTER_S
+
     @property
     def playing(self) -> bool:
         return self.on and not self.finished()
@@ -212,7 +270,69 @@ class TableGame:
     def changed(self) -> None:
         """Tell pages to draw again: call after any change outside `call`."""
         self.version += 1
+        self.touched = time.time()
         self._record_if_over()
+        self._keep()
+
+    # ---- the table across a Core restart (M333) ---------------------------------------
+
+    def _kept_file(self) -> Path | None:
+        folder = getattr(self.ctx, "data_dir", None) if self.ctx is not None else None
+        if not isinstance(folder, (str, Path)):
+            return None
+        game = (
+            "".join(c if c.isalnum() else "-" for c in str(self.name).lower()).strip("-") or "game"
+        )
+        return Path(folder) / KEPT_TABLE.format(game=game)
+
+    def _code(self) -> str:
+        """The game's code, as a hash: a table kept by other code (an update) is not restored."""
+        module = sys.modules.get(type(self).__module__)
+        where = getattr(module, "__file__", None)
+        digest = hashlib.sha256(type(self).__qualname__.encode())
+        if where:
+            for path in sorted(Path(where).parent.glob("*.py")):
+                try:
+                    digest.update(path.read_bytes())
+                except OSError:
+                    pass
+        return digest.hexdigest()
+
+    def _keep(self) -> None:
+        """Keep the table (seats, the game, her plans) in the plugin's data folder."""
+        path = self._kept_file()
+        # Not before the kept table was taken back: that would write over it.
+        if path is None or self._resume:
+            return
+        try:
+            kept = {
+                k: v
+                for k, v in vars(self).items()
+                if k not in _NOT_KEPT and not (inspect.isfunction(v) or inspect.ismethod(v))
+            }
+            data = pickle.dumps({"code": self._code(), "table": kept})
+            path.parent.mkdir(parents=True, exist_ok=True)
+            part = path.with_suffix(".part")
+            part.write_bytes(data)
+            part.replace(path)
+        except Exception:  # noqa: BLE001 - a table that cannot be kept still plays
+            pass
+
+    def _restore(self) -> bool:
+        """Take the table kept before a Core restart, when this same code kept it."""
+        path = self._kept_file()
+        if path is None or not path.exists():
+            return False
+        try:
+            saved = pickle.loads(path.read_bytes())
+            if saved.get("code") != self._code():
+                return False
+            # A table kept before `touched` was: as old as its file.
+            self.touched = path.stat().st_mtime
+            vars(self).update(saved["table"])
+        except Exception:  # noqa: BLE001 - a broken file starts a fresh table
+            return False
+        return self.on
 
     def players(self, outcomes: dict[str, str]) -> list[dict]:
         """The seats as `ctx.record_game` wants them, with each seat's outcome."""
@@ -288,6 +408,18 @@ class TableGame:
         op = request.get("op")
         if not self._score_asked:
             await self.load_score()
+        if self._resume:
+            self._resume = False
+            if self._restore() and not self._left():
+                # Back after a Core restart mid-game: her move, if it was hers.
+                await self._play_her()
+        if self._left():
+            # Everybody got up long ago: a clean table, and the score stays.
+            self.table.clear()
+            self.plans = {}
+            self.engine_moved = False
+            self.on = False
+            self.changed()
         if op == "hello":
             return {"companion": companion_of(request)}
         if op == "decide":
@@ -360,7 +492,10 @@ class TableGame:
                     f"A game of {self.name} starts at the owner's table: you and "
                     f"{', '.join(others)}, {len(others) + 1} players."
                 )
-            self.tell(start, True)
+            # She spoke of the owner as «противник … что он предложит» at the
+            # start of durak (night run 2026-12-21, case C120): the people at
+            # the table are spoken to, never about.
+            self.tell(start + " " + TALK_TO_THEM, True)
         await self._play_her()
         return self.state(request)
 
@@ -453,12 +588,18 @@ class TableGame:
         ended, big = self.news()
         lines += ended
         plan = self.plans.get(HER, "")
-        if moves and plan and not self.engine_moved and not ended:
+        planned = bool(
+            self.open_information and moves and plan and not self.engine_moved and not ended
+        )
+        if planned:
             lines.append(f"Your plan, as you chose: {plan}")
+            # The ask goes last, after what the game adds (the score), and in
+            # place of the react hint: she follows the last ask (D221).
+            self._next_ask = self.plan_ask
         if lines:
             self.tell(
                 f"At the {self.name} table: " + " ".join(lines),
-                big or (bool(moves) and self.rng.random() < CHAT_CHANCE),
+                big or planned or (bool(moves) and self.rng.random() < CHAT_CHANCE),
             )
 
     async def _decide(self, request: dict) -> dict:
@@ -499,23 +640,28 @@ class TableGame:
 
     def tell(self, text: str, speak: bool) -> None:
         """Let the companion on this Core know, in the background; quiet when no conversation runs."""
+        ask, self._next_ask = getattr(self, "_next_ask", ""), ""
         if self.ctx is None:
             return
         try:
-            task = asyncio.get_running_loop().create_task(self._tell(text, speak))
+            task = asyncio.get_running_loop().create_task(self._tell(text, speak, ask))
         except RuntimeError:
             return
         self._telling.add(task)
         task.add_done_callback(self._telling.discard)
 
-    async def _tell(self, text: str, speak: bool) -> None:
+    async def _tell(self, text: str, speak: bool, ask: str = "") -> None:
         takes = inspect.signature(self.ctx.publish).parameters
         paced = (
             {"paced": True}
             if "paced" in takes or any(p.kind is p.VAR_KEYWORD for p in takes.values())
             else {}
         )
-        ask = f" {self.react_hint}" if speak else " Just keep it in mind; no need to answer."
+        if ask and speak:
+            ask = f" {ask}"
+        else:
+            ask = f" {self.react_hint}" if speak else " Just keep it in mind; no need to answer."
+        text = seat_words(text)
         try:
             await self.ctx.publish(
                 text + ask, kind=self.name, ttl_s=60, requires_reply=speak, **paced

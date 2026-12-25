@@ -1,0 +1,292 @@
+"""The studio: what `studio.py` needs, put into the plugin's own data folder.
+
+`<data_dir>/studio/` holds a Python environment of its own (made with uv, so
+its packages never meet Core's, and with that Python and uv's cache inside,
+so removing the plugin leaves nothing elsewhere), the source of the singing model at one
+commit, and the models. Every model is pinned by its SHA-256 and a download
+cut off goes on from where it stopped. `ready.json` is written last; without
+it the studio is not there.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import hashlib
+import json
+import os
+import shutil
+import sys
+import zipfile
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+import httpx
+
+HERE = Path(__file__).resolve().parent
+# Raised when an installed studio must be made again.
+EDITION = 1
+PYTHON = "3.11"
+CREATE_NO_WINDOW = 0x08000000
+IDLE_PRIORITY = 0x00000040
+# What the finished studio takes at most, and the room it needs to be made.
+NEEDS_BYTES = 14 * 1024**3
+CUDA_INDEX = "https://download.pytorch.org/whl/cu126"
+
+HUB = "https://huggingface.co"
+# SoulX-Singer, Apache-2.0.
+SOURCE_COMMIT = "81aeb3ae772c70093c3de74dc23c92d983801ae4"
+SOURCE = f"https://codeload.github.com/Soul-AILab/SoulX-Singer/zip/{SOURCE_COMMIT}"
+SOURCE_PARTS = (
+    "LICENSE",
+    "soulxsinger/",
+    "preprocess/tools/f0_extraction.py",
+    "preprocess/tools/vocal_separation/modules/",
+)
+
+
+class SetupError(Exception):
+    """The studio could not be made; the message is a code the page has words for."""
+
+
+@dataclass(frozen=True)
+class Model:
+    path: str
+    url: str
+    size: int
+    sha256: str
+
+
+_WHISPER = f"{HUB}/openai/whisper-base/resolve/e37978b90ca9030d5170a5c07aadb050351a65bb"
+MODELS = (
+    # The singing model, Apache-2.0.
+    Model(
+        "sing.pt",
+        f"{HUB}/Soul-AILab/SoulX-Singer/resolve/ecbb8cd605dcd557e15637b3327230cd933dcad8/model-svc.pt",
+        2793965154,
+        "38e72d9e15be6eef3cc937daaf81421a7b5b546816786530bb9aa346cee5d43c",
+    ),
+    # Voices out of a mix, MIT.
+    Model(
+        "split.ckpt",
+        f"{HUB}/KimberleyJSN/melbandroformer/resolve/ac9b0614ab3cd7f77219e18ba494dfd93956c348/MelBandRoformer.ckpt",
+        913106900,
+        "87201f4d31afb5bc79993230fc49446918425574db48c01c405e44f365c7559e",
+    ),
+    # The notes of a voice (RMVPE), from SoulX-Singer's own set.
+    Model(
+        "notes.pt",
+        f"{HUB}/Soul-AILab/SoulX-Singer-Preprocess/resolve/83dc50289d22a81b1e9998f5b9e111aef7c1fdcd/rmvpe/rmvpe.pt",
+        181184272,
+        "6d62215f4306e3ca278246188607209f09af3dc77ed4232efdd069798c4ec193",
+    ),
+    # The words of a voice (Whisper base), Apache-2.0.
+    Model(
+        "openai/whisper-base/model.safetensors",
+        f"{_WHISPER}/model.safetensors",
+        290403936,
+        "07cadb9f25677c8d50df603e66a98fbd842cce45047139baeb16e6219a1e807b",
+    ),
+    Model(
+        "openai/whisper-base/config.json",
+        f"{_WHISPER}/config.json",
+        1983,
+        "a153c53883a6799b6f056b4a8d1a515c9926d03994682ba88a7616618d7da0c1",
+    ),
+    Model(
+        "openai/whisper-base/preprocessor_config.json",
+        f"{_WHISPER}/preprocessor_config.json",
+        184990,
+        "9b5cd03a36fbb8a627c64d98a5b5b126ead95a77720723944487311f0110b666",
+    ),
+)
+# The share of the work the environment takes; the models are the rest.
+PACKAGES_SHARE = 0.3
+
+Progress = Callable[[float], None]
+
+
+def python_of(studio: Path) -> Path:
+    if sys.platform == "win32":
+        return studio / "venv" / "Scripts" / "python.exe"
+    return studio / "venv" / "bin" / "python"
+
+
+def ready(studio: Path) -> bool:
+    try:
+        made = json.loads((studio / "ready.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return made == {"edition": EDITION} and python_of(studio).is_file()
+
+
+def uv_command() -> str | None:
+    """uv as Core finds it: the desktop app's own, on PATH, or where its installer puts it."""
+    if own := os.environ.get("AIKO_UV"):
+        return own
+    if found := shutil.which("uv"):
+        return found
+    local = Path.home() / ".local" / "bin" / ("uv.exe" if sys.platform == "win32" else "uv")
+    return str(local) if local.is_file() else None
+
+
+# What a child may know of Core's environment: where things are, never a key.
+_ENV = (
+    "PATH", "PATHEXT", "HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "PROGRAMDATA",
+    "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "TEMP", "TMP", "TMPDIR", "LANG",
+    "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy",
+    "SSL_CERT_FILE", "SSL_CERT_DIR",
+)  # fmt: skip
+
+
+def child_env(**more: str) -> dict[str, str]:
+    known = {name: os.environ[name] for name in _ENV if name in os.environ}
+    return {**known, "PYTHONUTF8": "1", **more}
+
+
+async def run_quietly(argv: list[str], **options) -> asyncio.subprocess.Process:
+    """Start a program at the lowest priority, with no window."""
+    if sys.platform == "win32":
+        options["creationflags"] = CREATE_NO_WINDOW | IDLE_PRIORITY
+    elif nice := shutil.which("nice"):
+        argv = [nice, "-n", "19", *argv]
+    return await asyncio.create_subprocess_exec(*argv, stdin=asyncio.subprocess.DEVNULL, **options)
+
+
+async def stop(process: asyncio.subprocess.Process) -> None:
+    if process.returncode is None:
+        with contextlib.suppress(ProcessLookupError):
+            process.kill()
+        await process.wait()
+
+
+def requirements(video_card: bool, platform: str = sys.platform) -> str:
+    """The pinned packages; on Windows PyPI's torch has no CUDA, so it comes from PyTorch's index."""
+    text = (HERE / "requirements.txt").read_text(encoding="utf-8")
+    if platform == "win32" and video_card:
+        lines = [f"{x}+cu126" if x.startswith("torch==") else x for x in text.splitlines()]
+        text = f"--extra-index-url {CUDA_INDEX}\n" + "\n".join(lines) + "\n"
+    return text
+
+
+async def _packages(studio: Path, log: Path) -> None:
+    uv = uv_command()
+    if not uv:
+        raise SetupError("no_uv")
+    wanted = studio / "requirements.txt"
+    wanted.write_text(requirements(shutil.which("nvidia-smi") is not None), encoding="utf-8")
+    steps = [
+        [uv, "venv", "--clear", "--python", PYTHON, str(studio / "venv")],
+        [
+            uv, "pip", "install", "--python", str(python_of(studio)), "--only-binary", ":all:",
+            "--index-strategy", "unsafe-best-match", "-r", str(wanted),
+        ],
+    ]  # fmt: skip
+    env = child_env(
+        UV_NO_PROGRESS="1",
+        UV_CACHE_DIR=str(studio / "cache"),
+        UV_PYTHON_INSTALL_DIR=str(studio / "python"),
+        # Never the computer's own Python: the person may remove it.
+        UV_PYTHON_PREFERENCE="only-managed",
+    )
+    for argv in steps:
+        with log.open("ab") as out:
+            process = await run_quietly(argv, stdout=out, stderr=out, env=env)
+            try:
+                code = await process.wait()
+            finally:
+                await stop(process)
+        if code != 0:
+            raise SetupError("packages")
+    # Several GB, of use only to go on after a failed try.
+    await asyncio.to_thread(shutil.rmtree, studio / "cache", True)
+
+
+def _sha256(path: Path) -> str:
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+async def fetch(client: httpx.AsyncClient, model: Model, to: Path, moved: Progress) -> None:
+    """Download one model, checked; `moved` hears the bytes that are there."""
+    if to.is_file() and to.stat().st_size == model.size:
+        moved(model.size)
+        return
+    to.parent.mkdir(parents=True, exist_ok=True)
+    part = to.with_name(f"{to.name}.part")
+    have = part.stat().st_size if part.is_file() else 0
+    if have > model.size:
+        part.unlink()
+        have = 0
+    if have < model.size:
+        headers = {"Range": f"bytes={have}-"} if have else {}
+        async with client.stream("GET", model.url, headers=headers) as answer:
+            answer.raise_for_status()
+            if have and answer.status_code != 206:
+                have = 0  # the server starts over
+            with part.open("ab" if have else "wb") as out:
+                async for piece in answer.aiter_bytes(1 << 20):
+                    await asyncio.to_thread(out.write, piece)
+                    have += len(piece)
+                    moved(have)
+    if have != model.size or await asyncio.to_thread(_sha256, part) != model.sha256:
+        part.unlink(missing_ok=True)
+        raise SetupError("download")
+    part.replace(to)
+
+
+def unpack_source(archive: Path, to: Path) -> None:
+    """Only the parts the work needs, out of the repository's zip."""
+    shutil.rmtree(to, ignore_errors=True)
+    with zipfile.ZipFile(archive) as packed:
+        for item in packed.infolist():
+            # `SoulX-Singer-<commit>/soulxsinger/...`
+            name = item.filename.partition("/")[2]
+            if item.is_dir() or ".." in name.split("/") or not name.startswith(SOURCE_PARTS):
+                continue
+            target = to / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(packed.read(item))
+    if not (to / "soulxsinger").is_dir():
+        raise SetupError("download")
+
+
+async def install(studio: Path, progress: Progress) -> None:
+    """Make the studio; `progress` hears 0..1."""
+    if ready(studio):
+        return
+    studio.mkdir(parents=True, exist_ok=True)
+    (studio / "ready.json").unlink(missing_ok=True)
+    models = studio / "models"
+    have = sum(p.stat().st_size for p in models.rglob("*") if p.is_file()) if models.is_dir() else 0
+    if shutil.disk_usage(studio).free < NEEDS_BYTES - have:
+        raise SetupError("no_space")
+    progress(0.0)
+    await _packages(studio, studio / "install.log")
+    progress(PACKAGES_SHARE)
+    total, before = sum(m.size for m in MODELS), 0
+    timeout = httpx.Timeout(30.0, read=120.0)
+    try:
+        async with httpx.AsyncClient(follow_redirects=True, timeout=timeout) as client:
+            answer = await client.get(SOURCE)
+            answer.raise_for_status()
+            archive = studio / "source.zip"
+            await asyncio.to_thread(archive.write_bytes, answer.content)
+            await asyncio.to_thread(unpack_source, archive, studio / "source")
+            archive.unlink()
+            for model in MODELS:
+
+                def moved(size: int, start: int = before) -> None:
+                    progress(PACKAGES_SHARE + (1 - PACKAGES_SHARE) * (start + size) / total)
+
+                await fetch(client, model, models / model.path, moved)
+                before += model.size
+    except httpx.HTTPError as e:
+        raise SetupError("download") from e
+    (studio / "ready.json").write_text(json.dumps({"edition": EDITION}), encoding="utf-8")
+
+
+def remove(studio: Path) -> None:
+    (studio / "ready.json").unlink(missing_ok=True)
+    shutil.rmtree(studio, ignore_errors=True)

@@ -60,6 +60,10 @@ events = ["publish"]
 [dependencies]
 plugins = []                    # ids of plugins that must load first
 python = ["humanize==4.11.0"]   # Python packages from PyPI, each pinned, the whole set
+
+[data]                          # names inside ctx.data_dir (SDK 1.28), both optional
+personal = ["library"]          # the person's own files: may stay when the plugin is removed
+cache = ["models"]              # can be downloaded or made again: in no backup
 ```
 
 **Sandbox.** With `sandbox: true` in the plugin's settings (`aiko.yaml` /
@@ -274,7 +278,10 @@ GPU, and a card in the app:
   or `{"en", "uk", "ru"}`.
 - **`add_button(name, label, run)`**: a button on the card; `await run()`
   returns the line the app shows after the press.
-- **`ctx.data_dir`**: `~/.aiko/plugin-data/<id>/`, kept across updates.
+- **`ctx.data_dir`**: `~/.aiko/plugin-data/<id>/`, kept across updates and
+  while the plugin is off, deleted when it is removed (but `[data] personal`,
+  if the person keeps what is theirs). Keep everything there: caches of the
+  programs you start too, or removal cannot find them.
 - **`on_unload(listener)`**: called when Core unloads the plugin (turned
   off, removed, reloaded).
 - **`aiko.sdk.is_owner(params)`**: whether the person behind a tool call is
@@ -302,6 +309,13 @@ SDK 1.8 lets a plugin bring an app of its own into the Aiko app:
   `--ground`, `--panel`, `--line`, `--text`, `--muted`, `--accent`, `--ok`,
   `--danger`. To let her see what happens there, the plugin publishes it
   (a `Sensor` keeps `ctx.publish` working while a conversation runs).
+  `request["from"]["here"]` (SDK 1.27) is True only when the page runs in
+  the app on Core's own PC (a loopback request from the app), never from a
+  phone or a friend: keep anything that changes that PC, such as installing
+  a program, to it (case C168). `aiko.open(url)` asks the app to open an
+  `https://` page in the browser (a sign-up, terms or download page; the
+  frame cannot open anything itself; case D224). An app older than this has
+  no `aiko.open`, so check for it and show the address instead.
 - **Places she can point at** (SDK 1.16): `add_app(..., places={"new_game":
   {"en": "New game", "ru": "Новая партия"}})`, and the same name on the
   element in the page, `<button data-aiko="new_game">`. Asked where to
@@ -363,6 +377,13 @@ SDK 1.8 lets a plugin bring an app of its own into the Aiko app:
   (the default None keeps nothing). The hub shows a person's record at
   `GET /api/hub/games/score?person=<id>` (hers with `?her=1`) and the last
   games at `/api/hub/games/recent`.
+- **A table survives a Core restart**: a `TableGame` keeps its table (the
+  seats, the game, her plans) in `data_dir/table-<game>.pickle` (one file per game) after every change
+  and takes it back on its first call after Core starts again, then plays
+  her move if it was hers. A table kept by other code (the plugin was
+  updated) is not taken back: the game starts fresh. Nor is one nobody
+  touched for a day (`LEFT_AFTER_S`): that game was left. Fields holding Core's
+  handles, locks, tasks and functions are never kept.
 - **The score before and after a game** (SDK 1.26, same permission):
   `await ctx.game_score(game)` returns `{"owner", "her", "draws"}`, the
   owner's games against her in this plugin's `game` (friends left out). A
@@ -380,6 +401,30 @@ walk to a piece, carry it over their heads and set it down, cheer after a
 capture, and an "Animations" switch makes pieces hop across instead. She is
 told every move, but asked to speak only about checks, big captures, the end
 of a game and now and then an ordinary move.
+
+SDK 1.28 is for plugins that work on the person's files, and for singing
+(roadmap E24, the official `singing` plugin uses all of it):
+
+- **A file from the page**: `const sent = await aiko.send(file)` in the page
+  gives `{file, name, size}` (200 MB at most); pass `sent.file` to your
+  plugin with `aiko.call` and take the path with `ctx.received(name)`. Move
+  or delete it: what is left is deleted after a day. `aiko.close()` closes a
+  page that lies over another screen.
+- **`await ctx.open_app(params, app_id, place="", words="")`** in a tool opens
+  the plugin's own page in the app the person talks from, with one of its
+  `places` lit up. `{"opened": True}`, or `{"error": ...}` where there is no
+  app (Discord, a speaker): then she says the way in words.
+- **`add_app(..., shelf="songs")`** puts the page on the Songs screen, first
+  in the list of songs, instead of the Apps list. The app shows songs only
+  while some plugin that is on has a page there.
+- **`ctx.songs`** (`[permissions] songs = ["sing"]`): `await sing(params,
+  song="")` and `await stop(params)` from a tool; `voice()`, the current
+  character's voice with a calm sample of it; `knows(title, artist,
+  voice=...)`; `add(path, title=..., artist=..., voice=...)` puts a finished
+  recording into her library and never replaces one; `learning([...])` shows
+  songs on their way in the list. A song file sent in the app's chat goes to
+  the page's plugin, and she is told its name for `ctx.received`. Core only,
+  not in the sandbox.
 
 SDK 1.10 is for voice party games she hosts (roadmap E18):
 
@@ -598,12 +643,17 @@ Controls the PC, Other, each with its count), "Verified only" and an order
 - **A link** is any https address of a `.aiko` file. Core downloads it and
   the app shows who signed it and what it asks for; pressing Install installs
   those same bytes (Core checks the hash it showed) and turns it on.
-- **Remove** deletes a plugin from `~/.aiko/plugins/` with its settings.
+- **Remove** deletes a plugin from `~/.aiko/plugins/` with everything it
+  brought: settings, `ctx.data_dir`, Python packages, jobs, its part and data
+  on the app's PC, pods it left running. `GET plugins/{id}/removal` says how
+  much goes and what is the person's own; `DELETE plugins/{id}?keep=true` (the
+  default) leaves the latter. Turning a plugin off deletes nothing.
   Plugins that ship with Aiko can only be turned off.
 
 Routes, all under `/api/hub` and behind the hub token: `GET plugins/store`,
 `POST plugins/store/{id}/install`, `POST plugins/link/inspect`,
-`POST plugins/link/install`, `DELETE plugins/{id}`,
+`POST plugins/link/install`, `GET plugins/{id}/removal`,
+`DELETE plugins/{id}?keep=`,
 `POST plugins/{id}/buttons/{name}`. `GET plugins` gives each plugin's
 `experimental`, `live` (its status line), `buttons` and `device` (whether its
 PC part is connected, and that part's line).

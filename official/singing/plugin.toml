@@ -1,0 +1,22 @@
+# An official plugin of the Aiko plugin registry (LastDragonb0rn/aiko-plugins).
+
+[plugin]
+id = "singing"
+name = "Singing"
+version = "1.0.0"
+author = "aiko"
+description = "She sings in her own voice: the songs, the player, and learning a new one from your own file. Nothing leaves your computer."
+aiko_api = ">=1.28,<2.0"
+kind = "code"
+
+[entry]
+server = "singing:register"
+
+[permissions]
+songs = ["sing"]
+# The singing models, their source and the Python packages, once, when asked on the page.
+network = ["huggingface.co", "codeload.github.com", "pypi.org", "files.pythonhosted.org", "download.pytorch.org", "github.com"]
+
+[data]
+# Can be downloaded or made again: in no backup.
+cache = ["studio", "work"]

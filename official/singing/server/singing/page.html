@@ -1,0 +1,275 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 4px 16px 24px; font: 15px/1.45 system-ui, sans-serif; background: var(--ground); color: var(--text); }
+  main { display: grid; gap: 14px; max-width: 560px; margin: 0 auto; }
+  p { margin: 0; }
+  h2 { font-size: 15px; margin: 0; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .bad { color: var(--danger); font-size: 14px; }
+  .good { color: var(--ok); font-size: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px; display: grid; gap: 12px; }
+  button { font: 600 15px/20px inherit; font-family: inherit; min-height: 48px; border-radius: 24px; border: 1px solid var(--line); background: transparent; color: var(--text); padding: 0 20px; cursor: pointer; }
+  button.main { background: var(--accent); color: var(--ground); border-color: transparent; }
+  button.text { border-color: transparent; color: var(--muted); font-weight: 500; }
+  button:active { opacity: .75; }
+  button:disabled { opacity: .5; cursor: default; }
+  button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+  input[type=text] { height: 48px; border-radius: 14px; border: 1px solid var(--line); background: var(--ground); color: var(--text); font: 16px system-ui, sans-serif; padding: 0 14px; width: 100%; }
+  progress { appearance: none; width: 100%; height: 6px; border: 0; border-radius: 3px; background: var(--line); overflow: hidden; }
+  progress::-webkit-progress-bar { background: var(--line); }
+  progress::-webkit-progress-value { background: var(--accent); }
+  progress::-moz-progress-bar { background: var(--accent); }
+  summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; border-radius: 14px; color: var(--muted); }
+  summary::-webkit-details-marker { display: none; }
+  summary { justify-content: space-between; }
+  summary::after { content: ''; width: 8px; height: 8px; margin-right: 6px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  details[open] summary::after { transform: rotate(-135deg); }
+  .set { display: grid; gap: 8px; padding: 6px 0 12px; }
+  .choices { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+  .choices button { padding: 0 10px; font-weight: 500; }
+  .choices button[aria-pressed=true] { background: var(--accent); color: var(--ground); border-color: transparent; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main id="main"></main>
+<input type="file" id="file" accept="audio/*,.mp3,.m4a,.flac,.wav,.ogg,.opus" hidden>
+<script>
+  // No word here says «she» or «he»: the character may be either.
+  const T = {
+    en: {
+      intro: 'Choose a song file. The voice in it is replaced with your companion’s own, and the song appears in the list. It takes about half an hour or more, in the background.',
+      pick: 'Choose a song file', sending: 'Reading the file…', title: 'Song', artist: 'Artist', learn: 'Learn it', other: 'Another file',
+      private: 'The song stays on your computer. Use songs you have the right to.',
+      setup: 'First, the singing models', setupText: 'About 10 GB is downloaded to the computer once. After that no internet is needed.', install: 'Download',
+      installing: 'Downloading: {n}%', preparing: 'Getting ready…', stop: 'Stop', meanwhile: 'You can already choose a song: it starts by itself after the download.',
+      added: '«{t}» is in the queue. You can close this window.', done: 'To the songs', more: 'One more song', failed: 'Could not learn',
+      settings: 'Settings', when: 'When to work', now: 'At once', night: 'At night, 1:00–8:00', device: 'What to work on', cpu: 'Processor', cuda: 'NVIDIA video card',
+      cardHint: 'The card needs at least 4 GB of free memory; without it the processor does the work.', tell: 'Tell me when a song is ready', yes: 'Yes', no: 'No',
+      remove: 'Remove the models', removeText: 'Frees about 10 GB. The learned songs stay.', sure: 'Yes, remove', keep: 'Keep',
+      e: { bad_file: 'This file could not be read as a song.', too_long: 'The song is longer than 8 minutes.', too_short: 'The song is shorter than 20 seconds.', no_title: 'Write the name of the song.',
+        no_own_voice: 'This character has no voice of its own to sing with.', too_many: 'Ten songs are waiting already. Add this one later.', known: 'This song is known or being learned already.',
+        no_voice: 'No singing was found in the song.', no_uv: 'The package installer (uv) is missing on the computer. Reinstall Aiko and try again.', packages: 'The programs could not be installed. Check the internet and try again.',
+        download: 'The download was cut off. Try again: it goes on from where it stopped.', no_space: 'Not enough space: about 14 GB must be free on the disk.', busy: 'The models are in use now. Try again when the song is ready.',
+        too_big: 'The file could not be sent. It may be larger than 200 MB.', failed: 'Something went wrong. Try again.' },
+    },
+    uk: {
+      intro: 'Виберіть файл пісні. Голос у ній заміниться на голос вашого персонажа, і пісня з’явиться у списку. Це триває пів години або довше, у фоні.',
+      pick: 'Вибрати файл пісні', sending: 'Читаю файл…', title: 'Пісня', artist: 'Виконавець', learn: 'Вивчити', other: 'Інший файл',
+      private: 'Пісня залишається на вашому комп’ютері. Беріть пісні, на які маєте право.',
+      setup: 'Спершу моделі для співу', setupText: 'На комп’ютер один раз завантажиться близько 10 ГБ. Далі інтернет не потрібен.', install: 'Завантажити',
+      installing: 'Завантаження: {n}%', preparing: 'Готуюся…', stop: 'Зупинити', meanwhile: 'Пісню можна вибрати вже зараз: робота почнеться сама після завантаження.',
+      added: '«{t}» у черзі. Це вікно можна закрити.', done: 'До пісень', more: 'Ще одну пісню', failed: 'Не вдалося вивчити',
+      settings: 'Налаштування', when: 'Коли працювати', now: 'Одразу', night: 'Вночі, 1:00–8:00', device: 'На чому працювати', cpu: 'Процесор', cuda: 'Відеокарта NVIDIA',
+      cardHint: 'Відеокарті треба щонайменше 4 ГБ вільної пам’яті; інакше працюватиме процесор.', tell: 'Сказати, коли пісня готова', yes: 'Так', no: 'Ні',
+      remove: 'Видалити моделі', removeText: 'Звільнить близько 10 ГБ. Вивчені пісні залишаться.', sure: 'Так, видалити', keep: 'Залишити',
+      e: { bad_file: 'Цей файл не вдалося прочитати як пісню.', too_long: 'Пісня довша за 8 хвилин.', too_short: 'Пісня коротша за 20 секунд.', no_title: 'Напишіть назву пісні.',
+        no_own_voice: 'У цього персонажа немає власного голосу для співу.', too_many: 'У черзі вже десять пісень. Додайте цю пізніше.', known: 'Ця пісня вже вивчена або вивчається.',
+        no_voice: 'У пісні не знайшлося співу.', no_uv: 'На комп’ютері бракує встановлювача пакетів (uv). Перевстановіть Aiko і спробуйте ще раз.', packages: 'Програми не встановилися. Перевірте інтернет і спробуйте ще раз.',
+        download: 'Завантаження обірвалося. Спробуйте ще раз: воно продовжиться з того самого місця.', no_space: 'Бракує місця: на диску має бути вільно близько 14 ГБ.', busy: 'Моделі зараз працюють. Спробуйте, коли пісня буде готова.',
+        too_big: 'Файл не вдалося надіслати. Можливо, він більший за 200 МБ.', failed: 'Щось пішло не так. Спробуйте ще раз.' },
+    },
+    ru: {
+      intro: 'Выберите файл песни. Голос в ней заменится на голос вашего персонажа, и песня появится в списке. Это занимает полчаса или дольше, в фоне.',
+      pick: 'Выбрать файл песни', sending: 'Читаю файл…', title: 'Песня', artist: 'Исполнитель', learn: 'Выучить', other: 'Другой файл',
+      private: 'Песня остаётся на вашем компьютере. Берите песни, на которые у вас есть право.',
+      setup: 'Сначала модели для пения', setupText: 'На компьютер один раз скачается около 10 ГБ. Дальше интернет не нужен.', install: 'Скачать',
+      installing: 'Скачивание: {n}%', preparing: 'Готовлюсь…', stop: 'Остановить', meanwhile: 'Песню можно выбрать уже сейчас: работа начнётся сама после скачивания.',
+      added: '«{t}» в очереди. Это окно можно закрыть.', done: 'К песням', more: 'Ещё одну песню', failed: 'Не получилось выучить',
+      settings: 'Настройки', when: 'Когда работать', now: 'Сразу', night: 'Ночью, 1:00–8:00', device: 'На чём работать', cpu: 'Процессор', cuda: 'Видеокарта NVIDIA',
+      cardHint: 'Видеокарте нужно не меньше 4 ГБ свободной памяти; иначе работать будет процессор.', tell: 'Сказать, когда песня готова', yes: 'Да', no: 'Нет',
+      remove: 'Удалить модели', removeText: 'Освободит около 10 ГБ. Выученные песни останутся.', sure: 'Да, удалить', keep: 'Оставить',
+      e: { bad_file: 'Этот файл не удалось прочитать как песню.', too_long: 'Песня длиннее 8 минут.', too_short: 'Песня короче 20 секунд.', no_title: 'Напишите название песни.',
+        no_own_voice: 'У этого персонажа нет своего голоса для пения.', too_many: 'В очереди уже десять песен. Добавьте эту позже.', known: 'Эта песня уже выучена или учится.',
+        no_voice: 'В песне не нашлось пения.', no_uv: 'На компьютере нет установщика пакетов (uv). Переустановите Aiko и попробуйте ещё раз.', packages: 'Программы не установились. Проверьте интернет и попробуйте ещё раз.',
+        download: 'Скачивание оборвалось. Попробуйте ещё раз: оно продолжится с того же места.', no_space: 'Не хватает места: на диске должно быть свободно около 14 ГБ.', busy: 'Модели сейчас работают. Попробуйте, когда песня будет готова.',
+        too_big: 'Файл не удалось отправить. Возможно, он больше 200 МБ.', failed: 'Что-то пошло не так. Попробуйте ещё раз.' },
+    },
+    es: {
+      intro: 'Elija el archivo de una canción. La voz se cambia por la de su personaje y la canción aparece en la lista. Tarda media hora o más, en segundo plano.',
+      pick: 'Elegir un archivo', sending: 'Leyendo el archivo…', title: 'Canción', artist: 'Artista', learn: 'Aprender', other: 'Otro archivo',
+      private: 'La canción se queda en su ordenador. Use canciones sobre las que tenga derecho.',
+      setup: 'Primero, los modelos de canto', setupText: 'Se descargan unos 10 GB al ordenador una sola vez. Después no hace falta internet.', install: 'Descargar',
+      installing: 'Descargando: {n} %', preparing: 'Preparando…', stop: 'Detener', meanwhile: 'Ya puede elegir una canción: el trabajo empieza solo después de la descarga.',
+      added: '«{t}» está en la cola. Puede cerrar esta ventana.', done: 'A las canciones', more: 'Otra canción', failed: 'No se pudo aprender',
+      settings: 'Ajustes', when: 'Cuándo trabajar', now: 'Enseguida', night: 'De noche, 1:00–8:00', device: 'Con qué trabajar', cpu: 'Procesador', cuda: 'Tarjeta NVIDIA',
+      cardHint: 'La tarjeta necesita al menos 4 GB de memoria libre; si no, trabaja el procesador.', tell: 'Avisarme cuando la canción esté lista', yes: 'Sí', no: 'No',
+      remove: 'Quitar los modelos', removeText: 'Libera unos 10 GB. Las canciones aprendidas se quedan.', sure: 'Sí, quitar', keep: 'Conservar',
+      e: { bad_file: 'No se pudo leer este archivo como canción.', too_long: 'La canción dura más de 8 minutos.', too_short: 'La canción dura menos de 20 segundos.', no_title: 'Escriba el nombre de la canción.',
+        no_own_voice: 'Este personaje no tiene voz propia para cantar.', too_many: 'Ya hay diez canciones en la cola. Añada esta más tarde.', known: 'Esta canción ya está aprendida o en camino.',
+        no_voice: 'No se encontró canto en la canción.', no_uv: 'Falta el instalador de paquetes (uv) en el ordenador. Reinstale Aiko e inténtelo de nuevo.', packages: 'No se pudieron instalar los programas. Compruebe internet e inténtelo de nuevo.',
+        download: 'La descarga se cortó. Inténtelo de nuevo: sigue desde donde se quedó.', no_space: 'Falta espacio: debe haber unos 14 GB libres en el disco.', busy: 'Los modelos están en uso. Inténtelo cuando la canción esté lista.',
+        too_big: 'No se pudo enviar el archivo. Puede que pase de 200 MB.', failed: 'Algo salió mal. Inténtelo de nuevo.' },
+    },
+    ja: {
+      intro: '曲のファイルを選んでください。歌声がキャラクター自身の声に置き換わり、曲が一覧に加わります。裏で30分以上かかります。',
+      pick: '曲のファイルを選ぶ', sending: 'ファイルを読んでいます…', title: '曲名', artist: 'アーティスト', learn: '覚える', other: '別のファイル',
+      private: '曲はお使いのパソコンの中だけに残ります。権利のある曲をお使いください。',
+      setup: 'まず歌のモデルが必要です', setupText: '約10 GBを一度だけパソコンにダウンロードします。その後はインターネットは不要です。', install: 'ダウンロード',
+      installing: 'ダウンロード中：{n}%', preparing: '準備しています…', stop: '止める', meanwhile: '曲は今から選べます。ダウンロードが終わると自動で始まります。',
+      added: '「{t}」を順番待ちに入れました。この画面は閉じてかまいません。', done: '曲の一覧へ', more: 'もう1曲', failed: '覚えられませんでした',
+      settings: '設定', when: '作業する時間', now: 'すぐに', night: '夜 1:00–8:00', device: '作業に使うもの', cpu: 'プロセッサー', cuda: 'NVIDIA グラフィックボード',
+      cardHint: 'グラフィックボードには4 GB以上の空きメモリが必要です。足りない場合はプロセッサーで作業します。', tell: '曲ができたら知らせる', yes: 'はい', no: 'いいえ',
+      remove: 'モデルを削除', removeText: '約10 GBが空きます。覚えた曲は残ります。', sure: 'はい、削除します', keep: '残す',
+      e: { bad_file: 'このファイルは曲として読めませんでした。', too_long: '曲が8分を超えています。', too_short: '曲が20秒より短いです。', no_title: '曲名を入力してください。',
+        no_own_voice: 'このキャラクターには歌うための自分の声がありません。', too_many: 'すでに10曲が順番を待っています。あとで追加してください。', known: 'この曲はもう覚えているか、覚えている途中です。',
+        no_voice: '曲の中に歌声が見つかりませんでした。', no_uv: 'パソコンにパッケージのインストーラー（uv）がありません。Aikoを入れ直して、もう一度お試しください。', packages: 'プログラムを入れられませんでした。インターネットを確認して、もう一度お試しください。',
+        download: 'ダウンロードが途切れました。もう一度お試しください。続きから始まります。', no_space: '空き容量が足りません。ディスクに約14 GBの空きが必要です。', busy: 'モデルを使用中です。曲ができてからお試しください。',
+        too_big: 'ファイルを送れませんでした。200 MBを超えている可能性があります。', failed: 'うまくいきませんでした。もう一度お試しください。' },
+    },
+  };
+  const t = T[aiko.lang] || T.en;
+  const main = document.getElementById('main');
+  const fileInput = document.getElementById('file');
+  let view = null;      // what Core said last
+  let song = null;      // the chosen file: {file, title, artist}
+  let added = '';       // the title just queued
+  let problem = '';
+  let busy = false;
+  let removing = false;
+  let settingsOpen = false;
+
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const button = (text, run, cls) => { const b = el('button', cls || '', text); b.type = 'button'; b.disabled = busy; b.onclick = run; return b; };
+  // She can light this one up (`places` of the app).
+  const spot = (place, b) => { b.dataset.aiko = place; return b; };
+  const words = (code) => t.e[code] || t.e.failed;
+
+  // One request at a time; a refusal comes back as `{error: code}`.
+  const ask = async (request) => {
+    problem = ''; busy = true; draw();
+    let answer = null;
+    try {
+      answer = await aiko.call(request);
+      if (answer.error) { problem = answer.error; answer = null; }
+      else if (answer.settings) view = answer;
+    } catch { problem = 'failed'; }
+    busy = false;
+    return answer;
+  };
+  const act = async (request) => { await ask(request); draw(); };
+
+  fileInput.onchange = async () => {
+    const chosen = fileInput.files[0];
+    fileInput.value = '';
+    if (!chosen) return;
+    song = null; added = ''; problem = ''; busy = true; draw();
+    let sent = null;
+    try { sent = await aiko.send(chosen); } catch { problem = 'too_big'; }
+    if (sent) {
+      const found = await ask({ op: 'look', file: sent.file, name: sent.name });
+      if (found) song = { file: sent.file, title: found.title, artist: found.artist };
+    }
+    busy = false; draw();
+  };
+  const pick = () => fileInput.click();
+  const learn = async () => {
+    const { file, title, artist } = song;
+    if (await ask({ op: 'learn', file, title, artist })) { added = title; song = null; }
+    draw();
+  };
+
+  const field = (name, label) => {
+    const box = el('label', '', label);
+    const input = el('input'); input.type = 'text'; input.maxLength = 200; input.value = song[name]; input.disabled = busy;
+    input.oninput = () => { song[name] = input.value; };
+    box.appendChild(input);
+    return box;
+  };
+  const choice = (name, label, options, hint) => {
+    const box = el('div', 'set');
+    box.appendChild(el('div', '', label));
+    const row = el('div', 'choices'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', label);
+    for (const [value, text] of options) {
+      const b = button(text, () => act({ op: 'set', name, value }));
+      b.setAttribute('aria-pressed', String(view.settings[name] === value));
+      row.appendChild(b);
+    }
+    box.appendChild(row);
+    if (hint) box.appendChild(el('p', 'muted', hint));
+    return box;
+  };
+
+  const drawSetup = () => {
+    const card = el('section', 'card');
+    card.appendChild(el('h2', '', t.setup));
+    if (view.setup.wanted) {
+      const done = view.setup.done;
+      card.appendChild(el('p', '', done ? t.installing.replace('{n}', Math.round(done * 100)) : t.preparing));
+      const bar = el('progress'); bar.max = 1; bar.value = done || 0; bar.setAttribute('aria-label', t.setup); card.appendChild(bar);
+      card.appendChild(el('p', 'muted', t.meanwhile));
+      card.appendChild(button(t.stop, () => act({ op: 'stop_install' })));
+    } else {
+      card.appendChild(el('p', 'muted', t.setupText));
+      if (view.setup.problem) card.appendChild(el('p', 'bad', words(view.setup.problem)));
+      card.appendChild(spot('models', button(t.install, () => act({ op: 'install' }), 'main')));
+    }
+    main.appendChild(card);
+  };
+  const drawSettings = () => {
+    const box = el('details'); box.open = settingsOpen;
+    box.ontoggle = () => { settingsOpen = box.open; };
+    box.appendChild(el('summary', '', t.settings));
+    box.appendChild(choice('when', t.when, [['now', t.now], ['night', t.night]]));
+    box.appendChild(choice('device', t.device, [['cpu', t.cpu], ['cuda', t.cuda]], t.cardHint));
+    box.appendChild(choice('tell', t.tell, [[true, t.yes], [false, t.no]]));
+    if (view.ready) {
+      const off = el('div', 'set');
+      off.appendChild(el('p', 'muted', t.removeText));
+      if (removing) {
+        const row = el('div', 'choices');
+        row.appendChild(button(t.keep, () => { removing = false; draw(); }));
+        row.appendChild(button(t.sure, () => { removing = false; act({ op: 'remove' }); }));
+        off.appendChild(row);
+      } else off.appendChild(button(t.remove, () => { removing = true; draw(); }));
+      box.appendChild(off);
+    }
+    main.appendChild(box);
+  };
+
+  const draw = () => {
+    main.textContent = '';
+    if (!view) { if (problem) main.appendChild(el('p', 'bad', words(problem))); return; }
+    if (!view.voice) { main.appendChild(el('p', 'bad', t.e.no_own_voice)); return; }
+    if (added) {
+      const ok = el('p', 'good', t.added.replace('{t}', added)); ok.setAttribute('role', 'status');
+      main.append(ok);
+    } else if (!song) main.appendChild(el('p', '', t.intro));
+    if (!view.ready) drawSetup();
+    if (problem) { const p = el('p', 'bad', words(problem)); p.setAttribute('role', 'alert'); main.appendChild(p); }
+    if (song) {
+      const card = el('section', 'card');
+      card.append(field('title', t.title), field('artist', t.artist), button(t.learn, learn, 'main'), button(t.other, pick, 'text'));
+      main.appendChild(card);
+    } else if (added) {
+      main.append(button(t.done, () => aiko.close(), 'main'), button(t.more, pick));
+    } else if (view.ready || view.setup.wanted) main.appendChild(spot('file', button(busy ? t.sending : t.pick, pick, 'main')));
+    main.appendChild(el('p', 'muted', t.private));
+    const lost = view.songs.filter((s) => s.state === 'failed');
+    if (lost.length) {
+      const card = el('section', 'card');
+      card.appendChild(el('h2', '', t.failed));
+      for (const s of lost) { const row = el('div'); row.append(el('div', '', s.title), el('div', 'muted', words(s.problem))); card.appendChild(row); }
+      main.appendChild(card);
+    }
+    drawSettings();
+  };
+
+  // While something moves, look again; never while a person is typing.
+  // An answer with nothing new leaves the page alone: a lit button stays lit.
+  const look = async () => {
+    const before = JSON.stringify(view);
+    try { view = await aiko.call({}); } catch { if (!view) problem = 'failed'; }
+    if (!(song || busy || removing) && (!view || JSON.stringify(view) !== before)) draw();
+  };
+  look();
+  setInterval(() => { if (!busy && (!view || !view.ready)) look(); }, 3000);
+</script>
+</body>
+</html>
