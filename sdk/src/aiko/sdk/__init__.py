@@ -36,6 +36,10 @@ The manifest names an entry point, a function that receives a
         await ctx.choose_move("шахматы", board, moves)  # 1.23, her own move, brain = ["play"]
         await ctx.record_game("Chess", players)          # 1.25, who won, memory = ["games"]
         await ctx.game_score("Chess")                    # 1.26, owner vs her, memory = ["games"]
+        await ctx.songs.sing(params, "...")              # 1.28, songs = ["sing"]
+        ctx.songs.add(path, title="...", voice="aiko")   # 1.28
+        ctx.received(name)                               # 1.28: a file its page sent
+        await ctx.open_app(params, "songs")              # 1.28: its page, in their app
 
 See `docs/PLUGINS.md` for the manifest format and a worked example.
 """
@@ -54,13 +58,14 @@ from .players import Speaker, speaker
 from .reading import continue_reading, place, read_aloud, stop_reading
 from .screen import ScreenView, Shot
 from .slots import Slot
+from .songs import SingingVoice, Songs
 from .table import Seat, Table, two_sides
 from .table_game import TableGame
 from .voices import VoiceprintBackend
 
 # Bumped on any change a plugin could notice. A plugin states the range it
 # was written against in its manifest (`aiko_api = ">=1.0,<2.0"`).
-API_VERSION = "1.26"
+API_VERSION = "1.28"
 
 __all__ = [
     "API_VERSION",
@@ -85,6 +90,8 @@ __all__ = [
     "Sensor",
     "Seat",
     "Shot",
+    "SingingVoice",
+    "Songs",
     "Table",
     "TableGame",
     "two_sides",

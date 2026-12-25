@@ -94,6 +94,8 @@ class PluginApp:
     places: dict[str, dict[str, str]] = field(default_factory=dict)
     # Friends who joined to play may open it too (SDK 1.19).
     guests: bool = False
+    # Where the app offers it (SDK 1.28): "apps", or "songs" for the Songs screen.
+    shelf: str = "apps"
 
 
 @dataclass(frozen=True)
@@ -174,6 +176,11 @@ def _texts(text: "str | dict[str, str]") -> dict[str, str]:
         raise ValueError("a label needs an English text")
     return {lang: str(text.get(lang) or english) for lang in ("en", "uk", "ru", "es", "ja")}
 
+
+# Where a page's files land, inside the plugin's data folder (SDK 1.28).
+RECEIVED = "received"
+# The screens a plugin's app can be offered on (SDK 1.28).
+SHELVES = ("apps", "songs")
 
 _LOCAL_ID = re.compile(r"^[a-z0-9_]{1,40}$")
 
@@ -539,6 +546,28 @@ class PluginContext:
         return self._service("notes", "memory", "notes")
 
     @property
+    def songs(self) -> "Songs":
+        """Her singing and her songs (needs `songs = ["sing"]`; SDK 1.28)."""
+        return self._service("songs", "songs", "sing")
+
+    def received(self, name: str) -> "Path":
+        """A file the plugin's page sent with `aiko.send(file)` (SDK 1.28).
+
+        It lies in `data_dir/received/` until the plugin deletes or moves it;
+        what is left there is deleted after a day.
+
+        Args:
+            name: The `file` of the page's answer from `aiko.send`.
+
+        Raises:
+            FileNotFoundError: No such file was sent.
+        """
+        path = self.data_dir / RECEIVED / name
+        if path.name != name or not path.is_file():
+            raise FileNotFoundError(f"no file '{name}' was sent to this plugin")
+        return path
+
+    @property
     def device(self) -> DeviceLink:
         """The plugin's part on the desktop app's PC (needs `entry.device`)."""
         if self._services is None:
@@ -585,6 +614,7 @@ class PluginContext:
         call: AppCall,
         places: "dict[str, str | dict[str, str]] | None" = None,
         guests: bool = False,
+        shelf: str = "apps",
     ) -> None:
         """Offer an app the person opens inside the Aiko app (SDK 1.8).
 
@@ -614,8 +644,15 @@ class PluginContext:
                 a friend. A friend's page may also ask the same plugin on the
                 friend's own Core with `aiko.home(...)`, so their companion
                 can take a seat (`request["from"]["owner"]` is then True
-                there: the friend is that Core's owner).
+                there: the friend is that Core's owner). The owner's calls
+                also carry `request["from"]["here"]` (SDK 1.27): True only
+                from the app on Core's own PC, for changes to that PC.
+            shelf: Where the person finds it (SDK 1.28): "apps" is the Apps
+                list; "songs" is the Songs screen instead, as a button with
+                this title that opens the page in a sheet over it.
         """
+        if shelf not in SHELVES:
+            raise ValueError(f"an app's shelf is one of {', '.join(SHELVES)}, not '{shelf}'")
         if not _LOCAL_ID.match(app_id):
             raise ValueError(f"'{app_id}' cannot name an app")
         if not page.strip():
@@ -625,9 +662,34 @@ class PluginContext:
             if not _LOCAL_ID.match(name):
                 raise ValueError(f"'{name}' cannot name a place")
             spots[name] = _texts(words)
-        self.apps[app_id] = PluginApp(app_id, _texts(title), page, call, spots, bool(guests))
+        self.apps[app_id] = PluginApp(app_id, _texts(title), page, call, spots, bool(guests), shelf)
 
     # ---- SDK 1.10 -----------------------------------------------------------
+
+    async def open_app(
+        self, params: Any, app_id: str, *, place: str = "", words: str = ""
+    ) -> dict[str, Any]:
+        """Open one of the plugin's own pages for the person, from a tool (SDK 1.28).
+
+        It opens in the app they are talking from.
+
+        Args:
+            params: The tool call's `params`.
+            app_id: The page's id, as in `add_app`.
+            place: One of its `places` to light up, or empty.
+            words: A few words beside that place, in the person's language.
+
+        Returns:
+            `{"opened": True}`, or `{"error": why}`: a conversation in Discord
+            or on a speaker has no app, so say in words where to go.
+        """
+        if app_id not in self.apps:
+            raise ValueError(f"this plugin has no app '{app_id}'")
+        if place and place not in self.apps[app_id].places:
+            raise ValueError(f"the app '{app_id}' has no place '{place}'")
+        if self._services is None:
+            raise RuntimeError("no app here: the plugin is not running inside Core")
+        return await self._services.open_app(self.plugin_id, params, app_id, place, words)
 
     def add_game(
         self,
