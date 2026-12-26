@@ -14,9 +14,11 @@ declined brings the queue back.
 Apex Legends has nothing to accept: the match starts by itself. There she
 never clicks at all (the game runs an anti-cheat, and a program that presses
 things in it could cost the owner the account); she only looks, and calls
-the owner when the lobby gives way to the match (`lobby.py`). The PC lists
-only Steam, Epic and GOG games, so Apex from the EA app is not recognised:
-the owner names it (`game`) or presses the card's Apex button.
+the owner when the lobby gives way to the match (`lobby.py`). Apex from the
+EA app is in no list of installed games: an app from before 2026-12-27 does
+not recognise it by itself. Then the owner names it (`game`) or presses the
+card's Apex button; and should she still take something there for Accept, Core
+refuses the click and she goes over to calling.
 """
 
 from __future__ import annotations
@@ -38,6 +40,8 @@ AFTER_CLICK_S = 20.0
 CALL_ONLY = ("apex",)
 # Black pictures in a row before she says that she cannot see the game.
 BLACK_LOOKS = 5
+# How Core names Apex's program when it refuses a click there.
+APEX_PROGRAM = "r5apex"
 
 
 def call_only(name: str) -> bool:
@@ -72,6 +76,8 @@ class Watcher(Sensor):
         # and kept: its window may stay in view on one monitor with a chat in front.
         self._lobby: LobbyWatch | None = None
         self._said_black = False
+        # The PC has told once that such a game is in front, so it can tell.
+        self._recognised = False
 
     @property
     def call_only_in_front(self) -> bool:
@@ -86,11 +92,12 @@ class Watcher(Sensor):
     def _another_window(self) -> bool:
         """Whether something other than the call-only game is known to be in front."""
         if self.call_only_in_front:
+            self._recognised = True
             return False
         screen = self._ctx.screen
-        # A game the PC does not list (the EA app) is never "in front": then
-        # only another game it does list says so.
-        listed = any(call_only(str(g.get("name") or "")) for g in screen.games)
+        # A game the PC neither lists nor has recognised is never "in front":
+        # then only another game it does list says so.
+        listed = self._recognised or any(call_only(str(g.get("name") or "")) for g in screen.games)
         return listed or bool(screen.playing)
 
     @property
@@ -170,6 +177,12 @@ class Watcher(Sensor):
             return False
         assert spot is not None
         if not await screen.click(spot.x, spot.y):
+            if APEX_PROGRAM in str(screen.blind).lower():
+                # Nothing was pressed: this is Apex, where she only calls.
+                self._lobby = LobbyWatch(self._clock)
+                self._last = None
+                self._show_watching(max(1, round((self.until - self._clock()) / 60)))
+                return False
             self._ctx.set_status({"en": f"Could not press Accept: {screen.blind}"}, error=True)
             return False
         self.accepted += 1

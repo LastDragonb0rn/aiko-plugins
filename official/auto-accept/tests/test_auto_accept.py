@@ -266,6 +266,31 @@ def test_the_apex_button_never_clicks(monkeypatch):
     assert screen.clicks == []
 
 
+def test_a_click_core_refuses_in_apex_turns_into_a_call(monkeypatch):
+    # From the EA app, not named, and an app that does not recognise it.
+    green = lobby(green=True)
+    ctx, watcher, screen, published, look = apex(
+        monkeypatch, [*[green] * 7, *[LOADING] * 7], listed=False
+    )
+    screen.refuse = "'r5apex_dx12' is off limits"
+    watcher.arm(5)
+    assert not watcher.only_calls
+    results = [look() for _ in range(14)]
+    assert results == [False] * 13 + [True]
+    assert screen.clicks == [] and len(published) == 1
+    assert not ctx.status.error and ctx.status.text == "The match is starting"
+
+
+def test_apex_recognised_but_not_listed_waits_behind_another_window(monkeypatch):
+    browser = jpeg(ground=(240, 240, 240))
+    _, watcher, screen, published, look = apex(monkeypatch, [*[lobby()] * 5, *[browser] * 9])
+    screen.games = []  # the EA app: known only while it is in front
+    watcher.arm(5)
+    assert not any(look() for _ in range(5))
+    screen.playing = None
+    assert not any(look() for _ in range(9)) and not published
+
+
 def test_a_black_picture_is_said_once_and_is_no_lobby(monkeypatch):
     black = jpeg(ground=(0, 0, 0))
     ctx, watcher, _, published, look = apex(monkeypatch, [*[black] * 8, *[lobby()] * 8])
