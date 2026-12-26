@@ -77,7 +77,7 @@ SINGING = (
 )
 OPENED = "The app shows the place now: ask them to press the lit button and choose the file."
 OPENED_MODELS = (
-    "The app shows the page now. The singing models must be downloaded first, once, about 10 GB: "
+    "The app shows the page now. The singing models must be downloaded first, once, about 8 GB: "
     "ask them to press the lit button. They may choose the song meanwhile."
 )
 NO_APP = "There is no app here to open: tell them in words where to go."
@@ -219,7 +219,7 @@ async def _take(
     }
     if _models_missing(lessons):
         said["note"] = (
-            "The song waits: the singing models must be downloaded first, once, about 10 GB. "
+            "The song waits: the singing models must be downloaded first, once, about 8 GB. "
             "Offer to open that page, and once they agree call learn_song with open_now=True."
         )
     return said
