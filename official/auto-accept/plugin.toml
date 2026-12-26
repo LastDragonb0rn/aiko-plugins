@@ -3,7 +3,7 @@
 [plugin]
 id = "auto-accept"
 name = "Auto-accept"
-version = "1.2.2"
+version = "1.2.3"
 author = "aiko"
 description = "While you are away from the PC {she|he} watches for the match-found window and presses Accept for you (CS2, Dota 2 and other games with a green Accept button). In Apex Legends, where a match starts by itself, {she|he} calls you."
 aiko_api = ">=1.15,<2.0"
