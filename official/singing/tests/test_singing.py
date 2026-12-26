@@ -630,6 +630,16 @@ async def test_a_download_cut_short_goes_on_where_it_was(ctx, monkeypatch):
     assert room["disk"] == "/" and room["disks"][0]["fits"]
 
 
+class Net:
+    def __init__(self, **_): ...
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *_): ...
+    async def get(self, url):
+        return SimpleNamespace(raise_for_status=lambda: None, content=b"")
+
+
 @pytest.mark.asyncio
 async def test_the_bar_moves_while_the_packages_come_sg19(tmp_path, monkeypatch):
     """It stood at zero for minutes: PyTorch alone is over 2 GB."""
@@ -649,15 +659,6 @@ async def test_the_bar_moves_while_the_packages_come_sg19(tmp_path, monkeypatch)
 
     async def fetch(client, model, to, moved):
         moved(model.size)
-
-    class Net:
-        def __init__(self, **_): ...
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *_): ...
-        async def get(self, url):
-            return SimpleNamespace(raise_for_status=lambda: None, content=b"")
 
     monkeypatch.setattr(setup, "uv_command", lambda: "uv")
     monkeypatch.setattr(setup, "run_quietly", run)
@@ -723,3 +724,28 @@ async def test_after_one_song_the_time_is_this_computers_own_sg21(ctx, monkeypat
     await ctx.page({"op": "set", "name": "device", "value": "cuda"})
     assert (await ctx.page({}))["pace"] is None  # the card has a pace of its own
     assert lessons_module.Lessons(ctx).pace == {"cpu": 40.0}
+
+
+@pytest.mark.asyncio
+async def test_a_second_download_starts_from_what_is_there_sg20(tmp_path, monkeypatch):
+    """The bar fell from 96 % to 54 % until the first bytes came (home PC 2026-12-26)."""
+    seen = []
+
+    async def packages(studio, log, moved): ...
+
+    async def fetch(client, model, to, moved):
+        moved(model.size)
+
+    models = tuple(setup.Model(f"{n}.pt", "", 1000, "") for n in range(2))
+    monkeypatch.setattr(setup, "MODELS", models)
+    monkeypatch.setattr(setup, "programs_size", lambda *_: 1000)
+    monkeypatch.setattr(setup, "NEEDS_BYTES", 0)
+    monkeypatch.setattr(setup, "_packages", packages)
+    monkeypatch.setattr(setup, "fetch", fetch)
+    monkeypatch.setattr(setup, "unpack_source", lambda archive, to: None)
+    monkeypatch.setattr(setup.httpx, "AsyncClient", Net)
+    (tmp_path / "models").mkdir()
+    (tmp_path / "models" / "0.pt").write_bytes(b"x" * 1000)
+    (tmp_path / "models" / "1.pt.part").write_bytes(b"x" * 500)
+    await setup.install(tmp_path, lambda step, done: seen.append((step, round(done, 2))))
+    assert seen[0] == (2, 0.83) and seen[-1] == (2, 1.0)
