@@ -9,11 +9,11 @@
     "ja": "歌"
   },
   "description": {
-    "en": "{She|He} sings when asked, in {her|his} own voice: a song list, a player, and learning a song from your own file. Learning runs on your computer in the background, about half an hour a song; its models take about 10 GB and are downloaded only when you first need them.",
-    "uk": "{Вона|Він} співає на прохання своїм голосом: список пісень, програвач і навчання пісні з вашого файла. Навчання йде на вашому комп’ютері у фоні, близько пів години на пісню; моделі для нього займають близько 10 ГБ і завантажуються лише тоді, коли знадобляться.",
-    "ru": "{Она|Он} поёт по просьбе своим голосом: список песен, плеер и обучение песне из вашего файла. Обучение идёт на вашем компьютере в фоне, около получаса на песню; модели для него занимают около 10 ГБ и скачиваются, только когда понадобятся.",
-    "es": "{Ella|Él} canta cuando se lo pide, con su propia voz: una lista de canciones, un reproductor y el aprendizaje de una canción a partir de su archivo. Aprender se hace en su ordenador en segundo plano, una media hora por canción; los modelos ocupan unos 10 GB y se descargan solo cuando hacen falta.",
-    "ja": "{彼女|彼}がお願いに応えて自分の声で歌います。曲の一覧、プレーヤー、あなたのファイルから曲を覚える機能が付きます。覚える作業はお使いのパソコンの裏で進み、1曲およそ30分。モデルは約10 GBで、必要になったときだけダウンロードします。"
+    "en": "{She|He} sings when asked, in {her|his} own voice: a song list, a player, and learning a song from your own file. Learning runs on your computer in the background: about 10 minutes a song on an NVIDIA card, half an hour or longer on the processor; its models take about 10 GB and are downloaded only when you first need them.",
+    "uk": "{Вона|Він} співає на прохання своїм голосом: список пісень, програвач і навчання пісні з вашого файла. Навчання йде на вашому комп’ютері у фоні: близько 10 хвилин на пісню з відеокартою NVIDIA, пів години або довше на процесорі; моделі для нього займають близько 10 ГБ і завантажуються лише тоді, коли знадобляться.",
+    "ru": "{Она|Он} поёт по просьбе своим голосом: список песен, плеер и обучение песне из вашего файла. Обучение идёт на вашем компьютере в фоне: около 10 минут на песню с видеокартой NVIDIA, полчаса или дольше на процессоре; модели для него занимают около 10 ГБ и скачиваются, только когда понадобятся.",
+    "es": "{Ella|Él} canta cuando se lo pide, con su propia voz: una lista de canciones, un reproductor y el aprendizaje de una canción a partir de su archivo. Aprender se hace en su ordenador en segundo plano: unos 10 minutos por canción con una tarjeta NVIDIA, media hora o más en el procesador; los modelos ocupan unos 10 GB y se descargan solo cuando hacen falta.",
+    "ja": "{彼女|彼}がお願いに応えて自分の声で歌います。曲の一覧、プレーヤー、あなたのファイルから曲を覚える機能が付きます。覚える作業はお使いのパソコンの裏で進み、1曲あたりNVIDIA グラフィックボードで約10分、プロセッサーで30分以上。モデルは約10 GBで、必要になったときだけダウンロードします。"
   },
   "author": "Aiko",
   "license": "MIT",

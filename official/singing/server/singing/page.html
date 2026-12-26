@@ -31,6 +31,7 @@
   summary::after { content: ''; width: 8px; height: 8px; margin-right: 6px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
   details[open] summary::after { transform: rotate(-135deg); }
   .set { display: grid; gap: 8px; padding: 6px 0 12px; }
+  .choices + .choices, .muted + .choices { margin-top: 8px; }
   .choices { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
   .choices button { padding: 0 10px; font-weight: 500; }
   .choices button[aria-pressed=true] { background: var(--accent); color: var(--ground); border-color: transparent; }
@@ -44,14 +45,15 @@
   // No word here says «she» or «he»: the character may be either.
   const T = {
     en: {
-      intro: 'Choose a song file. The voice in it is replaced with your companion’s own, and the song appears in the list. It takes about half an hour or more, in the background.',
+      intro: 'Choose a song file. The voice in it is replaced with your companion’s own, and the song appears in the list.',
+      takes: { cpu: 'It takes half an hour or longer, in the background. An NVIDIA card is several times faster: choose it in Settings.', cuda: 'It takes about 10 minutes, in the background.' }, again: 'Try again', drop: 'Remove',
       pick: 'Choose a song file', sending: 'Reading the file…', title: 'Song', artist: 'Artist', learn: 'Learn it', other: 'Another file',
       private: 'The song stays on your computer. Use songs you have the right to.',
       setup: 'First, the singing models', setupText: 'About 10 GB is downloaded to the computer once. After that no internet is needed.', install: 'Download',
       installing: 'Downloading: {n}%', preparing: 'Getting ready…', stop: 'Stop', meanwhile: 'You can already choose a song: it starts by itself after the download.',
       added: '«{t}» is in the queue. You can close this window.', done: 'To the songs', more: 'One more song', failed: 'Could not learn',
       settings: 'Settings', when: 'When to work', now: 'At once', night: 'At night, 1:00–8:00', device: 'What to work on', cpu: 'Processor', cuda: 'NVIDIA video card',
-      cardHint: 'The card needs at least 4 GB of free memory; without it the processor does the work.', tell: 'Tell me when a song is ready', yes: 'Yes', no: 'No',
+      cardHint: 'The card needs at least 4 GB of memory; without it the processor does the work.', tell: 'Tell me when a song is ready', yes: 'Yes', no: 'No',
       remove: 'Remove the models', removeText: 'Frees about 10 GB. The learned songs stay.', sure: 'Yes, remove', keep: 'Keep',
       e: { bad_file: 'This file could not be read as a song.', too_long: 'The song is longer than 8 minutes.', too_short: 'The song is shorter than 20 seconds.', no_title: 'Write the name of the song.',
         no_own_voice: 'This character has no voice of its own to sing with.', too_many: 'Ten songs are waiting already. Add this one later.', known: 'This song is known or being learned already.',
@@ -60,14 +62,15 @@
         too_big: 'The file could not be sent. It may be larger than 200 MB.', failed: 'Something went wrong. Try again.' },
     },
     uk: {
-      intro: 'Виберіть файл пісні. Голос у ній заміниться на голос вашого персонажа, і пісня з’явиться у списку. Це триває пів години або довше, у фоні.',
+      intro: 'Виберіть файл пісні. Голос у ній заміниться на голос вашого персонажа, і пісня з’явиться у списку.',
+      takes: { cpu: 'Це триває пів години або довше, у фоні. На відеокарті NVIDIA у кілька разів швидше: виберіть її в налаштуваннях.', cuda: 'Це триває близько 10 хвилин, у фоні.' }, again: 'Повторити', drop: 'Прибрати',
       pick: 'Вибрати файл пісні', sending: 'Читаю файл…', title: 'Пісня', artist: 'Виконавець', learn: 'Вивчити', other: 'Інший файл',
       private: 'Пісня залишається на вашому комп’ютері. Беріть пісні, на які маєте право.',
       setup: 'Спершу моделі для співу', setupText: 'На комп’ютер один раз завантажиться близько 10 ГБ. Далі інтернет не потрібен.', install: 'Завантажити',
       installing: 'Завантаження: {n}%', preparing: 'Готуюся…', stop: 'Зупинити', meanwhile: 'Пісню можна вибрати вже зараз: робота почнеться сама після завантаження.',
       added: '«{t}» у черзі. Це вікно можна закрити.', done: 'До пісень', more: 'Ще одну пісню', failed: 'Не вдалося вивчити',
       settings: 'Налаштування', when: 'Коли працювати', now: 'Одразу', night: 'Вночі, 1:00–8:00', device: 'На чому працювати', cpu: 'Процесор', cuda: 'Відеокарта NVIDIA',
-      cardHint: 'Відеокарті треба щонайменше 4 ГБ вільної пам’яті; інакше працюватиме процесор.', tell: 'Сказати, коли пісня готова', yes: 'Так', no: 'Ні',
+      cardHint: 'Відеокарті треба щонайменше 4 ГБ пам’яті; інакше працюватиме процесор.', tell: 'Сказати, коли пісня готова', yes: 'Так', no: 'Ні',
       remove: 'Видалити моделі', removeText: 'Звільнить близько 10 ГБ. Вивчені пісні залишаться.', sure: 'Так, видалити', keep: 'Залишити',
       e: { bad_file: 'Цей файл не вдалося прочитати як пісню.', too_long: 'Пісня довша за 8 хвилин.', too_short: 'Пісня коротша за 20 секунд.', no_title: 'Напишіть назву пісні.',
         no_own_voice: 'У цього персонажа немає власного голосу для співу.', too_many: 'У черзі вже десять пісень. Додайте цю пізніше.', known: 'Ця пісня вже вивчена або вивчається.',
@@ -76,14 +79,15 @@
         too_big: 'Файл не вдалося надіслати. Можливо, він більший за 200 МБ.', failed: 'Щось пішло не так. Спробуйте ще раз.' },
     },
     ru: {
-      intro: 'Выберите файл песни. Голос в ней заменится на голос вашего персонажа, и песня появится в списке. Это занимает полчаса или дольше, в фоне.',
+      intro: 'Выберите файл песни. Голос в ней заменится на голос вашего персонажа, и песня появится в списке.',
+      takes: { cpu: 'Это занимает полчаса или дольше, в фоне. На видеокарте NVIDIA в несколько раз быстрее: выберите её в настройках.', cuda: 'Это занимает около 10 минут, в фоне.' }, again: 'Повторить', drop: 'Убрать',
       pick: 'Выбрать файл песни', sending: 'Читаю файл…', title: 'Песня', artist: 'Исполнитель', learn: 'Выучить', other: 'Другой файл',
       private: 'Песня остаётся на вашем компьютере. Берите песни, на которые у вас есть право.',
       setup: 'Сначала модели для пения', setupText: 'На компьютер один раз скачается около 10 ГБ. Дальше интернет не нужен.', install: 'Скачать',
       installing: 'Скачивание: {n}%', preparing: 'Готовлюсь…', stop: 'Остановить', meanwhile: 'Песню можно выбрать уже сейчас: работа начнётся сама после скачивания.',
       added: '«{t}» в очереди. Это окно можно закрыть.', done: 'К песням', more: 'Ещё одну песню', failed: 'Не получилось выучить',
       settings: 'Настройки', when: 'Когда работать', now: 'Сразу', night: 'Ночью, 1:00–8:00', device: 'На чём работать', cpu: 'Процессор', cuda: 'Видеокарта NVIDIA',
-      cardHint: 'Видеокарте нужно не меньше 4 ГБ свободной памяти; иначе работать будет процессор.', tell: 'Сказать, когда песня готова', yes: 'Да', no: 'Нет',
+      cardHint: 'Видеокарте нужно не меньше 4 ГБ памяти; иначе работать будет процессор.', tell: 'Сказать, когда песня готова', yes: 'Да', no: 'Нет',
       remove: 'Удалить модели', removeText: 'Освободит около 10 ГБ. Выученные песни останутся.', sure: 'Да, удалить', keep: 'Оставить',
       e: { bad_file: 'Этот файл не удалось прочитать как песню.', too_long: 'Песня длиннее 8 минут.', too_short: 'Песня короче 20 секунд.', no_title: 'Напишите название песни.',
         no_own_voice: 'У этого персонажа нет своего голоса для пения.', too_many: 'В очереди уже десять песен. Добавьте эту позже.', known: 'Эта песня уже выучена или учится.',
@@ -92,14 +96,15 @@
         too_big: 'Файл не удалось отправить. Возможно, он больше 200 МБ.', failed: 'Что-то пошло не так. Попробуйте ещё раз.' },
     },
     es: {
-      intro: 'Elija el archivo de una canción. La voz se cambia por la de su personaje y la canción aparece en la lista. Tarda media hora o más, en segundo plano.',
+      intro: 'Elija el archivo de una canción. La voz se cambia por la de su personaje y la canción aparece en la lista.',
+      takes: { cpu: 'Tarda media hora o más, en segundo plano. Con una tarjeta NVIDIA es varias veces más rápido: elíjala en Ajustes.', cuda: 'Tarda unos 10 minutos, en segundo plano.' }, again: 'Reintentar', drop: 'Quitar',
       pick: 'Elegir un archivo', sending: 'Leyendo el archivo…', title: 'Canción', artist: 'Artista', learn: 'Aprender', other: 'Otro archivo',
       private: 'La canción se queda en su ordenador. Use canciones sobre las que tenga derecho.',
       setup: 'Primero, los modelos de canto', setupText: 'Se descargan unos 10 GB al ordenador una sola vez. Después no hace falta internet.', install: 'Descargar',
       installing: 'Descargando: {n} %', preparing: 'Preparando…', stop: 'Detener', meanwhile: 'Ya puede elegir una canción: el trabajo empieza solo después de la descarga.',
       added: '«{t}» está en la cola. Puede cerrar esta ventana.', done: 'A las canciones', more: 'Otra canción', failed: 'No se pudo aprender',
       settings: 'Ajustes', when: 'Cuándo trabajar', now: 'Enseguida', night: 'De noche, 1:00–8:00', device: 'Con qué trabajar', cpu: 'Procesador', cuda: 'Tarjeta NVIDIA',
-      cardHint: 'La tarjeta necesita al menos 4 GB de memoria libre; si no, trabaja el procesador.', tell: 'Avisarme cuando la canción esté lista', yes: 'Sí', no: 'No',
+      cardHint: 'La tarjeta necesita al menos 4 GB de memoria; si no, trabaja el procesador.', tell: 'Avisarme cuando la canción esté lista', yes: 'Sí', no: 'No',
       remove: 'Quitar los modelos', removeText: 'Libera unos 10 GB. Las canciones aprendidas se quedan.', sure: 'Sí, quitar', keep: 'Conservar',
       e: { bad_file: 'No se pudo leer este archivo como canción.', too_long: 'La canción dura más de 8 minutos.', too_short: 'La canción dura menos de 20 segundos.', no_title: 'Escriba el nombre de la canción.',
         no_own_voice: 'Este personaje no tiene voz propia para cantar.', too_many: 'Ya hay diez canciones en la cola. Añada esta más tarde.', known: 'Esta canción ya está aprendida o en camino.',
@@ -108,14 +113,15 @@
         too_big: 'No se pudo enviar el archivo. Puede que pase de 200 MB.', failed: 'Algo salió mal. Inténtelo de nuevo.' },
     },
     ja: {
-      intro: '曲のファイルを選んでください。歌声がキャラクター自身の声に置き換わり、曲が一覧に加わります。裏で30分以上かかります。',
+      intro: '曲のファイルを選んでください。歌声がキャラクター自身の声に置き換わり、曲が一覧に加わります。',
+      takes: { cpu: '裏で30分以上かかります。NVIDIA グラフィックボードなら数倍速くなります。設定で選んでください。', cuda: '裏で10分ほどかかります。' }, again: 'もう一度試す', drop: '削除',
       pick: '曲のファイルを選ぶ', sending: 'ファイルを読んでいます…', title: '曲名', artist: 'アーティスト', learn: '覚える', other: '別のファイル',
       private: '曲はお使いのパソコンの中だけに残ります。権利のある曲をお使いください。',
       setup: 'まず歌のモデルが必要です', setupText: '約10 GBを一度だけパソコンにダウンロードします。その後はインターネットは不要です。', install: 'ダウンロード',
       installing: 'ダウンロード中：{n}%', preparing: '準備しています…', stop: '止める', meanwhile: '曲は今から選べます。ダウンロードが終わると自動で始まります。',
       added: '「{t}」を順番待ちに入れました。この画面は閉じてかまいません。', done: '曲の一覧へ', more: 'もう1曲', failed: '覚えられませんでした',
       settings: '設定', when: '作業する時間', now: 'すぐに', night: '夜 1:00–8:00', device: '作業に使うもの', cpu: 'プロセッサー', cuda: 'NVIDIA グラフィックボード',
-      cardHint: 'グラフィックボードには4 GB以上の空きメモリが必要です。足りない場合はプロセッサーで作業します。', tell: '曲ができたら知らせる', yes: 'はい', no: 'いいえ',
+      cardHint: 'グラフィックボードには4 GB以上のメモリが必要です。足りない場合はプロセッサーで作業します。', tell: '曲ができたら知らせる', yes: 'はい', no: 'いいえ',
       remove: 'モデルを削除', removeText: '約10 GBが空きます。覚えた曲は残ります。', sure: 'はい、削除します', keep: '残す',
       e: { bad_file: 'このファイルは曲として読めませんでした。', too_long: '曲が8分を超えています。', too_short: '曲が20秒より短いです。', no_title: '曲名を入力してください。',
         no_own_voice: 'このキャラクターには歌うための自分の声がありません。', too_many: 'すでに10曲が順番を待っています。あとで追加してください。', known: 'この曲はもう覚えているか、覚えている途中です。',
@@ -240,7 +246,7 @@
     if (added) {
       const ok = el('p', 'good', t.added.replace('{t}', added)); ok.setAttribute('role', 'status');
       main.append(ok);
-    } else if (!song) main.appendChild(el('p', '', t.intro));
+    } else if (!song) main.appendChild(el('p', '', `${t.intro} ${t.takes[view.settings.device]}`));
     if (!view.ready) drawSetup();
     if (problem) { const p = el('p', 'bad', words(problem)); p.setAttribute('role', 'alert'); main.appendChild(p); }
     if (song) {
@@ -255,7 +261,11 @@
     if (lost.length) {
       const card = el('section', 'card');
       card.appendChild(el('h2', '', t.failed));
-      for (const s of lost) { const row = el('div'); row.append(el('div', '', s.title), el('div', 'muted', words(s.problem) + (s.code ? ` (${s.code})` : ''))); card.appendChild(row); }
+      for (const s of lost) { const row = el('div'); row.append(el('div', '', s.title), el('div', 'muted', words(s.problem) + (s.code ? ` (${s.code})` : ''))); 
+        const keys = el('div', 'choices');
+        if (s.again) keys.appendChild(button(t.again, () => act({ op: 'again', id: s.id })));
+        keys.appendChild(button(t.drop, () => act({ op: 'cancel', id: s.id })));
+        row.appendChild(keys); card.appendChild(row); }
       main.appendChild(card);
     }
     drawSettings();

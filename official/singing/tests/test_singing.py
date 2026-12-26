@@ -7,8 +7,10 @@ import asyncio
 import hashlib
 import importlib
 import json
+import os
 import re
 import sys
+import time
 import wave
 import zipfile
 from pathlib import Path
@@ -350,6 +352,51 @@ async def test_a_crash_says_how_the_program_ended_sg16(ctx):
     assert "exit code 77" in lines[-1] and "dll is gone" in lines[-1]
     assert lessons_module.exit_code(3221225477) == "0xC0000005"
     assert "s.code" in ctx.apps["songs"][1]
+
+
+@pytest.mark.asyncio
+async def test_a_failed_song_is_tried_again_or_removed_sg16(ctx):
+    crash = ctx.data_dir / "crash"
+    crash.touch()
+    await learn(ctx)
+    await ctx.jobs["learn"]({})
+    [song] = (await ctx.page({}))["songs"]
+    assert song["again"] is True
+    crash.unlink()
+    ctx.started.clear()
+    view = await ctx.page({"op": "again", "id": song["id"]})
+    assert [(s["state"], s["code"]) for s in view["songs"]] == [("waiting", None)]
+    assert ctx.started == ["learn"]
+    await ctx.jobs["learn"]({})
+    assert ctx.songs.songs == [("Olhos", "Iri", "aiko")]
+
+    crash.touch()
+    await learn(ctx, title="Luz")
+    await ctx.jobs["learn"]({})
+    [song] = (await ctx.page({}))["songs"]
+    assert (await ctx.page({"op": "cancel", "id": song["id"]}))["songs"] == []
+    assert not list((ctx.data_dir / "work").iterdir())
+    assert (await ctx.page({"op": "again", "id": song["id"]}))["error"] == "failed"
+
+
+@pytest.mark.asyncio
+async def test_a_chat_file_nobody_answered_about_goes_after_an_hour_sg14(ctx):
+    received = ctx.data_dir / "received"
+    for name, age in (("old.mp3", 2 * 3600), ("new.mp3", 60)):
+        (received / name).write_bytes(b"x")
+        os.utime(received / name, (time.time() - age,) * 2)
+    await ctx.jobs["again"]({})
+    assert [p.name for p in received.iterdir()] == ["new.mp3"]
+
+
+@pytest.mark.asyncio
+async def test_how_long_it_takes_depends_on_the_card(ctx):
+    for device, words in (("cpu", "half an hour"), ("cuda", "ten minutes")):
+        await ctx.page({"op": "set", "name": "device", "value": device})
+        wav(ctx.data_dir / "received" / "a.wav", 21)
+        said = await ctx.tool("learn_song", file="a.wav", title=device)
+        assert words in said["note"]
+        assert ctx.apps["songs"][1].count(f"{device}: '") >= 5
 
 
 def test_the_card_is_not_hidden_from_pytorch_sg16():
