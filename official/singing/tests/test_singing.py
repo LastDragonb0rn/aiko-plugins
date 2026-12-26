@@ -14,6 +14,7 @@ import time
 import wave
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -81,7 +82,10 @@ class Ctx:
         self.opened, self.app_here = [], True
         self.started, self.told, self.reachable = [], [], True
         self.next_step, self.status, self.studio = "", {}, home / "studio"
-        self.found = [PluginDisk("/", 19 * GB, 200 * GB, True), PluginDisk("/big", 167 * GB, 900 * GB)]
+        self.found = [
+            PluginDisk("/", 19 * GB, 200 * GB, True),
+            PluginDisk("/big", 167 * GB, 900 * GB),
+        ]
 
     def set_next_step(self, app_id):
         self.next_step = app_id
@@ -460,7 +464,7 @@ async def test_the_installer_keeps_everything_in_its_own_folder(tmp_path, monkey
 
     monkeypatch.setattr(setup, "uv_command", lambda: "uv")
     monkeypatch.setattr(setup, "run_quietly", run)
-    await setup._packages(tmp_path, tmp_path / "log")
+    await setup._packages(tmp_path, tmp_path / "log", lambda size: None)
     assert len(seen) == 2 and not (tmp_path / "cache").exists()
     for env in seen:
         for name in ("UV_CACHE_DIR", "UV_PYTHON_INSTALL_DIR"):
@@ -559,7 +563,9 @@ async def test_right_after_the_install_it_offers_the_models_sg18(ctx, monkeypatc
     assert ctx.next_step == ""  # they are there: nothing is asked
     page = _no_models(ctx, monkeypatch)
     title, html, _, shelf = ctx.apps["models"]
-    assert ctx.next_step == "models" and shelf == "setup" and title["ru"] == "Скачать модели для пения"
+    assert (
+        ctx.next_step == "models" and shelf == "setup" and title["ru"] == "Скачать модели для пения"
+    )
     assert "const SETUP = true;" in html and "const SETUP = false;" in ctx.apps["songs"][1]
     room = (await page({}))["setup"]
     # The roomiest disk is proposed, not the small one the system is on.
@@ -578,17 +584,18 @@ async def test_the_models_go_to_the_chosen_disk_and_the_step_goes_when_they_are_
     seen, made = [], []
 
     async def install(studio, progress):
-        progress(0.404)
-        seen.append(ctx.status["progress"])
+        for step in (1, 2):
+            progress(step, 0.404)
+            seen.append((ctx.status["text"]["en"][:11], ctx.status["progress"]))
         made.append(studio)
         monkeypatch.setattr(setup, "ready", lambda studio: True)
 
     monkeypatch.setattr(setup, "install", install)
     view = await page({"op": "install", "disk": "/big"})
     assert view["setup"]["wanted"] and view["setup"]["disks"] == [] and ctx.started == ["learn"]
-    assert ctx.status["text"]["en"].startswith("Downloading")
+    assert ctx.status["text"]["en"].startswith("Step 1 of 2")
     await ctx.jobs["learn"]({})
-    assert made == [Path("/big/studio")] and seen == [0.4]
+    assert made == [Path("/big/studio")] and seen == [("Step 1 of 2", 0.4), ("Step 2 of 2", 0.4)]
     assert (ctx.next_step, ctx.status) == ("", {})
 
 
@@ -617,3 +624,47 @@ async def test_a_download_cut_short_goes_on_where_it_was(ctx, monkeypatch):
     monkeypatch.setattr(setup, "NEEDS_BYTES", 19 * GB + 4096)
     room = (await page({}))["setup"]
     assert room["disk"] == "/" and room["disks"][0]["fits"]
+
+
+@pytest.mark.asyncio
+async def test_the_bar_moves_while_the_packages_come_sg19(tmp_path, monkeypatch):
+    """It stood at zero for minutes: PyTorch alone is over 2 GB."""
+    seen, free = [], [100 * GB]
+
+    class Uv:
+        returncode = 0
+
+        async def wait(self):
+            for gone in (1, 1, -3, 4, 90):  # another program freed 3 GB, then filled the disk
+                free[0] -= gone * GB
+                await asyncio.sleep(0.03)
+            return 0
+
+    async def run(argv, **_):
+        return Uv()
+
+    async def fetch(client, model, to, moved):
+        moved(model.size)
+
+    class Net:
+        def __init__(self, **_): ...
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_): ...
+        async def get(self, url):
+            return SimpleNamespace(raise_for_status=lambda: None, content=b"")
+
+    monkeypatch.setattr(setup, "uv_command", lambda: "uv")
+    monkeypatch.setattr(setup, "run_quietly", run)
+    monkeypatch.setattr(setup, "fetch", fetch)
+    monkeypatch.setattr(setup, "unpack_source", lambda archive, to: None)
+    monkeypatch.setattr(setup, "LOOK_S", 0.01)
+    monkeypatch.setattr(setup.httpx, "AsyncClient", Net)
+    monkeypatch.setattr(setup.shutil, "disk_usage", lambda _: SimpleNamespace(free=free[0]))
+    (tmp_path / "cache").mkdir()
+    (tmp_path / "cache" / "left").write_bytes(b"x" * 4096)  # by a try before this one
+    await setup.install(tmp_path, lambda step, done: seen.append((step, done)))
+    first = [done for step, done in seen if step == 1]
+    assert 0 < first[0] < 0.01 and len({round(x, 2) for x in first}) >= 3
+    assert seen == sorted(seen) and seen[-1] == (2, 1.0)

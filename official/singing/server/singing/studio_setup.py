@@ -102,10 +102,13 @@ MODELS = (
         "9b5cd03a36fbb8a627c64d98a5b5b126ead95a77720723944487311f0110b666",
     ),
 )
-# The share of the work the environment takes; the models are the rest.
-PACKAGES_SHARE = 0.3
+# The two steps the person sees.
+PROGRAMS, SINGING = 1, 2
+# How often the first step looks how far it is.
+LOOK_S = 2.0
 
-Progress = Callable[[float], None]
+Moved = Callable[[int], None]  # the bytes that are there
+Progress = Callable[[int, float], None]  # the step, and 0..1 of the whole work
 
 
 def python_of(studio: Path) -> Path:
@@ -162,6 +165,17 @@ async def stop(process: asyncio.subprocess.Process) -> None:
         await process.wait()
 
 
+def has_card() -> bool:
+    return shutil.which("nvidia-smi") is not None
+
+
+def programs_size(video_card: bool, platform: str = sys.platform) -> int:
+    """About what Python and the packages take on the disk, unpacked: PyTorch's CUDA is most of it."""
+    if platform == "linux":
+        return 6 * 1024**3
+    return int((4.5 if platform == "win32" and video_card else 1) * 1024**3)
+
+
 def requirements(video_card: bool, platform: str = sys.platform) -> str:
     """The pinned packages; on Windows PyPI's torch has no CUDA, so it comes from PyTorch's index."""
     text = (HERE / "requirements.txt").read_text(encoding="utf-8")
@@ -171,12 +185,22 @@ def requirements(video_card: bool, platform: str = sys.platform) -> str:
     return text
 
 
-async def _packages(studio: Path, log: Path) -> None:
+def _size(folder: Path) -> int:
+    return sum(p.stat().st_size for p in folder.rglob("*") if p.is_file() and not p.is_symlink())
+
+
+async def _packages(studio: Path, log: Path, moved: Moved) -> None:
+    """Python and the packages; `moved` hears the bytes that are there.
+
+    uv does not say how far one package is, and PyTorch alone is minutes. So
+    the disk's free space tells: a file's own size is not up to date on Windows
+    while it is written.
+    """
     uv = uv_command()
     if not uv:
         raise SetupError("no_uv")
     wanted = studio / "requirements.txt"
-    wanted.write_text(requirements(shutil.which("nvidia-smi") is not None), encoding="utf-8")
+    wanted.write_text(requirements(has_card()), encoding="utf-8")
     steps = [
         [uv, "venv", "--clear", "--python", PYTHON, str(studio / "venv")],
         [
@@ -191,12 +215,23 @@ async def _packages(studio: Path, log: Path) -> None:
         # Never the computer's own Python: the person may remove it.
         UV_PYTHON_PREFERENCE="only-managed",
     )
+    # A failed try left some of it.
+    most = left = await asyncio.to_thread(
+        lambda: _size(studio / "cache") + _size(studio / "python")
+    )
+    free = shutil.disk_usage(studio).free
+    moved(most)
     for argv in steps:
         with log.open("ab") as out:
             process = await run_quietly(argv, stdout=out, stderr=out, env=env)
+            ended = asyncio.ensure_future(process.wait())
             try:
-                code = await process.wait()
+                while not (await asyncio.wait({ended}, timeout=LOOK_S))[0]:
+                    most = max(most, left + free - shutil.disk_usage(studio).free)
+                    moved(most)
+                code = await ended
             finally:
+                ended.cancel()
                 await stop(process)
         if code != 0:
             raise SetupError("packages")
@@ -209,7 +244,7 @@ def _sha256(path: Path) -> str:
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
-async def fetch(client: httpx.AsyncClient, model: Model, to: Path, moved: Progress) -> None:
+async def fetch(client: httpx.AsyncClient, model: Model, to: Path, moved: Moved) -> None:
     """Download one model, checked; `moved` hears the bytes that are there."""
     if to.is_file() and to.stat().st_size == model.size:
         moved(model.size)
@@ -262,7 +297,7 @@ def downloaded(studio: Path) -> int:
 
 
 async def install(studio: Path, progress: Progress) -> None:
-    """Make the studio; `progress` hears 0..1."""
+    """Make the studio; `progress` hears the step and 0..1 of the whole."""
     if ready(studio):
         return
     studio.mkdir(parents=True, exist_ok=True)
@@ -270,10 +305,16 @@ async def install(studio: Path, progress: Progress) -> None:
     models = studio / "models"
     if shutil.disk_usage(studio).free < NEEDS_BYTES - downloaded(studio):
         raise SetupError("no_space")
-    progress(0.0)
-    await _packages(studio, studio / "install.log")
-    progress(PACKAGES_SHARE)
-    total, before = sum(m.size for m in MODELS), 0
+    programs, total = programs_size(has_card()), sum(m.size for m in MODELS)
+    whole = programs + total
+
+    def installed(size: int) -> None:
+        # The size is an estimate: the last percent comes when uv has ended.
+        progress(PROGRAMS, min(size, programs * 0.98) / whole)
+
+    await _packages(studio, studio / "install.log", installed)
+    progress(SINGING, programs / whole)
+    before = programs
     timeout = httpx.Timeout(30.0, read=120.0)
     try:
         async with httpx.AsyncClient(follow_redirects=True, timeout=timeout) as client:
@@ -286,7 +327,7 @@ async def install(studio: Path, progress: Progress) -> None:
             for model in MODELS:
 
                 def moved(size: int, start: int = before) -> None:
-                    progress(PACKAGES_SHARE + (1 - PACKAGES_SHARE) * (start + size) / total)
+                    progress(SINGING, (start + size) / whole)
 
                 await fetch(client, model, models / model.path, moved)
                 before += model.size
