@@ -9,6 +9,7 @@ finished step, so little is done twice.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
 import secrets
@@ -25,8 +26,10 @@ from . import sound, studio_setup
 HERE = Path(__file__).resolve().parent
 # What a row holds only while she works on it.
 LIVE = ("now", "done", "left_s")
-# Songs waiting at most: each is half an hour of work.
+# Songs waiting at most: each may be half an hour of work.
 MOST = 10
+# A song file from the chat waits this long for the person's yes.
+UNTAKEN_S = 3600.0
 NIGHT = range(1, 8)  # 01:00-07:59 on Core's clock
 DEFAULTS: dict[str, Any] = {"device": "cpu", "when": "now", "tell": True}
 CHOICES = {"device": ("cpu", "cuda"), "when": ("now", "night"), "tell": (True, False)}
@@ -94,6 +97,7 @@ class Lessons:
             "voice": bool(voice and voice.sample),
             "songs": [
                 {k: s.get(k) for k in ("id", "title", "artist", "state", "problem", "code", "done")}
+                | {"again": self._can_retry(s)}
                 for s in self._songs
             ],
         }
@@ -145,11 +149,13 @@ class Lessons:
         }
         # One that failed before is tried again under a new row.
         same = (title.casefold(), artist.casefold())
-        self._songs = [
+        for old in [
             s
             for s in self._songs
-            if s["state"] == "waiting" or (s["title"].casefold(), s["artist"].casefold()) != same
-        ]
+            if s["state"] != "waiting" and (s["title"].casefold(), s["artist"].casefold()) == same
+        ]:
+            self._songs.remove(old)
+            await asyncio.to_thread(shutil.rmtree, self._work(old["id"]), True)
         self._songs.append(song)
         self._save()
         return song
@@ -167,6 +173,27 @@ class Lessons:
             await asyncio.to_thread(shutil.rmtree, self._work(song_id), True)
         return True
 
+    def _can_retry(self, song: dict[str, Any]) -> bool:
+        """What it needs is still there: only an accident is worth another try."""
+        return song["state"] == "failed" and (self._work(song["id"]) / "source.wav").is_file()
+
+    def retry(self, song_id: str) -> bool:
+        """Put a song that failed back in the queue; finished steps are kept."""
+        song = next((s for s in self._songs if s["id"] == song_id), None)
+        if song is None or not self._can_retry(song):
+            return False
+        song.update(state="waiting", problem="")
+        song.pop("code", None)
+        self._save()
+        return True
+
+    def _tidy(self) -> None:
+        """Files from the chat nobody said yes or no to: not kept past an hour."""
+        for path in (self.home / "received").glob("*"):
+            with contextlib.suppress(OSError):
+                if time.time() - path.stat().st_mtime > UNTAKEN_S:
+                    path.unlink()
+
     def _work(self, song_id: str) -> Path:
         return self.home / "work" / song_id
 
@@ -174,6 +201,7 @@ class Lessons:
 
     async def work(self, _data: dict[str, Any]) -> str:
         """The job: the studio first, then every waiting song, in order."""
+        await asyncio.to_thread(self._tidy)
         if self._busy.locked() or self._closed:
             return "busy"
         async with self._busy:
@@ -259,7 +287,8 @@ class Lessons:
             problem = "failed"
         finally:
             song.pop("now", None)
-        await asyncio.to_thread(shutil.rmtree, work, True)
+        if problem != "failed":
+            await asyncio.to_thread(shutil.rmtree, work, True)
         if problem:
             song.update(state="failed", problem=problem, done=None, left_s=None)
         elif self.settings["tell"]:

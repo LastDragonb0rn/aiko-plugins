@@ -64,7 +64,7 @@ HERE = {"en": "Here", "uk": "Ось тут", "ru": "Вот здесь", "es": "A
 HOW = (
     "You can learn a song only from the user's own audio file: they choose it in the app (Apps, "
     "Songs, «Learn a new song») or send it to you in the app's chat. You cannot look for songs on "
-    "the internet. Learning takes about half an hour or more, in the background."
+    "the internet. Learning goes on in the background."
 )
 # Read by the model: the honest answers around a song.
 NO_SONG = (
@@ -81,7 +81,8 @@ OPENED_MODELS = (
     "ask them to press the lit button. They may choose the song meanwhile."
 )
 NO_APP = "There is no app here to open: tell them in words where to go."
-QUEUED = "The song is in the queue. Say it takes half an hour or more and that you will say when."
+QUEUED = "The song is in the queue. Say it takes {takes} and that you will say when."
+TAKES = {"cpu": "half an hour or more", "cuda": "about ten minutes"}
 # What went wrong with a file, for her to say.
 PROBLEMS = {
     "bad_file": "this file cannot be read as a song",
@@ -211,7 +212,11 @@ async def _take(
     with contextlib.suppress(OSError):
         path.unlink()
     await ctx.start_job("learn")
-    said = {"queued": song["title"], "artist": song["artist"], "note": QUEUED}
+    said = {
+        "queued": song["title"],
+        "artist": song["artist"],
+        "note": QUEUED.format(takes=TAKES[lessons.settings["device"]]),
+    }
     if _models_missing(lessons):
         said["note"] = (
             "The song waits: the singing models must be downloaded first, once, about 10 GB. "
@@ -256,6 +261,10 @@ async def _answer(ctx: PluginContext, lessons: Lessons, request: dict[str, Any])
         await ctx.start_job("learn")
     elif op == "cancel":
         await lessons.drop(str(request.get("id", "")))
+    elif op == "again":
+        if not lessons.retry(str(request.get("id", ""))):
+            return {"error": "failed"}
+        await ctx.start_job("learn")
     elif op == "install":
         await lessons.want_studio()
         await ctx.start_job("learn")
