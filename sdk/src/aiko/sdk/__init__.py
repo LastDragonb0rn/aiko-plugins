@@ -40,6 +40,8 @@ The manifest names an entry point, a function that receives a
         ctx.songs.add(path, title="...", voice="aiko")   # 1.28
         ctx.received(name)                               # 1.28: a file its page sent
         await ctx.open_app(params, "songs")              # 1.28: its page, in their app
+        ctx.set_next_step("models")                      # 1.29: offered after the install
+        ctx.place_cache("models", ctx.disks()[0].path)   # 1.29: a big download, on their disk
 
 See `docs/PLUGINS.md` for the manifest format and a worked example.
 """
@@ -65,7 +67,7 @@ from .voices import VoiceprintBackend
 
 # Bumped on any change a plugin could notice. A plugin states the range it
 # was written against in its manifest (`aiko_api = ">=1.0,<2.0"`).
-API_VERSION = "1.28"
+API_VERSION = "1.29"
 
 __all__ = [
     "API_VERSION",

@@ -153,6 +153,8 @@ def version_problems(listing: Listing, version: dict[str, Any], policy: Policy) 
     for flag in ("experimental", "device"):
         if not isinstance(version.get(flag), bool):
             out.append(f"{where}: {flag} must be true or false")
+    if type(version.get("later_gb", 1)) is not int or not 1 <= version.get("later_gb", 1) <= 1000:
+        out.append(f"{where}: later_gb must be a whole number of gigabytes")
     if not isinstance(version.get("permissions"), dict):
         out.append(f"{where}: permissions must be an object")
     findings = version.get("findings")

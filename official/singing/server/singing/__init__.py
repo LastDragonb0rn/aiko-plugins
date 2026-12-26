@@ -4,6 +4,10 @@ With this plugin the app has a Songs card with a player and a list, and she
 has `sing`. Without it there is none of that. What plays the song is Core's
 (SDK 1.28 `ctx.songs`): the app's player, or her own mouth in a call.
 
+The plugin is small and installs at once. Right after that the app opens its
+second step (`set_next_step`, SDK 1.29): the singing models, about 8 GB, on the
+disk the person chooses, now or later.
+
 «Learn a new song» stands first in the list and opens this plugin's page:
 the person picks a file, and in the background the voice in it is sung again
 in hers (`studio.py`, a program of its own with its own packages and models,
@@ -30,6 +34,8 @@ from . import sound, studio_setup
 from .lessons import Lessons
 
 PAGE = (Path(__file__).parent / "page.html").read_text(encoding="utf-8")
+# The same page with only the download on it, offered right after the install.
+SETUP_PAGE = PAGE.replace("const SETUP = false;", "const SETUP = true;")
 TITLE = {
     "en": "Learn a new song",
     "uk": "Вивчити нову пісню",
@@ -160,6 +166,9 @@ def register(ctx: PluginContext) -> None:
     ctx.add_job("learn", lessons.work)
     ctx.add_job("again", lessons.work, every_s=AGAIN_S)
     ctx.add_app("songs", TITLE, PAGE, page, places=PLACES, shelf="songs")
+    # The second step of the install: the app opens it by itself (SDK 1.29).
+    ctx.add_app("models", PLACES["models"], SETUP_PAGE, page, shelf="setup")
+    lessons.tell_app()
     ctx.add_tool(sing)
     ctx.add_tool(learn_song)
     ctx.on_unload(lessons.close)
@@ -266,7 +275,7 @@ async def _answer(ctx: PluginContext, lessons: Lessons, request: dict[str, Any])
             return {"error": "failed"}
         await ctx.start_job("learn")
     elif op == "install":
-        await lessons.want_studio()
+        await lessons.want_studio(str(request.get("disk", "")))
         await ctx.start_job("learn")
     elif op == "stop_install":
         await lessons.cancel_studio()

@@ -28,6 +28,8 @@ def _release(version: dict[str, Any]) -> dict[str, Any]:
         "sha256": artifact["sha256"],
         "size": artifact["size"],
         "commit": version["release"]["commit"],
+        # What it offers to download after the install: said before it (SDK 1.29).
+        **({"later_gb": version["later_gb"]} if version.get("later_gb") else {}),
     }
 
 

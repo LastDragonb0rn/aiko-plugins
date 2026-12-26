@@ -94,7 +94,8 @@ class PluginApp:
     places: dict[str, dict[str, str]] = field(default_factory=dict)
     # Friends who joined to play may open it too (SDK 1.19).
     guests: bool = False
-    # Where the app offers it (SDK 1.28): "apps", or "songs" for the Songs screen.
+    # Where the app offers it: "apps", "songs" for the Songs screen (SDK 1.28), or
+    # "setup" for a step after the install (SDK 1.29).
     shelf: str = "apps"
 
 
@@ -127,6 +128,19 @@ class PluginStatus:
     error: bool = False
     # The same line in en/uk/ru, for the app's language; empty when cleared.
     texts: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class PluginDisk:
+    """A disk of the computer Aiko runs on, for a big download (SDK 1.29)."""
+
+    #: What `place_cache` takes, and what the person knows it by: `D:\\`, `/mnt/big`.
+    path: str
+    #: Bytes.
+    free: int
+    total: int
+    #: The one Aiko's own folder is on.
+    home: bool = False
 
 
 # Does a plugin's job (SDK 1.17): given the data it was started with ({} for a
@@ -179,8 +193,8 @@ def _texts(text: "str | dict[str, str]") -> dict[str, str]:
 
 # Where a page's files land, inside the plugin's data folder (SDK 1.28).
 RECEIVED = "received"
-# The screens a plugin's app can be offered on (SDK 1.28).
-SHELVES = ("apps", "songs")
+# Where a plugin's app can be offered (SDK 1.28; "setup" 1.29).
+SHELVES = ("apps", "songs", "setup")
 
 _LOCAL_ID = re.compile(r"^[a-z0-9_]{1,40}$")
 
@@ -257,6 +271,8 @@ class PluginContext:
     games: dict[str, PluginGame] = field(default_factory=dict)
     jobs: dict[str, PluginJob] = field(default_factory=dict)
     status: PluginStatus = field(default_factory=PluginStatus)
+    # The app whose page finishes setting the plugin up, or "" (SDK 1.29).
+    next_step: str = ""
     unload_listeners: list[UnloadListener] = field(default_factory=list)
     # What the plugin declared in its manifest's `[permissions]`.
     permissions: dict[str, list[str]] = field(default_factory=dict)
@@ -594,6 +610,60 @@ class PluginContext:
             error=error,
         )
 
+    # ---- SDK 1.29 -----------------------------------------------------------
+
+    def set_next_step(self, app_id: str) -> None:
+        """Ask the person for one more step before the plugin can do all it does (SDK 1.29).
+
+        A plugin installs small and works at once; what is big or needs a
+        choice (models to download) waits for the person's yes. The app opens
+        this page right after the install, and keeps a button with its title
+        on the plugin's card until the step is done.
+
+        Args:
+            app_id: The page, as in `add_app(..., shelf="setup")`; "" once
+                nothing is left to do.
+        """
+        if app_id and app_id not in self.apps:
+            raise ValueError(f"this plugin has no app '{app_id}'")
+        self.next_step = app_id
+
+    def disks(self) -> list[PluginDisk]:
+        """The disks a big download may go to, the one Aiko lives on first (SDK 1.29).
+
+        Empty in the sandbox and outside Core: then there is no choice.
+        """
+        return self._services.disks() if self._services is not None else []
+
+    def cache_dir(self, name: str) -> "Path":
+        """Where a big download of the plugin lies, or would go (SDK 1.29).
+
+        `data_dir/<name>` until `place_cache` puts it on another disk. Name it
+        in the manifest's `[data] cache` too. It may not exist, or its disk may
+        be away: check before use.
+        """
+        if self._services is None:
+            return self.data_dir / name
+        return self._services.cache_dir(self.plugin_id, name)
+
+    def place_cache(self, name: str, disk: str) -> "Path":
+        """Keep a big download on the disk the person chose (SDK 1.29).
+
+        Core makes the folder and takes it away with the plugin. What was
+        downloaded elsewhere is deleted. Blocks: call it in a thread.
+
+        Args:
+            name: As in `cache_dir`.
+            disk: The `path` of one of `disks()`.
+
+        Raises:
+            ValueError: No such disk.
+            OSError: Aiko may not write there.
+        """
+        if self._services is None:
+            raise RuntimeError("no disks here: the plugin is not running inside Core")
+        return self._services.place_cache(self.plugin_id, name, disk)
+
     def add_button(self, name: str, label: "str | dict[str, str]", run: ButtonRun) -> None:
         """Offer a button on the plugin's card in the app (SDK 1.7).
 
@@ -649,7 +719,8 @@ class PluginContext:
                 from the app on Core's own PC, for changes to that PC.
             shelf: Where the person finds it (SDK 1.28): "apps" is the Apps
                 list; "songs" is the Songs screen instead, as a button with
-                this title that opens the page in a sheet over it.
+                this title that opens the page in a sheet over it; "setup"
+                (SDK 1.29) is a step after the install, see `set_next_step`.
         """
         if shelf not in SHELVES:
             raise ValueError(f"an app's shelf is one of {', '.join(SHELVES)}, not '{shelf}'")

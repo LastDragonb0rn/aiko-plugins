@@ -64,6 +64,7 @@ python = ["humanize==4.11.0"]   # Python packages from PyPI, each pinned, the wh
 [data]                          # names inside ctx.data_dir (SDK 1.28), both optional
 personal = ["library"]          # the person's own files: may stay when the plugin is removed
 cache = ["models"]              # can be downloaded or made again: in no backup
+later_gb = 8                    # what it offers to download after the install (SDK 1.29)
 ```
 
 **Sandbox.** With `sandbox: true` in the plugin's settings (`aiko.yaml` /
@@ -426,6 +427,25 @@ SDK 1.28 is for plugins that work on the person's files, and for singing
   the page's plugin, and she is told its name for `ctx.received`. Core only,
   not in the sandbox.
 
+SDK 1.29 is for plugins with a big download. A plugin installs small and
+works at once; the big part is a second step the person agrees to, never a
+surprise:
+
+- **`[data] later_gb = 8`** in the manifest: the store says before the install
+  that about 8 GB more will be offered.
+- **`add_app("models", title, page, call, shelf="setup")`** with
+  **`ctx.set_next_step("models")`**: the app opens this page right after the
+  install (and after the update that brought the step), and keeps a button
+  with its title on the plugin's card until `ctx.set_next_step("")`. Give the
+  page a «Later» that calls `aiko.close()`. Show the progress with
+  `ctx.set_status(..., progress=...)`: the card draws it.
+- **`ctx.disks()`** lists the disks of Core's computer (`path`, `free`,
+  `total`, `home`), and **`ctx.place_cache(name, disk)`** keeps a download on
+  the one the person chose; **`ctx.cache_dir(name)`** says where it is. Core
+  makes the folder and deletes it with the plugin. A disk may be away: check
+  the folder before use. In the sandbox `disks()` is empty and `cache_dir` is
+  `data_dir/<name>`.
+
 SDK 1.10 is for voice party games she hosts (roadmap E18):
 
 - **`add_game(game_id, title, pitch, *, min_players=1, max_players=8)`**:
@@ -597,13 +617,15 @@ Controls the PC, Other, each with its count), "Verified only" and an order
   It hosts no plugin bytes: each listed version names a package on a GitHub
   release of the plugin's own repository and pins its SHA-256 and size. Every
   package is built and attested by the registry's shared release workflow.
-  The registry's generated index is signed (Ed25519) and served at
-  `https://lastdragonb0rn.github.io/aiko-plugins/v1/index.json`
-  (`PLUGIN_CATALOG_URL`).
-- **What Core checks** (`companion/pluginhost/store.py`): the index carries a
-  signature by a key in `REGISTRY_KEYS`; its `serial` is not older than one
-  already accepted (`~/.aiko/plugin-registry.json` keeps the last good
-  index); a package has the listed size and hash. Of each plugin it offers
+  The registry's generated list is signed (Ed25519) and served in parts at
+  `https://lastdragonb0rn.github.io/aiko-plugins/v2/root.json`
+  (`PLUGIN_CATALOG_URL`): the small root names each part by its SHA-256, and
+  Core downloads only the parts it does not have. The same list in one file,
+  `v1/index.json`, is for older Cores; Core reads that format too.
+- **What Core checks** (`companion/pluginhost/store_index.py`, `store.py`): the
+  root or the index carries a signature by a key in `REGISTRY_KEYS`; its `serial` is not older than one
+  already accepted (`~/.aiko/plugin-registry.json` keeps the last good one,
+  `plugin-registry-parts/` its parts); a part has the hash the root names; a package has the listed size and hash. Of each plugin it offers
   the newest release whose `aiko_api` its SDK satisfies. Offline, it uses the
   last good index, then the copy it ships with (`server/catalog/index.json`
   and its packages; `PLUGIN_CATALOG_URL=off` goes straight there).

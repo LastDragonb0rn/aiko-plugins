@@ -121,3 +121,20 @@ def test_attested_commit_is_read_from_gh_output():
         "resolvedDependencies": [{"uri": "git+https://github.com/o/r@refs/tags/v1",
                                   "digest": {"gitCommit": COMMIT}}]}}}}}]
     assert attested_commit(out) == COMMIT
+
+
+def test_a_later_download_is_named_in_the_listing_and_the_index(registry, tmp_path, github):
+    """Aiko SDK 1.29: the store says before the install how much is offered after it."""
+    from aiko_registry.index import build
+
+    github("v1.0.0", _plugin(tmp_path, extra="[data]\nlater_gb = 8\n"), "dice-pro-1.0.0.aiko")
+    ingest(registry, "someone/aiko-dice", "v1.0.0")
+    path = registry / "plugins" / "dice-pro" / "versions" / "1.0.0.json"
+    listed = json.loads(path.read_text())
+    assert listed["later_gb"] == 8 and verify(registry) == []
+    (plugin,) = [p for p in build(registry, serial=1)["plugins"] if p["id"] == "dice-pro"]
+    assert plugin["releases"][0]["later_gb"] == 8
+    with pytest.raises(IngestError, match="later_gb"):
+        check_package(_plugin(tmp_path / "b"), listed)
+    with pytest.raises(ValueError, match="later_gb"):
+        check_package(_plugin(tmp_path / "c", extra="[data]\nlater_gb = 0.5\n"))
