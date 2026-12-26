@@ -75,6 +75,19 @@ kept on the `signed` branch (`v1/index.json`), so it can also be read from git:
 }
 ```
 
+The same list is also published in parts, for a store of thousands
+(`aiko-registry parts`):
+
+```
+https://lastdragonb0rn.github.io/aiko-plugins/v2/root.json
+https://lastdragonb0rn.github.io/aiko-plugins/v2/parts/<sha256>.json
+```
+
+`root.json` is small and signed: the `serial`, what is `revoked`, and the
+SHA-256 and size of each part. A part holds up to 512 KB of the same plugin
+entries; its name is its hash, so the root's signature covers it, and a reader
+downloads only the parts it does not have. Older Cores keep reading `v1`.
+
 - The signature is Ed25519 over `"aiko.registry.index/1\0" + SHA-256(canonical JSON of signed)`
   (sorted keys, no spaces, UTF-8). Core has the public keys compiled in, so the
   index is believed because of the key, not because of the host.

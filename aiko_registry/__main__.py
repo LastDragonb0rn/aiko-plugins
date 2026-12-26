@@ -5,7 +5,8 @@
     aiko-registry ingest REPO TAG [--plugin ID]  list a release the release workflow made
     aiko-registry verify [FILE ...] [--no-attest]  check listed bytes and attestations
     aiko-registry index --serial N [-o OUT] [--sign]  generate (and sign) the index
-    aiko-registry check-index FILE             check a signed index (or ratings) against keys/
+    aiko-registry parts --serial N -o FOLDER [--sign]  the same list in parts, with its root
+    aiko-registry check-index FILE             check a signed index, root or ratings against keys/
     aiko-registry ratings [-o OUT] [--sign] [--create-discussions]  count votes into ratings.json
     aiko-registry official-pending             official plugins with an unlisted version
     aiko-registry keygen                       a new index key pair
@@ -17,12 +18,13 @@ import os
 import sys
 from pathlib import Path
 
-from . import RATINGS_SCHEMA
-from .canonical import RATINGS_CONTEXT, canonical
+from . import RATINGS_SCHEMA, ROOT_SCHEMA
+from .canonical import RATINGS_CONTEXT, ROOT_CONTEXT, canonical
 from .github import GitHubError
 from .index import build
 from .ingest import IngestError, ingest, verify
 from .listing import load, problems
+from .parts import check_parts, write_parts
 from .ratings import ratings
 from .manifest import ManifestError, read_manifest
 from .pack import PackError, pack, package_name
@@ -93,6 +95,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--serial", type=int, required=True)
     p.add_argument("-o", "--output", type=Path)
     p.add_argument("--sign", action="store_true", help=f"sign with ${SIGNING_KEY_ENV}")
+    p = sub.add_parser("parts")
+    p.add_argument("--serial", type=int, required=True)
+    p.add_argument("-o", "--output", type=Path, required=True, help="the folder to write")
+    p.add_argument("--sign", action="store_true", help=f"sign with ${SIGNING_KEY_ENV}")
     p = sub.add_parser("check-index")
     p.add_argument("file", type=Path)
     p = sub.add_parser("ratings")
@@ -133,6 +139,10 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "index":
             signed = build(root, serial=args.serial)
             _write(_envelope(root, signed, do_sign=args.sign), args.output)
+        elif args.command == "parts":
+            signed = write_parts(build(root, serial=args.serial), args.output)
+            text = _envelope(root, signed, do_sign=args.sign, context=ROOT_CONTEXT)
+            _write(text, args.output / "root.json")
         elif args.command == "ratings":
             signed = ratings(root, create=args.create_discussions)
             _write(
@@ -147,6 +157,13 @@ def main(argv: list[str] | None = None) -> int:
             if claimed == RATINGS_SCHEMA:
                 signed = verify_signature(envelope, keys, context=RATINGS_CONTEXT)
                 print(f"Signed ratings, {len(signed['plugins'])} plugins")
+            elif claimed == ROOT_SCHEMA:
+                signed = verify_signature(envelope, keys, context=ROOT_CONTEXT)
+                check_parts(signed, args.file.parent)
+                print(
+                    f"Signed root, serial {signed['serial']}, "
+                    f"{signed['count']} plugins in {len(signed['parts'])} parts"
+                )
             else:
                 signed = verify_signature(envelope, keys)
                 print(f"Signed index, serial {signed['serial']}, {len(signed['plugins'])} plugins")

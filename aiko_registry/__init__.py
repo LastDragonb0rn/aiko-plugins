@@ -6,6 +6,8 @@ Core reads is generated from the listings and signed.
 """
 
 INDEX_SCHEMA = "aiko.registry.index/1"
+ROOT_SCHEMA = "aiko.registry.root/2"
+PART_SCHEMA = "aiko.registry.part/2"
 RATINGS_SCHEMA = "aiko.registry.ratings/1"
 PLUGIN_SCHEMA = "aiko.registry.plugin/1"
 VERSION_SCHEMA = "aiko.registry.version/1"

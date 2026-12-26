@@ -12,6 +12,8 @@ SIGNING_CONTEXT = b"aiko.registry.index/1\x00"
 # The ratings file is signed by the same keys under its own context, so an
 # index signature can never be passed off as a ratings one or the other way.
 RATINGS_CONTEXT = b"aiko.registry.ratings/1\x00"
+# The root of the list in parts (`parts.py`), for the same reason.
+ROOT_CONTEXT = b"aiko.registry.root/2\x00"
 
 
 def canonical(value: Any) -> bytes:
