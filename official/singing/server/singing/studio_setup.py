@@ -329,7 +329,9 @@ async def install(studio: Path, progress: Progress) -> None:
         progress(PROGRAMS, min(size, programs * 0.98) / whole)
 
     await _packages(studio, studio / "install.log", installed)
-    progress(SINGING, programs / whole)
+    # What a try before this one left counts at once, not after the source has come.
+    there = await asyncio.to_thread(_size, models)
+    progress(SINGING, min(1.0, (programs + there) / whole))
     before = programs
     timeout = httpx.Timeout(30.0, read=120.0)
     try:
