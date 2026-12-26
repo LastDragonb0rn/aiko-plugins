@@ -346,8 +346,8 @@ def main() -> int:
     args = parser.parse_args()
     # The models are on disk already (setup.py): nothing here asks the network.
     os.environ["HF_HUB_OFFLINE"] = "1"
-    if args.device == "cpu":
-        os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
+    # The card is not hidden from PyTorch for the processor's sake: on Windows its CUDA
+    # build then crashes in NVIDIA's own library (SG16). `device` alone decides.
     paths = [p.resolve() for p in (args.studio, args.work, args.prompt, args.out)]
     # The singing model asks for `openai/whisper-base` by name: a folder here.
     os.chdir(paths[0] / "models")

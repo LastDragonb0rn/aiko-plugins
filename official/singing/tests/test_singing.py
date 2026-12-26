@@ -127,6 +127,9 @@ print(json.dumps({"step": "split", "done": 0.1}), flush=True)
 print(json.dumps({"step": "sing", "done": 0.5}), flush=True)
 if (work.parent.parent / "wait").exists():
     time.sleep(60)
+if (work.parent.parent / "crash").exists():
+    print("dll is gone", file=sys.stderr, flush=True)
+    raise SystemExit(77)
 if (work.parent.parent / "silent").exists():
     print(json.dumps({"error": "no_voice"}), flush=True)
     raise SystemExit(2)
@@ -329,6 +332,35 @@ async def test_a_reload_goes_on_soon_and_keeps_the_list_sg5(ctx):
     await asyncio.sleep(0)
     assert ctx.started == ["learn"]
     assert [s["title"] for s in ctx.songs.shown] == ["Olhos"]
+
+
+@pytest.mark.asyncio
+async def test_a_crash_says_how_the_program_ended_sg16(ctx):
+    """On Windows it died with 0xC0000005 and neither the page nor the log said so."""
+    from loguru import logger
+
+    lines = []
+    sink = logger.add(lines.append, level="WARNING")
+    (ctx.data_dir / "crash").touch()
+    await learn(ctx)
+    await ctx.jobs["learn"]({})
+    logger.remove(sink)
+    [song] = (await ctx.page({}))["songs"]
+    assert (song["state"], song["problem"], song["code"]) == ("failed", "failed", "77")
+    assert "exit code 77" in lines[-1] and "dll is gone" in lines[-1]
+    assert lessons_module.exit_code(3221225477) == "0xC0000005"
+    assert "s.code" in ctx.apps["songs"][1]
+
+
+def test_the_card_is_not_hidden_from_pytorch_sg16():
+    """Hidden, PyTorch's CUDA build crashed on Windows, on the processor (home PC 2026-12-26)."""
+    studio = Path(lessons_module.__file__).with_name("studio.py").read_text(encoding="utf-8")
+    assert "CUDA_VISIBLE_DEVICES" not in studio
+
+
+def test_a_bare_sing_is_not_a_question_sg17(ctx):
+    sing = next(t for t in ctx.tools if t.__name__ == "sing")
+    assert "never ask which one" in sing.__doc__ and "хватит" in sing.__doc__
 
 
 def test_every_place_is_on_the_page_in_five_languages(ctx):
