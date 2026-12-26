@@ -1,0 +1,37 @@
+{
+  "schema": "aiko.registry.version/1",
+  "id": "singing",
+  "version": "1.0.1",
+  "published_at": "2026-12-26T09:04:40Z",
+  "review": "reviewed",
+  "release": {
+    "repo": "LastDragonb0rn/aiko-plugins",
+    "tag": "singing-v1.0.1",
+    "commit": "75827f7b61b3f3c32ce75a0c274097fceaa64e84"
+  },
+  "artifact": {
+    "url": "https://github.com/LastDragonb0rn/aiko-plugins/releases/download/singing-v1.0.1/singing-1.0.1.aiko",
+    "sha256": "1fc3b756c983e48407f9395dd0b98636f425ff7ba9d5e02d4a9a1bc8baa6a011",
+    "size": 31152
+  },
+  "aiko_api": ">=1.28,<2.0",
+  "kind": "code",
+  "experimental": false,
+  "device": false,
+  "permissions": {
+    "songs": [
+      "sing"
+    ],
+    "network": [
+      "huggingface.co",
+      "codeload.github.com",
+      "pypi.org",
+      "files.pythonhosted.org",
+      "download.pytorch.org",
+      "github.com"
+    ]
+  },
+  "findings": [
+    "runs-programs"
+  ]
+}
