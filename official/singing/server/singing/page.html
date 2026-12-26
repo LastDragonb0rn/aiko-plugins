@@ -255,7 +255,7 @@
     if (lost.length) {
       const card = el('section', 'card');
       card.appendChild(el('h2', '', t.failed));
-      for (const s of lost) { const row = el('div'); row.append(el('div', '', s.title), el('div', 'muted', words(s.problem))); card.appendChild(row); }
+      for (const s of lost) { const row = el('div'); row.append(el('div', '', s.title), el('div', 'muted', words(s.problem) + (s.code ? ` (${s.code})` : ''))); card.appendChild(row); }
       main.appendChild(card);
     }
     drawSettings();

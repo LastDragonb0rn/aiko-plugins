@@ -109,11 +109,13 @@ def register(ctx: PluginContext) -> None:
         """Sing a song in your own voice, or stop singing.
 
         Call it when you are asked to sing ("спой", "спой что-нибудь", a song's
-        name) and when you are asked to stop the song. It is your own singing:
-        for ordinary music use the music tools instead.
+        name) and, with stop=True, when you are asked to stop the song ("хватит
+        петь", "перестань петь", "выключи песню"). A bare "спой" names no song:
+        never ask which one, call this at once with `song` empty. It is your
+        own singing: for ordinary music use the music tools instead.
 
         Args:
-            song: The song's name, or empty to choose one yourself.
+            song: The song's name as they said it, or empty when they named none: one is chosen.
             stop: True to stop the song that is playing.
         """
         if stop:

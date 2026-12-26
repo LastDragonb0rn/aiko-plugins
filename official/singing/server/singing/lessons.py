@@ -93,7 +93,7 @@ class Lessons:
             "settings": self.settings,
             "voice": bool(voice and voice.sample),
             "songs": [
-                {k: s.get(k) for k in ("id", "title", "artist", "state", "problem", "done")}
+                {k: s.get(k) for k in ("id", "title", "artist", "state", "problem", "code", "done")}
                 for s in self._songs
             ],
         }
@@ -238,6 +238,7 @@ class Lessons:
     async def _learn(self, song: dict[str, Any]) -> bool:
         work = self._work(song["id"])
         song["now"] = True
+        song.pop("code", None)
         try:
             problem = await self._sing(song, work)
             if self._closed:  # cut off, not failed: it goes on at the next start
@@ -318,8 +319,11 @@ class Lessons:
                 await studio_setup.stop(process)
                 self._process = None
         if problem == "failed" and song in self._songs and not self._closed:
+            code = song["code"] = exit_code(process.returncode)
             text = (work / "studio.log").read_text(encoding="utf-8", errors="replace")
-            self.ctx.log.warning(f"Singing: '{song['title']}' failed: {text[-1500:]}")
+            self.ctx.log.warning(
+                f"Singing: '{song['title']}' failed (exit code {code}): {text[-1500:]}"
+            )
         return problem
 
     # ---- telling ------------------------------------------------------------
@@ -347,6 +351,11 @@ class Lessons:
             self._installing.cancel()
         if self._process is not None:
             await studio_setup.stop(self._process)
+
+
+def exit_code(code: int | None) -> str:
+    """How a program ended, the way it is looked up: Windows writes a crash as 0xC0000005."""
+    return f"0x{code:08X}" if code is not None and code > 255 else str(code)
 
 
 def _parsed(line: bytes) -> dict[str, Any]:
