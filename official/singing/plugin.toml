@@ -3,7 +3,7 @@
 [plugin]
 id = "singing"
 name = "Singing"
-version = "1.0.2"
+version = "1.0.3"
 author = "aiko"
 description = "She sings in her own voice: the songs, the player, and learning a new one from your own file. Nothing leaves your computer."
 aiko_api = ">=1.28,<2.0"

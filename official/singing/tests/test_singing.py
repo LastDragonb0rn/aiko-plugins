@@ -302,7 +302,7 @@ async def test_she_opens_the_place_to_choose_the_file_sg13(ctx, monkeypatch):
     assert "in words" in said["note"] and "Apps, Songs" in said["how_to_learn"]
     monkeypatch.setattr(setup, "ready", lambda studio: False)
     ctx.app_here = True
-    assert "10 GB" in (await ctx.tool("learn_song", open_now=True))["note"]
+    assert "8 GB" in (await ctx.tool("learn_song", open_now=True))["note"]
     assert ctx.opened[-1][0] == "models"
     ctx.songs.sample = None
     assert "cannot" in await ctx.tool("learn_song", open_now=True) and len(ctx.opened) == 3
@@ -321,7 +321,7 @@ async def test_a_file_from_the_chat_is_queued_sg14(ctx, monkeypatch):
     monkeypatch.setattr(setup, "ready", lambda studio: False)
     wav(received / "b.wav", 21)
     said = await ctx.tool("learn_song", file="b.wav", title="Coroa")
-    assert said["queued"] == "Coroa" and "10 GB" in said["note"]
+    assert said["queued"] == "Coroa" and "8 GB" in said["note"]
 
 
 @pytest.mark.asyncio
