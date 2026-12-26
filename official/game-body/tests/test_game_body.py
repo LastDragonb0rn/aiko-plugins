@@ -212,7 +212,7 @@ def test_install_downloads_unpacks_and_runs_the_clients_installer(tmp_path):
     assert (client / "run.py").read_text() == "print('client')"
     assert not (client.parent / "server").exists()
     assert commands[0][0][-1] == str(client / "install.ps1") and commands[0][1] == client
-    assert set(said[0][0]) == {"en", "uk", "ru"} and said[0][0]["uk"] != said[0][0]["en"]
+    assert set(said[0][0]) == {"en", "uk", "ru", "es", "ja"} and said[0][0]["uk"] != said[0][0]["en"]
     progress = [part for _, part in said if part is not None]
     assert progress == sorted(progress) and progress[-1] == 1.0
     assert installer.installed(tmp_path)
@@ -270,7 +270,7 @@ async def test_the_device_part_says_it_is_not_installed_yet(tmp_path):
     assert state["games"] == []
     # The plugin's card says what is missing, in the app's language.
     status = next(m for m in sent if m["type"] == "plugin-status")
-    assert "not installed" in status["text"] and set(status["texts"]) == {"en", "uk", "ru"}
+    assert "not installed" in status["text"] and set(status["texts"]) == {"en", "uk", "ru", "es", "ja"}
 
 
 async def test_the_device_part_plays_and_shows_the_game_window(tmp_path, monkeypatch):
@@ -517,7 +517,7 @@ def test_the_plugin_registers_tools_a_sensor_and_buttons(tmp_path, monkeypatch):
     assert [tool.__name__ for tool in ctx.tools] == ["play_game", "stop_playing"]
     assert set(ctx.buttons) == {"install", "stop", "end_pod"}
     for button in ctx.buttons.values():
-        assert set(button.label) == {"en", "uk", "ru"}
+        assert set(button.label) == {"en", "uk", "ru", "es", "ja"}
     assert len(ctx.sensors) == 1 and len(ctx.unload_listeners) == 1
 
 
