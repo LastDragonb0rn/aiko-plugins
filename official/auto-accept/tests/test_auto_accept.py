@@ -64,6 +64,7 @@ class FakeScreen:
         self.clicks = []
         self.blind = ""
         self.refuse = ""
+        self.playing = None
 
     async def look(self, **kwargs):
         if not self.pictures:
@@ -167,3 +168,75 @@ def test_only_the_owner_turns_it_on_and_anyone_turns_it_off(monkeypatch):
     assert _call(tools["stop_accepting_matches"])["stopped"] is True
     assert not watcher.armed and ctx.status.text == ""
     assert set(ctx.buttons) == {"start", "stop"}
+
+
+APEX = {"name": "Apex Legends", "store": "steam", "id": "1", "folder": ""}
+
+
+def lobby(moved=0, green=False) -> bytes:
+    def draw(d, size):
+        w, h = size
+        d.rectangle([0, 0, w, h * 0.5], fill=(120, 70, 50))
+        d.rectangle([0, h * 0.5, w, h], fill=(70, 60, 90))
+        # Somebody who breathes, and the queue's clock.
+        d.rectangle([w * 0.45 + moved, h * 0.2, w * 0.55 + moved, h * 0.9], fill=(200, 180, 160))
+        if green:
+            d.rectangle([w * 0.38, h * 0.55, w * 0.62, h * 0.63], fill=GREEN)
+
+    return jpeg(draw)
+
+
+LOADING = jpeg(ground=(10, 12, 16))
+
+
+def test_in_apex_she_calls_when_the_lobby_is_gone_and_never_clicks(monkeypatch):
+    waiting = [lobby(i % 3 * 8, green=True) for i in range(8)]
+    ctx, watcher, screen, published = setup(monkeypatch, [*waiting, LOADING, LOADING, LOADING])
+    screen.playing = APEX
+    watcher.arm(5)
+    results = [asyncio.run(watcher.step()) for _ in range(11)]
+    assert results == [False] * 10 + [True]
+    assert screen.clicks == []
+    assert len(published) == 1 and "Apex" in published[0].text
+    assert not watcher.armed and ctx.status.text == "The match is starting"
+
+
+def test_a_short_flash_or_a_changing_menu_is_no_match(monkeypatch):
+    pictures = [LOADING, lobby(), LOADING, *[lobby()] * 5, LOADING, LOADING, lobby(), LOADING]
+    _, watcher, screen, published = setup(monkeypatch, pictures)
+    screen.playing = APEX
+    watcher.arm(5)
+    assert not any(asyncio.run(watcher.step()) for _ in range(len(pictures)))
+    assert not published and watcher.armed
+
+
+def test_a_chat_in_front_of_apex_is_neither_a_match_nor_clicked(monkeypatch):
+    chat = jpeg(accept_button, ground=(240, 240, 240))
+    _, watcher, screen, published = setup(monkeypatch, [*[lobby()] * 5, *[chat] * 5])
+    screen.playing = APEX
+    watcher.arm(5)
+    for _ in range(5):
+        asyncio.run(watcher.step())
+    screen.playing = None
+    assert not any(asyncio.run(watcher.step()) for _ in range(5))
+    assert screen.clicks == [] and not published
+
+
+def test_the_next_watch_in_another_game_clicks_again(monkeypatch):
+    button = jpeg(accept_button)
+    _, watcher, screen, _ = setup(monkeypatch, [lobby(), button, button])
+    screen.playing = APEX
+    watcher.arm(5)
+    asyncio.run(watcher.step())
+    screen.playing = {"name": "Dota 2"}
+    watcher.arm(5)
+    asyncio.run(watcher.step())
+    assert asyncio.run(watcher.step()) is True and len(screen.clicks) == 1
+
+
+def test_she_knows_there_is_nothing_to_press_in_apex(monkeypatch):
+    ctx, _, screen, _ = setup(monkeypatch, [])
+    monkeypatch.setattr(auto_accept, "is_owner", lambda params: True)
+    screen.playing = APEX
+    tool = next(t for t in ctx.tools if t.__name__ == "accept_match_for_me")
+    assert "press nothing" in _call(tool)["note"]
