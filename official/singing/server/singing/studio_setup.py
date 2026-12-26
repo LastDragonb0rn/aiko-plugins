@@ -189,6 +189,20 @@ def _size(folder: Path) -> int:
     return sum(p.stat().st_size for p in folder.rglob("*") if p.is_file() and not p.is_symlink())
 
 
+def _packed(studio: Path) -> Path:
+    """Holds the list of packages once all of them are in; goes with the environment."""
+    return studio / "venv" / "aiko-packages.txt"
+
+
+def has_packages(studio: Path) -> bool:
+    """Whether the first step is done, by a try before this one."""
+    try:
+        done = _packed(studio).read_text(encoding="utf-8")
+    except OSError:
+        return False
+    return done == requirements(has_card()) and python_of(studio).is_file()
+
+
 async def _packages(studio: Path, log: Path, moved: Moved) -> None:
     """Python and the packages; `moved` hears the bytes that are there.
 
@@ -196,6 +210,9 @@ async def _packages(studio: Path, log: Path, moved: Moved) -> None:
     the disk's free space tells: a file's own size is not up to date on Windows
     while it is written.
     """
+    if has_packages(studio):
+        await asyncio.to_thread(shutil.rmtree, studio / "cache", True)
+        return
     uv = uv_command()
     if not uv:
         raise SetupError("no_uv")
@@ -235,6 +252,7 @@ async def _packages(studio: Path, log: Path, moved: Moved) -> None:
                 await stop(process)
         if code != 0:
             raise SetupError("packages")
+    _packed(studio).write_text(wanted.read_text(encoding="utf-8"), encoding="utf-8")
     # Several GB, of use only to go on after a failed try.
     await asyncio.to_thread(shutil.rmtree, studio / "cache", True)
 
@@ -289,11 +307,9 @@ def unpack_source(archive: Path, to: Path) -> None:
 
 
 def downloaded(studio: Path) -> int:
-    """The bytes of the models a try before this one left."""
-    models = studio / "models"
-    if not models.is_dir():
-        return 0
-    return sum(p.stat().st_size for p in models.rglob("*") if p.is_file())
+    """The bytes a try before this one left: the models, and the packages when all are in."""
+    packages = programs_size(has_card()) if has_packages(studio) else 0
+    return _size(studio / "models") + packages
 
 
 async def install(studio: Path, progress: Progress) -> None:

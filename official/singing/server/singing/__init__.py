@@ -88,7 +88,11 @@ OPENED_MODELS = (
 )
 NO_APP = "There is no app here to open: tell them in words where to go."
 QUEUED = "The song is in the queue. Say it takes {takes} and that you will say when."
-TAKES = {"cpu": "half an hour or more", "cuda": "about ten minutes"}
+# Before the first song is learned here; after it the plugin knows this computer's pace.
+TAKES = {
+    "cpu": "from half an hour to a couple of hours, by the song and the computer",
+    "cuda": "about ten minutes",
+}
 # What went wrong with a file, for her to say.
 PROBLEMS = {
     "bad_file": "this file cannot be read as a song",
@@ -221,10 +225,12 @@ async def _take(
     with contextlib.suppress(OSError):
         path.unlink()
     await ctx.start_job("learn")
+    minutes = lessons.minutes(song)
+    takes = f"about {minutes} minutes" if minutes else TAKES[lessons.settings["device"]]
     said = {
         "queued": song["title"],
         "artist": song["artist"],
-        "note": QUEUED.format(takes=TAKES[lessons.settings["device"]]),
+        "note": QUEUED.format(takes=takes),
     }
     if _models_missing(lessons):
         said["note"] = (

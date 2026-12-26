@@ -81,6 +81,8 @@ class Lessons:
         self.settings: dict[str, Any] = {**DEFAULTS, **self._read("settings.json", {})}
         self.setup: dict[str, Any] = {"wanted": False, "step": 1, "done": None, "problem": ""}
         self.setup.update(self._read("setup.json", {}))
+        # Seconds of work for one second of a song, by the device: measured on this computer.
+        self.pace: dict[str, float] = self._read("pace.json", {})
         self._installing: asyncio.Task | None = None
         self.soon: asyncio.Task | None = None  # kept, or it may be collected before it runs
         self.show()
@@ -124,6 +126,7 @@ class Lessons:
             "ready": studio_setup.ready(self.studio),
             "setup": self.setup | self._room(),
             "settings": self.settings,
+            "pace": self.pace.get(self.settings["device"]),
             "voice": bool(voice and voice.sample),
             "songs": [
                 {k: s.get(k) for k in ("id", "title", "artist", "state", "problem", "code", "done")}
@@ -203,7 +206,7 @@ class Lessons:
         work = self._work(song_id)
         work.mkdir(parents=True)
         try:
-            await asyncio.to_thread(sound.decode, source, work / "source.wav")
+            seconds = await asyncio.to_thread(sound.decode, source, work / "source.wav")
             shutil.copyfile(voice.sample, work / f"voice{voice.sample.suffix}")
         except BaseException:
             shutil.rmtree(work, ignore_errors=True)
@@ -213,6 +216,7 @@ class Lessons:
             "title": title,
             "artist": artist,
             "voice": voice.id,
+            "seconds": seconds,
             "state": "waiting",
             "problem": "",
             "done": None,
@@ -388,10 +392,11 @@ class Lessons:
         if prompt is None or not (work / "source.wav").is_file():
             return "failed"
         threads = max(2, (os.cpu_count() or 4) // 2)
+        device = self.settings["device"]
         argv = [
             str(studio_setup.python_of(self.studio)), "-I", str(HERE / "studio.py"),
             "--studio", str(self.studio), "--work", str(work), "--prompt", str(prompt),
-            "--out", str(work / "song.mp3"), "--device", self.settings["device"],
+            "--out", str(work / "song.mp3"), "--device", device,
             "--threads", str(threads),
         ]  # fmt: skip
         began, first, problem = time.monotonic(), None, "failed"
@@ -412,6 +417,8 @@ class Lessons:
                         problem = str(said["error"])
                     elif "finished" in said:
                         problem = ""
+                        if song.get("seconds") and first is not None and first < 0.1:
+                            self._measured(device, (time.monotonic() - began) / song["seconds"])
                     elif "done" in said:
                         song["done"] = float(said["done"])
                         # The first word already holds the steps kept from before a restart.
@@ -437,6 +444,16 @@ class Lessons:
                 f"Singing: '{song['title']}' failed (exit code {code}): {text[-1500:]}"
             )
         return problem
+
+    def _measured(self, device: str, pace: float) -> None:
+        """A whole song was learned in one go: the next one is promised by it."""
+        self.pace[device] = round(pace, 2)
+        self._write("pace.json", self.pace)
+
+    def minutes(self, song: dict[str, Any]) -> int | None:
+        """How long this song will take here, once one has been learned; None before."""
+        pace = self.pace.get(self.settings["device"])
+        return max(1, round(pace * song["seconds"] / 60)) if pace and song.get("seconds") else None
 
     # ---- telling ------------------------------------------------------------
 

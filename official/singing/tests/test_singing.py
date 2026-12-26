@@ -420,7 +420,10 @@ async def test_a_chat_file_nobody_answered_about_goes_after_an_hour_sg14(ctx):
 
 @pytest.mark.asyncio
 async def test_how_long_it_takes_depends_on_the_card(ctx):
-    for device, words in (("cpu", "half an hour"), ("cuda", "ten minutes")):
+    for device, words in (
+        ("cpu", "from half an hour to a couple of hours"),
+        ("cuda", "ten minutes"),
+    ):
         await ctx.page({"op": "set", "name": "device", "value": device})
         wav(ctx.data_dir / "received" / "a.wav", 21)
         said = await ctx.tool("learn_song", file="a.wav", title=device)
@@ -459,7 +462,8 @@ async def test_the_installer_keeps_everything_in_its_own_folder(tmp_path, monkey
 
     async def run(argv, env, **_):
         seen.append(env)
-        (tmp_path / "cache").mkdir(exist_ok=True)
+        for made in ("cache", "venv"):
+            (tmp_path / made).mkdir(exist_ok=True)
         return Done()
 
     monkeypatch.setattr(setup, "uv_command", lambda: "uv")
@@ -662,9 +666,60 @@ async def test_the_bar_moves_while_the_packages_come_sg19(tmp_path, monkeypatch)
     monkeypatch.setattr(setup, "LOOK_S", 0.01)
     monkeypatch.setattr(setup.httpx, "AsyncClient", Net)
     monkeypatch.setattr(setup.shutil, "disk_usage", lambda _: SimpleNamespace(free=free[0]))
+    (tmp_path / "venv").mkdir()
     (tmp_path / "cache").mkdir()
     (tmp_path / "cache" / "left").write_bytes(b"x" * 4096)  # by a try before this one
     await setup.install(tmp_path, lambda step, done: seen.append((step, done)))
     first = [done for step, done in seen if step == 1]
     assert 0 < first[0] < 0.01 and len({round(x, 2) for x in first}) >= 3
     assert seen == sorted(seen) and seen[-1] == (2, 1.0)
+
+
+@pytest.mark.asyncio
+async def test_packages_that_are_in_are_not_downloaded_again_sg20(tmp_path, monkeypatch):
+    """Stopped among the models, PyTorch came anew from zero (home PC 2026-12-26)."""
+    runs, code = [], [0]
+
+    async def run(argv, **_):
+        runs.append(argv[1])
+        python = setup.python_of(tmp_path)
+        python.parent.mkdir(parents=True, exist_ok=True)
+        python.touch()
+        (tmp_path / "cache").mkdir(exist_ok=True)
+
+        async def wait():
+            return code[0]
+
+        return SimpleNamespace(returncode=code[0], wait=wait)
+
+    monkeypatch.setattr(setup, "uv_command", lambda: "uv")
+    monkeypatch.setattr(setup, "run_quietly", run)
+    code[0] = 1
+    with pytest.raises(setup.SetupError, match="packages"):
+        await setup._packages(tmp_path, tmp_path / "log", lambda size: None)
+    assert not setup.has_packages(tmp_path) and (tmp_path / "cache").exists()
+    code[0] = 0
+    runs.clear()
+    for _ in range(2):
+        await setup._packages(tmp_path, tmp_path / "log", lambda size: None)
+        assert runs == ["venv", "pip"] and not (tmp_path / "cache").exists()
+    # They count for the room the rest needs, and another list of packages is installed anew.
+    assert setup.downloaded(tmp_path) == setup.programs_size(setup.has_card())
+    monkeypatch.setattr(setup, "requirements", lambda *_: "torch==3")
+    assert not setup.has_packages(tmp_path)
+
+
+@pytest.mark.asyncio
+async def test_after_one_song_the_time_is_this_computers_own_sg21(ctx, monkeypatch):
+    assert (await learn(ctx))["pace"] is None
+    lessons = ctx.jobs["learn"].__self__
+    await ctx.jobs["learn"]({})
+    # The stand-in began at 10 %: kept from before a restart, it says nothing of the pace.
+    assert lessons.pace == {}
+    lessons._measured("cpu", 40.0)
+    assert (await ctx.page({}))["pace"] == 40.0
+    wav(ctx.data_dir / "received" / "b.wav", 21)
+    assert "about 14 minutes" in (await ctx.tool("learn_song", file="b.wav", title="Luz"))["note"]
+    await ctx.page({"op": "set", "name": "device", "value": "cuda"})
+    assert (await ctx.page({}))["pace"] is None  # the card has a pace of its own
+    assert lessons_module.Lessons(ctx).pace == {"cpu": 40.0}
