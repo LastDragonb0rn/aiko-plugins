@@ -23,6 +23,7 @@ jobs:
       - name: The starter plugin passes its own tests with the public SDK only
         run: uv run --no-project --with ./sdk --with pytest pytest -q template/tests
       - run: uv run aiko-registry index --serial 0 -o /tmp/index.json
+      - run: uv run aiko-registry parts --serial 0 -o /tmp/v2
       - name: Check the bytes behind changed listings
         env:
           GH_TOKEN: ${{ github.token }}

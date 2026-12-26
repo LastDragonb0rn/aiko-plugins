@@ -1,5 +1,6 @@
 # Generates the index from the listings, signs it, and serves it on GitHub
-# Pages at https://lastdragonb0rn.github.io/aiko-plugins/v1/index.json.
+# Pages at https://lastdragonb0rn.github.io/aiko-plugins/v1/index.json, and
+# the same list in parts (aiko_registry/parts.py) at v2/root.json.
 # Every 6 hours it also counts the plugins' votes (one discussion per plugin,
 # see aiko_registry/ratings.py) into v1/ratings.json beside it.
 name: publish
@@ -43,6 +44,8 @@ jobs:
           serial=$(git rev-list --count HEAD -- plugins revocations.json)
           uv run aiko-registry index --serial "$serial" --sign -o _site/v1/index.json
           uv run aiko-registry check-index _site/v1/index.json
+          uv run aiko-registry parts --serial "$serial" --sign -o _site/v2
+          uv run aiko-registry check-index _site/v2/root.json
           cp keys/index-keys.json _site/v1/keys.json
           touch _site/.nojekyll
       - name: Count the ratings
@@ -57,19 +60,20 @@ jobs:
           uv run aiko-registry ratings --create-discussions --sign -o /tmp/ratings.json
           uv run aiko-registry check-index /tmp/ratings.json
           cp /tmp/ratings.json _site/v1/ratings.json
+          cp /tmp/ratings.json _site/v2/ratings.json
       - name: Keep the signed index on the signed branch
         # The same file as on Pages, readable from git and raw.githubusercontent.com:
         # `aiko-registry check-index` verifies it anywhere, and Core can copy it.
         run: |
           set -euo pipefail
           tmp=$(mktemp -d)
-          cp -r _site/v1 "$tmp/v1"
+          cp -r _site/v1 _site/v2 "$tmp/"
           git config user.name "aiko-registry"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout --orphan signed-new
           git rm -rfq .
-          cp -r "$tmp/v1" v1
-          git add v1
+          cp -r "$tmp/v1" "$tmp/v2" .
+          git add v1 v2
           git commit -qm "Signed index, serial $(jq .signed.serial v1/index.json)"
           git push -f origin HEAD:signed
           git checkout -q main
