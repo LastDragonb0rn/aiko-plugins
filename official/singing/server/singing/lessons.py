@@ -24,6 +24,7 @@ from aiko.sdk import PluginContext, gendered
 from . import sound, studio_setup
 
 HERE = Path(__file__).resolve().parent
+GB = 1024**3
 # What a row holds only while she works on it.
 LIVE = ("now", "done", "left_s")
 # Songs waiting at most: each may be half an hour of work.
@@ -43,12 +44,27 @@ LEARNED = {
     "ja": "「{title}」を覚えたよ。歌ってって言ってね。",
 }
 
+# On the plugin's card in the app while the models come, and when that stopped.
+DOWNLOADING = {
+    "en": "Downloading the singing models. You can close the app.",
+    "uk": "Завантажую моделі для співу. Застосунок можна закрити.",
+    "ru": "Скачиваю модели для пения. Приложение можно закрыть.",
+    "es": "Descargando los modelos de canto. Puede cerrar la aplicación.",
+    "ja": "歌のモデルをダウンロードしています。アプリは閉じてかまいません。",
+}
+STOPPED = {
+    "en": "The singing models were not downloaded. The button below says why.",
+    "uk": "Моделі для співу не завантажилися. Причину покаже кнопка нижче.",
+    "ru": "Модели для пения не скачались. Причину покажет кнопка ниже.",
+    "es": "No se descargaron los modelos de canto. El botón de abajo dice por qué.",
+    "ja": "歌のモデルをダウンロードできませんでした。理由は下のボタンから確認できます。",
+}
+
 
 class Lessons:
     def __init__(self, ctx: PluginContext):
         self.ctx = ctx
         self.home = ctx.data_dir
-        self.studio = self.home / "studio"
         self._busy = asyncio.Lock()
         self._process: asyncio.subprocess.Process | None = None
         self._closed = False
@@ -59,6 +75,11 @@ class Lessons:
         self._installing: asyncio.Task | None = None
         self.soon: asyncio.Task | None = None  # kept, or it may be collected before it runs
         self.show()
+
+    @property
+    def studio(self) -> Path:
+        """Where the models are, or would go: on the disk the person chose."""
+        return self.ctx.cache_dir("studio")
 
     # ---- what is kept -------------------------------------------------------
 
@@ -92,7 +113,7 @@ class Lessons:
         voice = self.ctx.songs.voice()
         return {
             "ready": studio_setup.ready(self.studio),
-            "setup": self.setup,
+            "setup": self.setup | self._room(),
             "settings": self.settings,
             "voice": bool(voice and voice.sample),
             "songs": [
@@ -101,6 +122,47 @@ class Lessons:
                 for s in self._songs
             ],
         }
+
+    def _room(self) -> dict[str, Any]:
+        """Before the download: the disks it may go to, and the room it needs."""
+        if self.setup["wanted"] or studio_setup.ready(self.studio):
+            return {"disks": []}
+        studio, disks = self.studio, self.ctx.disks()
+        away = next((d for d in disks if not d.home and studio.is_relative_to(d.path)), None)
+        now = away or next((d for d in disks if d.home), None)
+        # A try cut short goes on where it was, and needs less there.
+        have = studio_setup.downloaded(studio)
+        # Else the roomiest is proposed, so a small system disk is left alone.
+        best = now if have else max(disks, key=lambda d: d.free, default=None)
+        return {
+            "disks": [
+                {
+                    "path": d.path,
+                    "free": d.free // GB,
+                    "fits": d.free >= studio_setup.NEEDS_BYTES - (have if d is now else 0),
+                }
+                for d in disks
+            ],
+            "disk": best.path if best else "",
+            "needs": studio_setup.NEEDS_BYTES // GB,
+        }
+
+    def tell_app(self) -> None:
+        """The plugin's card in the app: the step that is left, and the download."""
+        if self._closed:
+            return
+        done = self.setup["done"]
+        if studio_setup.ready(self.studio):
+            self.ctx.set_next_step("")
+            self.ctx.set_status("")
+            return
+        self.ctx.set_next_step("models")
+        if self.setup["wanted"]:
+            self.ctx.set_status(DOWNLOADING, progress=done or 0.0)
+        elif self.setup["problem"]:
+            self.ctx.set_status(STOPPED, error=True)
+        else:
+            self.ctx.set_status("")
 
     def choose(self, name: str, value: Any) -> None:
         if name not in CHOICES or value not in CHOICES[name]:
@@ -220,19 +282,33 @@ class Lessons:
             return None
         return next((s for s in self._songs if s["state"] == "waiting"), None)
 
-    async def want_studio(self) -> None:
-        self.setup = {"wanted": True, "done": None, "problem": ""}
+    async def want_studio(self, disk: str = "") -> None:
+        """The person said yes to the download, onto this disk (empty: where it is)."""
+        if not self.setup["wanted"] and not self._busy.locked() and disk:
+            try:
+                await asyncio.to_thread(self.ctx.place_cache, "studio", disk)
+            except (OSError, ValueError) as e:
+                self.ctx.log.warning(f"Singing: the models cannot go to {disk} ({e})")
+                self._set_up(problem="disk")
+                return
+        self._set_up(wanted=True)
+
+    def _set_up(self, *, wanted: bool = False, problem: str = "") -> None:
+        self.setup = {"wanted": wanted, "done": None, "problem": problem}
         self._write("setup.json", self.setup)
+        self.tell_app()
 
     async def cancel_studio(self) -> None:
-        self.setup = {"wanted": False, "done": None, "problem": ""}
-        self._write("setup.json", self.setup)
+        self._set_up()
         if self._installing is not None:
             self._installing.cancel()
 
     async def _install(self) -> None:
         def moved(done: float) -> None:
-            self.setup["done"] = round(done, 3)
+            percent = round(done, 2)
+            if percent != self.setup["done"]:
+                self.setup["done"] = percent
+                self.tell_app()
 
         self._installing = asyncio.ensure_future(studio_setup.install(self.studio, moved))
         problem = ""
@@ -250,8 +326,7 @@ class Lessons:
         finally:
             self._installing.cancel()
             self._installing = None
-        self.setup = {"wanted": False, "done": None, "problem": problem}
-        self._write("setup.json", self.setup)
+        self._set_up(problem=problem)
 
     async def remove_studio(self) -> bool:
         """The models off the disk; not while they are being used."""
@@ -259,8 +334,7 @@ class Lessons:
             return False
         async with self._busy:
             await asyncio.to_thread(studio_setup.remove, self.studio)
-        self.setup = {"wanted": False, "done": None, "problem": ""}
-        self._write("setup.json", self.setup)
+        self._set_up()
         return True
 
     async def _learn(self, song: dict[str, Any]) -> bool:

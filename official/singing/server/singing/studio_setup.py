@@ -1,6 +1,7 @@
 """The studio: what `studio.py` needs, put into the plugin's own data folder.
 
-`<data_dir>/studio/` holds a Python environment of its own (made with uv, so
+The studio folder (`<data_dir>/studio/`, or on the disk the person chose:
+`ctx.cache_dir("studio")`) holds a Python environment of its own (made with uv, so
 its packages never meet Core's, and with that Python and uv's cache inside,
 so removing the plugin leaves nothing elsewhere), the source of the singing model at one
 commit, and the models. Every model is pinned by its SHA-256 and a download
@@ -252,6 +253,14 @@ def unpack_source(archive: Path, to: Path) -> None:
         raise SetupError("download")
 
 
+def downloaded(studio: Path) -> int:
+    """The bytes of the models a try before this one left."""
+    models = studio / "models"
+    if not models.is_dir():
+        return 0
+    return sum(p.stat().st_size for p in models.rglob("*") if p.is_file())
+
+
 async def install(studio: Path, progress: Progress) -> None:
     """Make the studio; `progress` hears 0..1."""
     if ready(studio):
@@ -259,8 +268,7 @@ async def install(studio: Path, progress: Progress) -> None:
     studio.mkdir(parents=True, exist_ok=True)
     (studio / "ready.json").unlink(missing_ok=True)
     models = studio / "models"
-    have = sum(p.stat().st_size for p in models.rglob("*") if p.is_file()) if models.is_dir() else 0
-    if shutil.disk_usage(studio).free < NEEDS_BYTES - have:
+    if shutil.disk_usage(studio).free < NEEDS_BYTES - downloaded(studio):
         raise SetupError("no_space")
     progress(0.0)
     await _packages(studio, studio / "install.log")

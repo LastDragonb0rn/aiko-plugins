@@ -35,6 +35,8 @@ class Manifest:
     device: bool
     permissions: dict[str, list[str]] = field(default_factory=dict)
     python_dependencies: tuple[str, ...] = ()
+    # Gigabytes the plugin offers to download after the install (SDK 1.29).
+    later_gb: int = 0
 
 
 def parse(text: str) -> Manifest:
@@ -63,6 +65,9 @@ def parse(text: str) -> Manifest:
     kind = str(plugin.get("kind", "code"))
     if kind not in ("code", "declarative"):
         problems.append(f"plugin.kind '{kind}' is not 'code' or 'declarative'")
+    later_gb = data.get("data", {}).get("later_gb", 0)
+    if type(later_gb) is not int or not 0 <= later_gb <= 1000:
+        problems.append("data.later_gb must be a whole number of gigabytes")
     if problems:
         raise ManifestError("; ".join(problems))
     return Manifest(
@@ -76,6 +81,7 @@ def parse(text: str) -> Manifest:
         device=bool(entry.get("device")),
         permissions={k: [str(x) for x in v] for k, v in data.get("permissions", {}).items()},
         python_dependencies=tuple(data.get("dependencies", {}).get("python", [])),
+        later_gb=later_gb,
     )
 
 

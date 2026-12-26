@@ -25,6 +25,7 @@ lessons_module = importlib.import_module("singing.lessons")
 setup = importlib.import_module("singing.studio_setup")
 sound = importlib.import_module("singing.sound")
 
+from aiko.sdk.context import PluginDisk  # noqa: E402
 from aiko.sdk.songs import SingingVoice  # noqa: E402
 
 
@@ -35,6 +36,9 @@ def wav(path: Path, seconds: float) -> Path:
         f.setframerate(8000)
         f.writeframes(b"\0\0" * int(8000 * seconds))
     return path
+
+
+GB = 1024**3
 
 
 class Shelf:
@@ -73,15 +77,36 @@ class Ctx:
 
         self.data_dir, self.log = home, logger
         self.songs = Shelf(wav(home / "calm.wav", 3))
-        self.jobs, self.apps, self.tools = {}, {}, []
+        self.jobs, self.apps, self.tools, self.places = {}, {}, [], {}
         self.opened, self.app_here = [], True
         self.started, self.told, self.reachable = [], [], True
+        self.next_step, self.status, self.studio = "", {}, home / "studio"
+        self.found = [PluginDisk("/", 19 * GB, 200 * GB, True), PluginDisk("/big", 167 * GB, 900 * GB)]
+
+    def set_next_step(self, app_id):
+        self.next_step = app_id
+
+    def set_status(self, text, *, progress=None, error=False):
+        self.status = {"text": text, "progress": progress, "error": error} if text else {}
+
+    def disks(self):
+        return self.found
+
+    def cache_dir(self, name):
+        assert name == "studio"
+        return self.studio
+
+    def place_cache(self, name, disk):
+        if disk == "/locked":
+            raise PermissionError(disk)
+        self.studio = self.data_dir / "studio" if disk == "/" else Path(disk) / name
+        return self.studio
 
     def add_job(self, name, run, **_clock):
         self.jobs[name] = run
 
     def add_app(self, name, title, page, call, places=None, shelf="apps"):
-        self.places = places
+        self.places = places or self.places
         self.apps[name] = (title, page, call, shelf)
 
     def add_tool(self, tool):
@@ -337,7 +362,7 @@ async def test_a_reload_goes_on_soon_and_keeps_the_list_sg5(ctx):
 
 
 @pytest.mark.asyncio
-async def test_a_crash_says_how_the_program_ended_sg16(ctx):
+async def test_a_crash_says_how_the_program_ended_sg18(ctx):
     """On Windows it died with 0xC0000005 and neither the page nor the log said so."""
     from loguru import logger
 
@@ -355,7 +380,7 @@ async def test_a_crash_says_how_the_program_ended_sg16(ctx):
 
 
 @pytest.mark.asyncio
-async def test_a_failed_song_is_tried_again_or_removed_sg16(ctx):
+async def test_a_failed_song_is_tried_again_or_removed_sg18(ctx):
     crash = ctx.data_dir / "crash"
     crash.touch()
     await learn(ctx)
@@ -399,7 +424,7 @@ async def test_how_long_it_takes_depends_on_the_card(ctx):
         assert ctx.apps["songs"][1].count(f"{device}: '") >= 5
 
 
-def test_the_card_is_not_hidden_from_pytorch_sg16():
+def test_the_card_is_not_hidden_from_pytorch_sg18():
     """Hidden, PyTorch's CUDA build crashed on Windows, on the processor (home PC 2026-12-26)."""
     studio = Path(lessons_module.__file__).with_name("studio.py").read_text(encoding="utf-8")
     assert "CUDA_VISIBLE_DEVICES" not in studio
@@ -517,3 +542,78 @@ def test_the_page_uses_only_known_colours():
     assert (
         json.loads((ROOT.parents[1] / "plugins/singing/plugin.json").read_text())["id"] == "singing"
     )
+
+
+# ---- the second step of the install (SG18) ------------------------------------
+
+
+def _no_models(ctx, monkeypatch):
+    """The plugin just installed: the page the app opens by itself."""
+    monkeypatch.setattr(setup, "ready", lambda studio: False)
+    singing.register(ctx)
+    return ctx.apps["models"][2]
+
+
+@pytest.mark.asyncio
+async def test_right_after_the_install_it_offers_the_models_sg18(ctx, monkeypatch):
+    assert ctx.next_step == ""  # they are there: nothing is asked
+    page = _no_models(ctx, monkeypatch)
+    title, html, _, shelf = ctx.apps["models"]
+    assert ctx.next_step == "models" and shelf == "setup" and title["ru"] == "Скачать модели для пения"
+    assert "const SETUP = true;" in html and "const SETUP = false;" in ctx.apps["songs"][1]
+    room = (await page({}))["setup"]
+    # The roomiest disk is proposed, not the small one the system is on.
+    assert (room["disk"], room["needs"]) == ("/big", 14)
+    assert room["disks"][0] == {"path": "/", "free": 19, "fits": True}
+    ctx.found[0] = PluginDisk("/", 9 * GB, 200 * GB, True)
+    assert not (await page({}))["setup"]["disks"][0]["fits"]
+    assert ctx.started == []  # nothing is downloaded unasked
+
+
+@pytest.mark.asyncio
+async def test_the_models_go_to_the_chosen_disk_and_the_step_goes_when_they_are_there(
+    ctx, monkeypatch
+):
+    page = _no_models(ctx, monkeypatch)
+    seen, made = [], []
+
+    async def install(studio, progress):
+        progress(0.404)
+        seen.append(ctx.status["progress"])
+        made.append(studio)
+        monkeypatch.setattr(setup, "ready", lambda studio: True)
+
+    monkeypatch.setattr(setup, "install", install)
+    view = await page({"op": "install", "disk": "/big"})
+    assert view["setup"]["wanted"] and view["setup"]["disks"] == [] and ctx.started == ["learn"]
+    assert ctx.status["text"]["en"].startswith("Downloading")
+    await ctx.jobs["learn"]({})
+    assert made == [Path("/big/studio")] and seen == [0.4]
+    assert (ctx.next_step, ctx.status) == ("", {})
+
+
+@pytest.mark.asyncio
+async def test_a_disk_it_may_not_write_to_and_a_failed_download_are_said(ctx, monkeypatch):
+    page = _no_models(ctx, monkeypatch)
+    view = await page({"op": "install", "disk": "/locked"})
+    assert view["setup"]["problem"] == "disk" and not view["setup"]["wanted"]
+
+    async def install(studio, progress):
+        raise setup.SetupError("download")
+
+    monkeypatch.setattr(setup, "install", install)
+    await page({"op": "install", "disk": "/big"})
+    await ctx.jobs["learn"]({})
+    assert (await page({}))["setup"]["problem"] == "download"
+    assert ctx.status["error"] and ctx.next_step == "models"
+
+
+@pytest.mark.asyncio
+async def test_a_download_cut_short_goes_on_where_it_was(ctx, monkeypatch):
+    page = _no_models(ctx, monkeypatch)
+    models = ctx.data_dir / "studio" / "models"
+    models.mkdir(parents=True)
+    (models / "sing.pt.part").write_bytes(b"x" * 4096)
+    monkeypatch.setattr(setup, "NEEDS_BYTES", 19 * GB + 4096)
+    room = (await page({}))["setup"]
+    assert room["disk"] == "/" and room["disks"][0]["fits"]

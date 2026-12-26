@@ -64,6 +64,8 @@ def check_package(
             "device": manifest.device,
             "permissions": manifest.permissions,
             "findings": findings,
+            # Named only by a plugin that has one.
+            "later_gb": manifest.later_gb or None,
         }
         wrong = [k for k, v in wanted.items() if version.get(k) != v]
         if wrong:
@@ -147,6 +149,8 @@ def ingest(root: Path, repo: str, tag: str, *, plugin_id: str | None = None) -> 
         "permissions": manifest.permissions,
         "findings": findings,
     }
+    if manifest.later_gb:
+        version["later_gb"] = manifest.later_gb
     version_path = folder / "versions" / f"{manifest.version}.json"
     if version_path.exists():
         old = json.loads(version_path.read_text(encoding="utf-8"))
