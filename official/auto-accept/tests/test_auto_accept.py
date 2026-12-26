@@ -64,6 +64,8 @@ class FakeScreen:
         self.clicks = []
         self.blind = ""
         self.refuse = ""
+        self.playing = None
+        self.games = []
 
     async def look(self, **kwargs):
         if not self.pictures:
@@ -166,4 +168,132 @@ def test_only_the_owner_turns_it_on_and_anyone_turns_it_off(monkeypatch):
     assert "10" in ctx.status.text
     assert _call(tools["stop_accepting_matches"])["stopped"] is True
     assert not watcher.armed and ctx.status.text == ""
-    assert set(ctx.buttons) == {"start", "stop"}
+    assert set(ctx.buttons) == {"start", "apex", "stop"}
+
+
+APEX = {"name": "Apex Legends", "store": "steam", "id": "1", "folder": ""}
+
+
+def lobby(moved=0, green=False) -> bytes:
+    def draw(d, size):
+        w, h = size
+        d.rectangle([0, 0, w, h * 0.5], fill=(120, 70, 50))
+        d.rectangle([0, h * 0.5, w, h], fill=(70, 60, 90))
+        # Somebody who breathes, and the queue's clock.
+        d.rectangle([w * 0.45 + moved, h * 0.2, w * 0.55 + moved, h * 0.9], fill=(200, 180, 160))
+        if green:
+            d.rectangle([w * 0.38, h * 0.55, w * 0.62, h * 0.63], fill=GREEN)
+
+    return jpeg(draw)
+
+
+LOADING = jpeg(ground=(10, 12, 16))
+
+
+class Clock:
+    now = 100.0
+
+    def __call__(self):
+        return self.now
+
+
+def apex(monkeypatch, pictures, listed=True):
+    """A watch with Apex in front, and `look()`: one step, 1.5 s after the last."""
+    ctx, watcher, screen, published = setup(monkeypatch, pictures)
+    clock = watcher._clock = Clock()
+    if listed:
+        screen.playing, screen.games = APEX, [APEX]
+
+    def look():
+        clock.now += 1.5
+        return asyncio.run(watcher.step())
+
+    return ctx, watcher, screen, published, look
+
+
+def test_in_apex_she_calls_when_the_lobby_is_gone_and_never_clicks(monkeypatch):
+    waiting = [lobby(i % 3 * 8, green=True) for i in range(8)]
+    ctx, watcher, screen, published, look = apex(monkeypatch, [*waiting, *[LOADING] * 7])
+    watcher.arm(5)
+    results = [look() for _ in range(15)]
+    # Gone for 8 s: seven looks, 1.5 s apart.
+    assert results == [False] * 14 + [True]
+    assert screen.clicks == []
+    assert len(published) == 1 and "Apex" in published[0].text
+    assert not watcher.armed and ctx.status.text == "The match is starting"
+
+
+def test_a_short_flash_or_a_changing_menu_is_no_match(monkeypatch):
+    pictures = [LOADING, lobby(), LOADING, *[lobby()] * 5, *[LOADING] * 5, lobby(), *[LOADING] * 5]
+    _, watcher, _, published, look = apex(monkeypatch, pictures)
+    watcher.arm(5)
+    assert not any(look() for _ in pictures)
+    assert not published and watcher.armed
+
+
+def test_a_switch_to_another_window_is_no_match(monkeypatch):
+    # The PC says which game is in front every 5 s: until then a browser's
+    # picture still counts as Apex.
+    browser = jpeg(accept_button, ground=(240, 240, 240))
+    pictures = [*[lobby()] * 5, *[browser] * 4, *[browser] * 9, *[browser] * 4]
+    _, watcher, screen, published, look = apex(monkeypatch, pictures)
+    watcher.arm(5)
+    assert not any(look() for _ in range(9))
+    screen.playing = None
+    assert not any(look() for _ in range(9))
+    screen.playing = APEX  # back, and the count starts again
+    assert not any(look() for _ in range(4))
+    assert screen.clicks == [] and not published
+
+
+def test_apex_the_pc_does_not_list_is_watched_when_named(monkeypatch):
+    green = lobby(green=True)
+    ctx, watcher, screen, published, look = apex(
+        monkeypatch, [*[green] * 6, *[LOADING] * 7], listed=False
+    )
+    monkeypatch.setattr(auto_accept, "is_owner", lambda params: True)
+    tool = next(t for t in ctx.tools if t.__name__ == "accept_match_for_me")
+    assert "press nothing" in _call(tool, game="Apex Legends")["note"]
+    assert "Apex" in ctx.status.text
+    assert [look() for _ in range(13)] == [False] * 12 + [True]
+    assert screen.clicks == [] and len(published) == 1
+
+
+def test_the_apex_button_never_clicks(monkeypatch):
+    ctx, watcher, screen, _, look = apex(monkeypatch, [lobby(green=True)] * 5, listed=False)
+    asyncio.run(ctx.buttons["apex"].run())
+    assert watcher.only_calls and not any(look() for _ in range(5))
+    assert screen.clicks == []
+
+
+def test_a_black_picture_is_said_once_and_is_no_lobby(monkeypatch):
+    black = jpeg(ground=(0, 0, 0))
+    ctx, watcher, _, published, look = apex(monkeypatch, [*[black] * 8, *[lobby()] * 8])
+    watcher.arm(5)
+    assert not any(look() for _ in range(8))
+    assert ctx.status.error and "borderless" in ctx.status.text
+    # The owner switched the game's window: the card watches again.
+    assert not any(look() for _ in range(8))
+    assert not ctx.status.error and "Watching Apex" in ctx.status.text
+    assert len(published) == 1 and "без рамки" in published[0].text
+    assert watcher.armed
+
+
+def test_the_next_watch_in_another_game_clicks_again(monkeypatch):
+    button = jpeg(accept_button)
+    _, watcher, screen, _ = setup(monkeypatch, [lobby(), button, button])
+    screen.playing = APEX
+    watcher.arm(5)
+    asyncio.run(watcher.step())
+    screen.playing = {"name": "Dota 2"}
+    watcher.arm(5)
+    asyncio.run(watcher.step())
+    assert asyncio.run(watcher.step()) is True and len(screen.clicks) == 1
+
+
+def test_she_knows_there_is_nothing_to_press_in_apex(monkeypatch):
+    ctx, _, screen, _ = setup(monkeypatch, [])
+    monkeypatch.setattr(auto_accept, "is_owner", lambda params: True)
+    screen.playing = APEX
+    tool = next(t for t in ctx.tools if t.__name__ == "accept_match_for_me")
+    assert "press nothing" in _call(tool)["note"]
