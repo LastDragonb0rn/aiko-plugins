@@ -14,7 +14,9 @@ declined brings the queue back.
 Apex Legends has nothing to accept: the match starts by itself. There she
 never clicks at all (the game runs an anti-cheat, and a program that presses
 things in it could cost the owner the account); she only looks, and calls
-the owner when the lobby gives way to the match (`lobby.py`).
+the owner when the lobby gives way to the match (`lobby.py`). The PC lists
+only Steam, Epic and GOG games, so Apex from the EA app is not recognised:
+the owner names it (`game`) or presses the card's Apex button.
 """
 
 from __future__ import annotations
@@ -33,7 +35,13 @@ from .lobby import LobbyWatch
 AFTER_CLICK_S = 20.0
 
 # Games where the match starts by itself: she only calls, and never clicks.
-CALL_ONLY = ("apex legends",)
+CALL_ONLY = ("apex",)
+# Black pictures in a row before she says that she cannot see the game.
+BLACK_LOOKS = 5
+
+
+def call_only(name: str) -> bool:
+    return name.strip().lower().startswith(CALL_ONLY)
 
 
 class Config(PluginConfig):
@@ -60,27 +68,57 @@ class Watcher(Sensor):
         self._last: Spot | None = None
         self._quiet_until = 0.0
         self._armed = asyncio.Event()
-        # Set once such a game was in front during this watch, and kept: its
-        # window may stay in view on one monitor with a chat in front.
+        # Set once such a game was in front during this watch (or was named),
+        # and kept: its window may stay in view on one monitor with a chat in front.
         self._lobby: LobbyWatch | None = None
+        self._said_black = False
 
     @property
     def call_only_in_front(self) -> bool:
         game = getattr(self._ctx.screen, "playing", None) or {}
-        return str(game.get("name") or "").strip().lower().startswith(CALL_ONLY)
+        return call_only(str(game.get("name") or ""))
+
+    @property
+    def only_calls(self) -> bool:
+        """Whether this watch presses nothing."""
+        return self._lobby is not None
+
+    def _another_window(self) -> bool:
+        """Whether something other than the call-only game is known to be in front."""
+        if self.call_only_in_front:
+            return False
+        screen = self._ctx.screen
+        # A game the PC does not list (the EA app) is never "in front": then
+        # only another game it does list says so.
+        listed = any(call_only(str(g.get("name") or "")) for g in screen.games)
+        return listed or bool(screen.playing)
 
     @property
     def armed(self) -> bool:
         return self.until > self._clock()
 
-    def arm(self, minutes: int | None = None) -> int:
+    def arm(self, minutes: int | None = None, game: str = "") -> int:
         minutes = max(1, min(180, int(minutes or getattr(self._ctx.config, "minutes", 30))))
         self.until = self._clock() + minutes * 60
         self._last = None
-        self._lobby = LobbyWatch() if self.call_only_in_front else None
+        apex = call_only(game) or self.call_only_in_front
+        self._lobby = LobbyWatch(self._clock) if apex else None
+        self._said_black = False
         self._armed.set()
+        self._show_watching(minutes)
+        return minutes
+
+    def _show_watching(self, minutes: int) -> None:
         self._ctx.set_status(
             {
+                "en": f"Watching Apex for {minutes} min, will call",
+                "uk": f"Стежу за Apex {minutes} хв, покличу",
+                "ru": f"Слежу за Apex {minutes} мин, позову",
+                "es": f"Vigilando Apex {minutes} min, avisaré",
+                "ja": f"Apex を監視中 {minutes} 分、始まったら呼びます",
+            }
+            if self.only_calls
+            else {
                 "en": f"Watching for a match for {minutes} min",
                 "uk": f"Чекаю на матч {minutes} хв",
                 "ru": f"Жду матч {minutes} мин",
@@ -88,7 +126,6 @@ class Watcher(Sensor):
                 "ja": f"マッチを待機中 {minutes} 分",
             }
         )
-        return minutes
 
     def disarm(self) -> None:
         self.until = 0.0
@@ -105,12 +142,24 @@ class Watcher(Sensor):
             self._ctx.set_status({"en": f"Cannot see the screen: {screen.blind}"}, error=True)
             self._last = None
             return False
-        in_front = self.call_only_in_front
-        if in_front and self._lobby is None:
-            self._lobby = LobbyWatch()
-        if self._lobby is not None:
+        if self._lobby is None and self.call_only_in_front:
+            self._lobby = LobbyWatch(self._clock)
+        lobby = self._lobby
+        if lobby is not None:
             # Another window in front says nothing about the game: wait.
-            if not in_front or not await asyncio.to_thread(self._lobby.look, shot.jpeg):
+            if self._another_window():
+                lobby.pause()
+                return False
+            begun = await asyncio.to_thread(lobby.look, shot.jpeg)
+            if self._lobby is not lobby:
+                return False  # stopped or asked anew meanwhile
+            if lobby.black >= BLACK_LOOKS:
+                await self._say_black()
+            elif self._said_black and not lobby.black:
+                # The picture came: the warning goes, and may come again.
+                self._said_black = False
+                self._show_watching(max(1, round((self.until - self._clock()) / 60)))
+            if not begun:
                 return False
             await self._call_to_match()
             return True
@@ -149,6 +198,29 @@ class Watcher(Sensor):
             kind="starting",
         )
 
+    async def _say_black(self) -> None:
+        """The game's picture is black: say it once, while the owner is still there."""
+        if self._said_black:
+            return
+        self._said_black = True
+        self._ctx.set_status(
+            {
+                "en": "Apex shows a black picture: switch it to a borderless window",
+                "uk": "Замість Apex чорна картинка: увімкніть у грі вікно без рамки",
+                "ru": "Вместо Apex чёрная картинка: включите в игре окно без рамки",
+                "es": "Apex se ve en negro: ponga el juego en ventana sin bordes",
+                "ja": "Apex の画面が真っ黒です。ボーダーレスウィンドウに切り替えてください",
+            },
+            error=True,
+        )
+        await self._tell(
+            "[auto-accept] Вместо Apex Legends на экране чёрная картинка, и начало матча так не заметить. "
+            "Коротко скажи хозяину переключить игру в настройках видео на окно без рамки.",
+            "Вместо Apex вижу чёрную картинку и начало матча не замечу. "
+            "Переключи игру в настройках видео на окно без рамки.",
+            kind="blind",
+        )
+
     async def _tell(self, spoken: str, written: str, *, kind: str) -> None:
         """Out loud in a conversation, otherwise in a private message."""
         try:
@@ -181,7 +253,7 @@ class Watcher(Sensor):
 def register(ctx: PluginContext) -> None:
     watcher = Watcher(ctx)
 
-    async def accept_match_for_me(params, minutes: int = 0):
+    async def accept_match_for_me(params, minutes: int = 0, game: str = ""):
         """Watch the gaming PC's screen: press Accept, or call the owner, when a match is found.
 
         Use this when your owner asks you to accept the match for them, e.g.
@@ -192,18 +264,20 @@ def register(ctx: PluginContext) -> None:
 
         Args:
             minutes: How long to watch; 0 for the usual 30 minutes.
+            game: The game, when they named it or you know it, e.g. "Apex Legends".
         """
         if not is_owner(params):
             await params.result_callback(
                 {"watching": False, "reason": "only your owner may have you click on their PC"}
             )
             return
-        armed = watcher.arm(minutes or None)
+        armed = watcher.arm(minutes or None, game)
         result = {"watching": True, "minutes": armed}
-        if watcher.call_only_in_front:
+        if watcher.only_calls:
             result["note"] = (
                 "this game has nothing to accept: you press nothing and call your owner "
-                "when the match begins; they should press Ready themselves first"
+                "when the match begins; they should press Ready themselves first "
+                "and leave the game in front"
             )
         await params.result_callback(result)
 
@@ -216,6 +290,9 @@ def register(ctx: PluginContext) -> None:
     async def start() -> str:
         return f"Watching for {watcher.arm()} min."
 
+    async def start_apex() -> str:
+        return f"Watching Apex for {watcher.arm(game='Apex Legends')} min."
+
     async def stop() -> str:
         watcher.disarm()
         return "Stopped."
@@ -227,5 +304,10 @@ def register(ctx: PluginContext) -> None:
         "start",
         {"en": "Watch for a match", "uk": "Чекати на матч", "ru": "Ждать матч", "es": "Esperar partida", "ja": "マッチを待つ"},
         start,
+    )
+    ctx.add_button(
+        "apex",
+        {"en": "Apex: call me", "uk": "Apex: покликати", "ru": "Apex: позвать", "es": "Apex: avisarme", "ja": "Apex：呼んで"},
+        start_apex,
     )
     ctx.add_button("stop", {"en": "Stop", "uk": "Зупинити", "ru": "Остановить", "es": "Detener", "ja": "停止"}, stop)
