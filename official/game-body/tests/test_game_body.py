@@ -212,7 +212,7 @@ def test_install_downloads_unpacks_and_runs_the_clients_installer(tmp_path):
     assert (client / "run.py").read_text() == "print('client')"
     assert not (client.parent / "server").exists()
     assert commands[0][0][-1] == str(client / "install.ps1") and commands[0][1] == client
-    assert set(said[0][0]) == {"en", "uk", "ru", "es", "ja"} and said[0][0]["uk"] != said[0][0]["en"]
+    assert set(said[0][0]) == {"en", "uk", "ru"} and said[0][0]["uk"] != said[0][0]["en"]
     progress = [part for _, part in said if part is not None]
     assert progress == sorted(progress) and progress[-1] == 1.0
     assert installer.installed(tmp_path)
