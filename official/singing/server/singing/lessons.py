@@ -46,11 +46,20 @@ LEARNED = {
 
 # On the plugin's card in the app while the models come, and when that stopped.
 DOWNLOADING = {
-    "en": "Downloading the singing models. You can close the app.",
-    "uk": "Завантажую моделі для співу. Застосунок можна закрити.",
-    "ru": "Скачиваю модели для пения. Приложение можно закрыть.",
-    "es": "Descargando los modelos de canto. Puede cerrar la aplicación.",
-    "ja": "歌のモデルをダウンロードしています。アプリは閉じてかまいません。",
+    studio_setup.PROGRAMS: {
+        "en": "Step 1 of 2: installing the programs for learning songs. You can close the app.",
+        "uk": "Крок 1 з 2: встановлюю програми для навчання пісень. Застосунок можна закрити.",
+        "ru": "Шаг 1 из 2: ставлю программы для обучения песням. Приложение можно закрыть.",
+        "es": "Paso 1 de 2: instalando los programas para aprender canciones. Puede cerrar la aplicación.",
+        "ja": "ステップ 1/2：歌を覚えるためのプログラムを入れています。アプリは閉じてかまいません。",
+    },
+    studio_setup.SINGING: {
+        "en": "Step 2 of 2: downloading the singing models. You can close the app.",
+        "uk": "Крок 2 з 2: завантажую моделі для співу. Застосунок можна закрити.",
+        "ru": "Шаг 2 из 2: скачиваю модели для пения. Приложение можно закрыть.",
+        "es": "Paso 2 de 2: descargando los modelos de canto. Puede cerrar la aplicación.",
+        "ja": "ステップ 2/2：歌のモデルをダウンロードしています。アプリは閉じてかまいません。",
+    },
 }
 STOPPED = {
     "en": "The singing models were not downloaded. The button below says why.",
@@ -70,7 +79,7 @@ class Lessons:
         self._closed = False
         self._songs: list[dict[str, Any]] = self._read("songs.json", [])
         self.settings: dict[str, Any] = {**DEFAULTS, **self._read("settings.json", {})}
-        self.setup: dict[str, Any] = {"wanted": False, "done": None, "problem": ""}
+        self.setup: dict[str, Any] = {"wanted": False, "step": 1, "done": None, "problem": ""}
         self.setup.update(self._read("setup.json", {}))
         self._installing: asyncio.Task | None = None
         self.soon: asyncio.Task | None = None  # kept, or it may be collected before it runs
@@ -158,7 +167,7 @@ class Lessons:
             return
         self.ctx.set_next_step("models")
         if self.setup["wanted"]:
-            self.ctx.set_status(DOWNLOADING, progress=done or 0.0)
+            self.ctx.set_status(DOWNLOADING[self.setup["step"]], progress=done or 0.0)
         elif self.setup["problem"]:
             self.ctx.set_status(STOPPED, error=True)
         else:
@@ -294,7 +303,7 @@ class Lessons:
         self._set_up(wanted=True)
 
     def _set_up(self, *, wanted: bool = False, problem: str = "") -> None:
-        self.setup = {"wanted": wanted, "done": None, "problem": problem}
+        self.setup = {"wanted": wanted, "step": 1, "done": None, "problem": problem}
         self._write("setup.json", self.setup)
         self.tell_app()
 
@@ -304,10 +313,10 @@ class Lessons:
             self._installing.cancel()
 
     async def _install(self) -> None:
-        def moved(done: float) -> None:
-            percent = round(done, 2)
-            if percent != self.setup["done"]:
-                self.setup["done"] = percent
+        def moved(step: int, done: float) -> None:
+            now = {"step": step, "done": round(done, 2)}
+            if not now.items() <= self.setup.items():
+                self.setup.update(now)
                 self.tell_app()
 
         self._installing = asyncio.ensure_future(studio_setup.install(self.studio, moved))
