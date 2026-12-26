@@ -31,6 +31,19 @@ def _release(version: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _choosable(releases: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The releases a Core may pick: the newest one for each `aiko_api` range.
+
+    A Core offers the newest release whose range holds its SDK, so one behind a
+    newer release of the same range is never read. Leaving those out keeps the
+    index from growing with every update. `releases` is newest first.
+    """
+    newest: dict[str, dict[str, Any]] = {}
+    for release in releases:
+        newest.setdefault(release["aiko_api"], release)
+    return list(newest.values())
+
+
 def build(root: Path, *, serial: int) -> dict[str, Any]:
     """The `signed` part of the index."""
     policy = Policy.load(root)
@@ -60,7 +73,7 @@ def build(root: Path, *, serial: int) -> dict[str, Any]:
                 "homepage": p.get("homepage") or f"https://github.com/{repo}",
                 "tier": "official" if is_official(repo, policy) else "community",
                 "category": p.get("category") or "other",
-                "releases": releases,
+                "releases": _choosable(releases),
             }
         )
         if p.get("multiplayer") is True:

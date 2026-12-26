@@ -5,8 +5,9 @@ from aiko_registry.index import build
 
 def test_index_is_deterministic_newest_first_and_drops_revoked(registry):
     write(registry / "plugins/dice-pro/plugin.json", plugin_file("dice-pro"))
-    for v in ("1.0.0", "1.10.0", "1.2.0"):
-        write(registry / f"plugins/dice-pro/versions/{v}.json", version_file("dice-pro", v))
+    for v, api in (("1.0.0", ">=1.0,<2.0"), ("1.10.0", ">=1.9,<2.0"), ("1.2.0", ">=1.0,<2.0")):
+        version = {**version_file("dice-pro", v), "aiko_api": api}
+        write(registry / f"plugins/dice-pro/versions/{v}.json", version)
     (registry / "revocations.json").write_text(
         '{"revoked": [{"id": "dice-pro", "version": "1.2.0", "reason": "steals tokens"}]}'
     )
@@ -17,6 +18,18 @@ def test_index_is_deterministic_newest_first_and_drops_revoked(registry):
     assert [r["version"] for r in plugin["releases"]] == ["1.10.0", "1.0.0"]
     assert plugin["tier"] == "community"
     assert index["revoked"] == [{"id": "dice-pro", "version": "1.2.0", "reason": "steals tokens"}]
+
+
+def test_only_the_newest_release_of_each_core_range_is_listed(registry):
+    """An index that keeps every old release grows with each update (aisuka E34)."""
+    write(registry / "plugins/dice-pro/plugin.json", plugin_file("dice-pro"))
+    old, new = ">=1.0,<2.0", ">=1.16,<2.0"
+    for v, api in (("1.0.0", old), ("1.1.0", old), ("1.2.0", new), ("1.3.0", new)):
+        version = {**version_file("dice-pro", v), "aiko_api": api}
+        write(registry / f"plugins/dice-pro/versions/{v}.json", version)
+    (plugin,) = build(registry, serial=1)["plugins"]
+    # A Core with SDK 1.10 still finds the one it can run.
+    assert [r["version"] for r in plugin["releases"]] == ["1.3.0", "1.1.0"]
 
 
 def test_official_tier_and_unreleased_plugins(registry):

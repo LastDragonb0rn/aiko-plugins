@@ -80,7 +80,8 @@ kept on the `signed` branch (`v1/index.json`), so it can also be read from git:
   index is believed because of the key, not because of the host.
 - `serial` is the commit count of the listings. It only grows, and Core refuses
   an index older than one it has already seen.
-- `releases` is newest first. Core installs the newest release whose `aiko_api`
+- `releases` is newest first, one per `aiko_api` range: a Core never picks an
+  older release of the same range, so those stay in `plugins/` only. Core installs the newest release whose `aiko_api`
   its SDK satisfies.
 - A revoked version is left out of `releases`, and Core turns it off where it is
   installed.
