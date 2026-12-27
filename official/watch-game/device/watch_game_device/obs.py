@@ -137,8 +137,15 @@ def _unpack(archive: Path, target: Path) -> None:
         zipped.extractall(target)
 
 
-def configure(config: Path, *, port: int, token: str) -> None:
-    """Write OBS's settings anew: no questions at the start, no update, our script only."""
+def configure(config: Path, *, port: int, token: str, front: int = 0) -> None:
+    """Write OBS's settings anew: no questions at the start, no update, our script only.
+
+    Args:
+        config: The folder of its settings.
+        port: Where the app waits for its call.
+        token: What it says first.
+        front: The window in front now, which OBS gives the front back to.
+    """
     shutil.rmtree(config, ignore_errors=True)
     profile = config / "basic" / "profiles" / "Aiko"
     scenes = config / "basic" / "scenes"
@@ -159,14 +166,22 @@ def configure(config: Path, *, port: int, token: str) -> None:
         f"OutputCY={height}\nFPSType=1\nFPSInt={CANVAS_FPS}\n",
         encoding="utf-8",
     )
-    script = {"path": DOOR.as_posix(), "settings": {"port": port, "token": token}}
+    script = {
+        "path": DOOR.as_posix(),
+        "settings": {"port": port, "token": token, "front": front},
+    }
     scene = {
         "name": "Aiko",
         "current_scene": SCENE,
         "current_program_scene": SCENE,
         "scene_order": [{"name": SCENE}],
         "sources": [
-            {"id": "scene", "versioned_id": "scene", "name": SCENE, "settings": {"items": []}}
+            {
+                "id": "scene",
+                "versioned_id": "scene",
+                "name": SCENE,
+                "settings": {"items": []},
+            }
         ],
         "modules": {"scripts-tool": [script]},
     }
@@ -235,7 +250,7 @@ class Obs:
         self._listener = await asyncio.start_server(answer, "127.0.0.1", 0)
         port = self._listener.sockets[0].getsockname()[1]
         try:
-            await asyncio.to_thread(configure, config, port=port, token=token)
+            await asyncio.to_thread(configure, config, port=port, token=token, front=_front())
             self._process = subprocess.Popen(
                 command,
                 cwd=cwd,
@@ -296,7 +311,9 @@ class Obs:
     async def capture_window(self, title: str, app: str) -> None:
         """Take one program's window. Raises `ObsError("no_window")` when OBS has none."""
         items = await self._source(
-            "window_capture", "window", {"method": 2, "cursor": False, "client_area": True}
+            "window_capture",
+            "window",
+            {"method": 2, "cursor": False, "client_area": True},
         )
         # The value is title:class:program, with `:` and `#` in each written as codes.
         same = [v for _, v in items if v.rsplit(":", 1)[-1].lower() == app.lower()]
@@ -307,7 +324,9 @@ class Obs:
 
     async def capture_screen(self, left: int, top: int) -> None:
         """Take the whole screen whose corner is there."""
-        items = await self._source("monitor_capture", "monitor_id", {"capture_cursor": False})
+        items = await self._source(
+            "monitor_capture", "monitor_id", {"method": 2, "capture_cursor": False}
+        )
         here = [v for name, v in items if f"@ {left},{top}" in name]
         if not here:
             raise ObsError("no_window", f"no screen at {left},{top}")
@@ -367,6 +386,17 @@ class Obs:
         except subprocess.TimeoutExpired:
             process.kill()
             await asyncio.to_thread(process.wait, CLOSE_S)
+
+
+def _front() -> int:
+    """The handle of the window in front now, 0 for none."""
+    if sys.platform != "win32":
+        return 0
+    import ctypes
+
+    user32 = ctypes.WinDLL("user32")
+    user32.GetForegroundWindow.restype = ctypes.c_void_p
+    return user32.GetForegroundWindow() or 0
 
 
 def _plain(text: str) -> str:

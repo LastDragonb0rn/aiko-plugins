@@ -63,7 +63,11 @@ def outside() -> list[str]:
 def ports(pid: int) -> list[str]:
     """The ports this program listens on."""
     told = subprocess.run(
-        ["netstat", "-ano"], capture_output=True, text=True, check=False
+        ["netstat", "-ano"],
+        capture_output=True,
+        text=True,
+        errors="replace",
+        check=False,
     ).stdout
     rows = [line.split() for line in told.splitlines()]
     return [
@@ -74,6 +78,76 @@ def ports(pid: int) -> list[str]:
         and r[0] in ("TCP", "UDP")
         and (r[0] == "UDP" or r[2].endswith(":0"))
     ]
+
+
+class Front:
+    """Who had the front, asked 50 times a second: OBS, which has no window to see, never may."""
+
+    def __init__(self) -> None:
+        import ctypes
+
+        self._ctypes, self._user32 = ctypes, ctypes.WinDLL("user32")
+        self._user32.GetForegroundWindow.restype = ctypes.c_void_p
+        self._user32.GetWindowThreadProcessId.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+        ]
+        self.held: dict[int, float] = {}
+
+    def idle_s(self) -> float:
+        """How long nobody has touched the keys or the mouse."""
+        ctypes = self._ctypes
+        info = (ctypes.c_uint * 2)(8, 0)
+        self._user32.GetLastInputInfo(ctypes.byref(info))
+        now = ctypes.WinDLL("kernel32").GetTickCount() & 0xFFFFFFFF
+        return ((now - info[1]) & 0xFFFFFFFF) / 1000
+
+    async def watch(self) -> None:
+        before = time.monotonic()
+        while True:
+            await asyncio.sleep(0.02)
+            pid = self._ctypes.c_ulong()
+            self._user32.GetWindowThreadProcessId(
+                self._user32.GetForegroundWindow(), self._ctypes.byref(pid)
+            )
+            now = time.monotonic()
+            self.held[pid.value] = self.held.get(pid.value, 0.0) + now - before
+            before = now
+
+
+async def front_stays(watch, game: Path, work: Path) -> None:
+    """OBS starts while a game is on: the game keeps the front, or has it back at once.
+
+    Windows lets a program take the front once nobody has touched the keys for
+    about 200 s, so run this on a PC left alone for longer.
+    """
+    front = Front()
+    process = subprocess.Popen(
+        [str(game), "--mode", "borderless", "--load", "20", "--seconds", "60"], cwd=work
+    )
+    await asyncio.sleep(2)
+    seen = asyncio.create_task(front.watch())
+    print(f"      nobody has touched the PC for {front.idle_s():.0f} s")
+    try:
+        await watch.watch()
+        await until(lambda: watch.step == "watching", 40)
+        await asyncio.sleep(5)
+        pid = watch.obs._process.pid if watch.obs and watch.obs._process else -1
+        obs_s, game_s = front.held.get(pid, 0.0), front.held.get(process.pid, 0.0)
+        check(
+            "the game keeps the front while OBS starts",
+            game_s > 4 and obs_s < 3,
+            f"OBS had it for {obs_s:.2f} s, the game for {game_s:.2f} s",
+        )
+        front.held.clear()
+        await asyncio.sleep(5)
+        obs_s = front.held.get(pid, 0.0)
+        check("and keeps it after", obs_s < 0.2, f"OBS had it for {obs_s:.2f} s")
+    finally:
+        seen.cancel()
+        process.kill()
+        process.wait()
+        await watch.stop()
 
 
 def check(name: str, ok: bool, more: object = "") -> None:
@@ -147,6 +221,11 @@ async def main() -> int:
     check("installed", obs.installed(args.work), f"{time.monotonic() - began:.1f} s")
 
     ctx = Ctx(args.work)
+    games = [{"name": "Aiko test game", "folder": str(args.game.resolve().parent)}]
+    watch = part.Watch(ctx)
+    watch.games = games
+    await front_stays(watch, args.game, args.work)
+
     watch = part.Watch(ctx)
     began = time.monotonic()
     await watch.watch()
@@ -164,9 +243,7 @@ async def main() -> int:
     try:
         for mode in ("window", "borderless", "fullscreen"):
             # The folder makes it a game in a window too, as an installed one is.
-            watch.games = [
-                {"name": "Aiko test game", "folder": str(args.game.resolve().parent)}
-            ]
+            watch.games = games
             game = subprocess.Popen(
                 [str(args.game), "--mode", mode, "--load", "20", "--seconds", "20"],
                 cwd=args.work,
@@ -190,6 +267,15 @@ async def main() -> int:
                     (args.work / f"plugin-{mode}.jpg").write_bytes(jpeg)
                     await asyncio.sleep(0.5)
                     check(f"{mode}: it moves", await look(watch) != jpeg)
+                if mode == "fullscreen" and jpeg:
+                    # Taken only of a game whose window is black: asked for here.
+                    left, top = watch.window.screen[:2]
+                    await watch.obs.capture_screen(left, top)
+                    await asyncio.sleep(1)
+                    whole = await watch.obs.picture(1920)
+                    check("the whole screen", whole is not None)
+                    if whole:
+                        (args.work / "plugin-screen.jpg").write_bytes(whole)
                 if mode == "window" and jpeg:
                     cover = subprocess.Popen([sys.executable, "-c", COVER])
                     await asyncio.sleep(3)

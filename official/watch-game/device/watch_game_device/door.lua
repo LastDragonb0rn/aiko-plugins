@@ -6,11 +6,16 @@
 -- In:  <id> TAB <request> TAB <its data as JSON> LF
 -- Out: <id> TAB <status> TAB <length> LF <the answer as JSON>
 -- The first line out is the token this start of OBS was given.
+--
+-- It also hands the front back. OBS has no window to see, yet when nobody has
+-- touched the keys for a while Windows lets its hidden one take the front from
+-- the game, which then hears no keys. Only the program in front may give the
+-- front away, so it is done here and not in the app.
 
 local ffi = require("ffi")
 local obs = obslua
 local windows = ffi.os == "Windows"
-local port, token = 0, ""
+local port, token, front = 0, "", 0
 
 ffi.cdef([[
 typedef struct { uint8_t *stack; size_t size; size_t capacity; bool fixed; } aiko_calldata;
@@ -32,6 +37,14 @@ if windows then
   int ioctlsocket(uintptr_t s, unsigned long what, unsigned long *value);
   int WSAStartup(uint16_t version, void *data);
   int WSAGetLastError(void);
+  uintptr_t GetForegroundWindow(void);
+  unsigned long GetWindowThreadProcessId(uintptr_t window, unsigned long *process);
+  unsigned long GetCurrentProcessId(void);
+  int IsWindow(uintptr_t window);
+  int IsWindowVisible(uintptr_t window);
+  int IsIconic(uintptr_t window);
+  int ShowWindowAsync(uintptr_t window, int how);
+  int SetForegroundWindow(uintptr_t window);
   ]])
 else
   ffi.cdef([[
@@ -45,6 +58,8 @@ else
 end
 local net = windows and ffi.load("ws2_32") or ffi.C
 local core = windows and ffi.load("obs") or ffi.load("libobs.so.0")
+
+local user32 = windows and ffi.load("user32")
 
 local link, inbox, outbox = nil, "", ""
 local buffer = ffi.new("char[65536]")
@@ -127,7 +142,22 @@ local function push()
   end
 end
 
+local function hand_the_front_back()
+  local now = user32.GetForegroundWindow()
+  if now == 0 then return end
+  local owner = ffi.new("unsigned long[1]")
+  user32.GetWindowThreadProcessId(now, owner)
+  if owner[0] ~= ffi.C.GetCurrentProcessId() then
+    front = now
+  elseif user32.IsWindowVisible(now) == 0 and front ~= 0 and user32.IsWindow(front) ~= 0 then
+    -- A game on the full screen goes to the taskbar when it loses the front.
+    if user32.IsIconic(front) ~= 0 then user32.ShowWindowAsync(front, 9) end
+    user32.SetForegroundWindow(front)
+  end
+end
+
 local function step()
+  if windows then hand_the_front_back() end
   if not link then return end
   push()
   while link do
@@ -156,6 +186,7 @@ end
 function script_load(settings)
   port = obs.obs_data_get_int(settings, "port")
   token = obs.obs_data_get_string(settings, "token")
+  front = ffi.new("uintptr_t", obs.obs_data_get_int(settings, "front"))
   call_the_app()
   obs.timer_add(step, 20)
 end
