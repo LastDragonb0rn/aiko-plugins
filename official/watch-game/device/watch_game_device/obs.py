@@ -34,7 +34,7 @@ URL = (
     "https://github.com/obsproject/obs-studio/releases/download/"
     f"{VERSION}/OBS-Studio-{VERSION}-Windows-x64.zip"
 )
-SHA256 = ""
+SHA256 = "0d9436451c2d772b33428e3fdae9776f071895c335de17283176306fb72651d3"
 # Room for the zip and for what is in it.
 NEEDS_BYTES = 1024**3
 START_S = 40.0

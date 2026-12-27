@@ -452,3 +452,8 @@ async def test_a_blink_of_the_network_does_not_end_the_watching(bench, monkeypat
     bench.watch.lost()
     await bench.step("off")
     assert bench.shown[-1] is False
+
+
+def test_the_copy_of_obs_is_pinned():
+    """An empty or cut digest would make every install fail as «changed»."""
+    assert len(bytes.fromhex(obs_module.SHA256)) == 32 and obs_module.VERSION in obs_module.URL
