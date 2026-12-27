@@ -10,6 +10,8 @@ export const LOBBY: Words = {
   'With my companion': { uk: 'З моїм компаньйоном', ru: 'С моим компаньоном', es: 'Con mi compañía', ja: 'パートナーと一緒に' },
   Start: { uk: 'Почати', ru: 'Начать', es: 'Empezar', ja: '開始' },
   'New game': { uk: 'Нова гра', ru: 'Новая игра', es: 'Nueva partida', ja: '新しいゲーム' },
+  'End this game': { uk: 'Закінчити гру', ru: 'Закончить игру', es: 'Terminar la partida', ja: 'ゲームを終える' },
+  'End the game?': { uk: 'Закінчити гру?', ru: 'Закончить игру?', es: '¿Terminar la partida?', ja: 'ゲームを終えますか？' },
   'Waiting for players': { uk: 'Чекаємо гравців', ru: 'Ждём игроков', es: 'Esperando jugadores', ja: 'プレイヤーを待っています' },
   'Your move': { uk: 'Ваш хід', ru: 'Ваш ход', es: 'Su turno', ja: 'あなたの番です' },
   '{name} is thinking…': { uk: '{name} думає…', ru: '{name} думает…', es: '{name} está pensando…', ja: '{name}が考えています…' },

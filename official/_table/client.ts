@@ -41,6 +41,8 @@ export interface ClientOptions {
  * answered held the table for good (aisuka M198, as chess and checkers did).
  */
 export const CALL_LIMIT_MS = 15000;
+/** How long the ✕'s question «End the game?» stands. */
+const ASK_MS = 4000;
 /** Her move from this device's Core may take an LLM's thought: longer. */
 export const HOME_LIMIT_MS = 60000;
 
@@ -99,6 +101,7 @@ export class TableClient {
     if (state.error) el('#status').textContent = state.error;
     this.showEngineNote(!!state.engine_moved && state.playing);
     this.drawLobby(state);
+    this.drawEnd(state);
     this.sitAlone(state);
     if (this.guest && this.aiko.table?.companion && this.aiko.home) {
       const news = this.options.news?.(before, state, myCompanion(state));
@@ -212,6 +215,45 @@ export class TableClient {
       status.after(note);
     }
     note.textContent = on ? this.options.text('The engine made this move') : '';
+  }
+
+  /**
+   * The host's ✕ beside the other buttons: ends a game nobody will finish, so a
+   * friend can sit down (aisuka M448). The first press asks, alone in its row;
+   * without a second one the question goes away. An older Core never says
+   * `can_end`, and there is no button.
+   */
+  private drawEnd(state: TableState): void {
+    let button = document.querySelector<HTMLButtonElement>('#end-game');
+    if (!button) {
+      const tools = document.querySelector<HTMLElement>('.tools');
+      if (!state.can_end || !tools) return;
+      button = document.createElement('button');
+      button.type = 'button';
+      button.id = 'end-game';
+      button.addEventListener('click', () => {
+        const sure = this.endAsked !== undefined;
+        this.askEnd(!sure);
+        if (sure) void this.sendLater({ op: 'end' });
+      });
+      tools.prepend(button);
+      this.askEnd(false);
+    }
+    button.hidden = !state.can_end;
+    if (!state.can_end && this.endAsked !== undefined) this.askEnd(false);
+  }
+
+  private endAsked: ReturnType<typeof setTimeout> | undefined;
+
+  private askEnd(asking: boolean): void {
+    clearTimeout(this.endAsked);
+    this.endAsked = asking ? setTimeout(() => this.askEnd(false), ASK_MS) : undefined;
+    const button = el<HTMLButtonElement>('#end-game');
+    button.textContent = asking ? this.options.text('End the game?') : '✕';
+    const words = this.options.text(asking ? 'End the game?' : 'End this game');
+    button.title = words;
+    button.setAttribute('aria-label', words);
+    for (const other of button.parentElement?.children ?? []) if (other !== button) (other as HTMLElement).hidden = asking;
   }
 
   /** The score against her at the top of the lobby (D188); gone when there is none. */

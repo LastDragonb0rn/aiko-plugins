@@ -166,3 +166,48 @@ test('a hint standing under the buttons keeps the full width (roadmap 6.5.7)', a
   keepHudClear(doc, win);
   assert.equal(hud.style.right, '');
 });
+
+// Aisuka M448 (2026-12-27): a game left half-way with her kept a friend from
+// the table for a day; the host had no way to end it.
+test('the host\'s ✕ ends a half-played game on the second press, and only the host has it', async () => {
+  const page = (): { doc: any; made: any[]; tools: any } => {
+    const elements = fakePage();
+    const made: any[] = [];
+    const other = { hidden: false };
+    const tools = { children: [other] as any[], prepend: (b: any) => (tools.children.unshift(b), (b.parentElement = tools)) };
+    const query = (globalThis as any).document.querySelector;
+    (globalThis as any).document = {
+      querySelector: (s: string) => (s === '.tools' ? tools : s === '#end-game' ? (made[0] ?? null) : query(s)),
+      createElement: () => {
+        const b: any = { setAttribute: () => undefined, addEventListener: (_: string, press: () => void) => (b.press = press) };
+        made.push(b);
+        return b;
+      },
+    };
+    return { doc: elements, made, tools };
+  };
+  const asked: any[] = [];
+  const open = async (over: Record<string, unknown>) => {
+    asked.length = 0;
+    const aiko: Aiko = { lang: 'en', call: async (r) => (asked.push(r), { ...state, ...over, ...(r.op === 'end' ? { playing: false, can_end: false } : {}) }) };
+    await new TableClient(aiko, { key: 't', text: (k) => k, show: () => undefined }).send({ op: 'state' });
+  };
+  const friend = page();
+  await open({ me: 'guest:1', can_end: false });
+  assert.equal(friend.made.length, 0);
+
+  const host = page();
+  await open({ can_end: true });
+  const [end] = host.made;
+  assert.equal(end.textContent, '✕');
+  assert.equal(end.hidden, false);
+  end.press();
+  assert.equal(end.textContent, 'End the game?');
+  assert.equal(host.tools.children[1].hidden, true, 'the question stands alone in the row');
+  assert.ok(!asked.some((r) => r.op === 'end'));
+  end.press();
+  await wait(5);
+  assert.equal(asked.filter((r) => r.op === 'end').length, 1);
+  assert.equal(end.hidden, true);
+  assert.equal(host.tools.children[1].hidden, false);
+});
