@@ -84,7 +84,21 @@ export function flatPlace(slot: number): { column: 'left' | 'right'; row: number
 
 /** A point's row height, px, when 12 rows share `height` (the bar not counted). */
 export function flatRow(height: number): number {
-  return Math.max(20, Math.min(64, Math.floor(height / 12)));
+  return Math.max(16, Math.min(64, Math.floor(height / 12)));
+}
+
+/** Room for the padding and the «15» beside a tall stack, px. */
+const STACK_EXTRA = 36;
+/** How much of a checker the next one covers. */
+const LAP = 0.4;
+
+/**
+ * A checker's size and the overlap of the next one, px: five and their count
+ * stay inside a point `width` wide (aisuka M449).
+ */
+export function flatChecker(row: number, width: number): { size: number; lap: number } {
+  const size = Math.floor(Math.min(row * 0.86, (width - STACK_EXTRA) / (5 - 4 * LAP)));
+  return { size, lap: Math.round(size * LAP) };
 }
 
 /** Pips left to go on each side, the viewer's first: the numbers she is told (fewer is better). */

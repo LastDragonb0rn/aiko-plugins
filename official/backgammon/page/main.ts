@@ -23,7 +23,7 @@ import { figureFor } from '../../_table/figures.ts';
 import { chosenView, drawLead, drawViewButton, switchView, type ViewMode } from '../../_table/view.ts';
 import type { Seat, TableState } from '../../_table/seats.ts';
 import { myTurn, seatName } from '../../_table/seats.ts';
-import { flatPlace, flatRow, homeNews, movable, movesFrom, mySide, newMoves, rolledAgain, sideOf, slotOf, standingNumbers, type Move } from './logic.ts';
+import { flatChecker, flatPlace, flatRow, homeNews, movable, movesFrom, mySide, newMoves, rolledAgain, sideOf, slotOf, standingNumbers, type Move } from './logic.ts';
 import { text } from './words.ts';
 
 declare global {
@@ -149,11 +149,14 @@ function resize(): void {
   camera.aspect = w / h;
   // Steep (about 65 degrees down, it was 53), as Battleship's (6.5.7): the far
   // points no longer shrink; the tags and the bar take the top, so the board sits lower.
-  const distance = camera.aspect < 0.8 ? Math.max(11, 11 * (0.52 / camera.aspect)) : camera.aspect < 1.2 ? 8 : 7.2;
-  camera.position.set(0, distance * 0.9, distance * 0.42);
-  camera.lookAt(0, 0, 0.05);
-  camera.updateProjectionMatrix();
+  // Upright, the whole board and its tray fill the width.
+  const upright = camera.aspect < 0.8;
+  const distance = upright ? 7.8 / camera.aspect : camera.aspect < 1.2 ? 8 : 7.2;
+  const x = upright ? 0.27 : 0;
+  camera.position.set(x, distance * 0.9, distance * 0.42);
+  camera.lookAt(x, 0, 0.05);
   placePanels();
+  placeTable();
   if (client?.current && mode === 'flat') drawFlat(client.current, null);
 }
 window.addEventListener('resize', resize);
@@ -347,6 +350,7 @@ function drawTags(state: TableState): void {
   const me = mySide(state);
   tagsMine.innerHTML = '';
   tagsTheirs.innerHTML = '';
+  const told = new Set<number>();
   for (const seat of state.seats) {
     const tag = document.createElement('div');
     tag.className = 'seat';
@@ -354,7 +358,9 @@ function drawTags(state: TableState): void {
     name.textContent = seatName(seat, text) + (seat.id === state.me ? ` (${text('you')})` : '');
     tag.append(name);
     const side = sideOf(state, seat.id);
-    if (v.pips && side >= 0) {
+    // The numbers belong to the side: once is enough when two play on it.
+    if (v.pips && side >= 0 && !told.has(side)) {
+      told.add(side);
       const info = document.createElement('span');
       info.textContent = `${side === 0 ? '○' : '●'} ${text('Pips: {n}', { n: v.pips[side] })} · ${text('Off: {n}', { n: v.off[side] })}`;
       tag.append(info);
@@ -383,6 +389,15 @@ function placePanels(): void {
   flat.style.bottom = `${window.innerHeight - (bottom.height > 0 ? bottom.top : window.innerHeight - 12) + 12}px`;
 }
 
+/** On a phone the table stands in the middle of the room left under the tags, not behind them (aisuka M449). */
+function placeTable(): void {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  if (camera.aspect < 0.8) camera.setViewOffset(w, h, 0, -parseFloat(flat.style.top) / 2, w, h);
+  else camera.clearViewOffset();
+  camera.updateProjectionMatrix();
+}
+
 // ---- the flat view ------------------------------------------------------------------
 
 const flat = document.querySelector<HTMLDivElement>('#flat')!;
@@ -409,7 +424,9 @@ function drawFlat(state: TableState, before: TableState | null): void {
   board.className = 'nardy';
   board.style.width = `${width}px`;
   board.style.gridTemplateRows = `repeat(6, ${row}px) ${BAR_H}px repeat(6, ${row}px)`;
-  const ck = Math.round(row * 0.8);
+  // Two columns inside the 6 px padding, with 6 px between them.
+  const { size: ck, lap } = flatChecker(row, (width - 18) / 2);
+  board.style.setProperty('--lap', `${-lap}px`);
   (v.board as [number, number][]).forEach(([owner, count], point) => {
     const slot = slotOf(point, me);
     const place = flatPlace(slot);
@@ -650,12 +667,16 @@ function loop(): void {
 document.title = text('Nardy');
 document.querySelector('#boot')?.remove();
 resize();
-/** The hint or the buttons grew after the board was drawn: the flat board is drawn again for the room left (M446). */
+/** The hint, the tags or the buttons grew after the board was drawn: it is drawn again for the room left (M446, M449). */
 function refit(): void {
   placePanels();
+  placeTable();
   if (client.current && mode === 'flat') drawFlat(client.current, null);
 }
-if (typeof ResizeObserver !== 'undefined') new ResizeObserver(refit).observe(document.querySelector('.hud')!);
+if (typeof ResizeObserver !== 'undefined') {
+  const watch = new ResizeObserver(refit);
+  for (const panel of ['.hud', '#standing', '.bottom']) watch.observe(document.querySelector(panel)!);
+}
 // One frame that throws must not stop the table (aisuka M198).
 everyFrame(loop);
 client.run();

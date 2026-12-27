@@ -48,7 +48,7 @@
   #flat { position: fixed; left: 0; right: 0; display: none; justify-content: center; align-items: center; }
   body[data-view="flat"] #flat { display: flex; }
   body[data-view="flat"] #stage { visibility: hidden; }
-  .nardy { display: grid; grid-template-columns: 1fr 1fr; column-gap: 6px; padding: 6px; border-radius: 8px;
+  .nardy { box-sizing: border-box; display: grid; grid-template-columns: 1fr 1fr; column-gap: 6px; padding: 6px; border-radius: 8px;
     background: #d2bb8f; box-shadow: 0 0 0 6px #4a2f1d; }
   .nardy .bar { grid-column: 1 / -1; margin: 0 -6px; background: #7a4424; display: flex; justify-content: center; align-items: center; gap: 10px; }
   .die { width: 26px; height: 26px; border-radius: 6px; background: #f6f1e6; color: #1c1816; display: grid; place-items: center;
@@ -64,8 +64,8 @@
   .pt.right { flex-direction: row-reverse; }
   .pt.right::before { right: 0; clip-path: polygon(100% 0, 100% 100%, 0 50%); }
   .pt.left::before { left: 0; clip-path: polygon(0 0, 0 100%, 100% 50%); }
-  .pt .ck { position: relative; flex: none; border-radius: 50%; margin-right: -14%; box-shadow: 0 1px 2px rgba(0,0,0,0.55); }
-  .pt.right .ck { margin-right: 0; margin-left: -14%; }
+  .pt .ck { position: relative; flex: none; border-radius: 50%; margin-right: var(--lap, 0); box-shadow: 0 1px 2px rgba(0,0,0,0.55); }
+  .pt.right .ck { margin-right: 0; margin-left: var(--lap, 0); }
   .ck.s0 { background: radial-gradient(circle at 40% 35%, #ffffff, #dcd6ca); }
   .ck.s1 { background: radial-gradient(circle at 40% 35%, #4a423e, #171412); box-shadow: 0 1px 2px rgba(0,0,0,0.55), inset 0 0 0 1px #6a605a; }
   .pt .n { position: relative; z-index: 1; font-size: 12px; font-weight: 700; padding: 0 6px; color: #f6f1e6; text-shadow: 0 1px 2px #000; }

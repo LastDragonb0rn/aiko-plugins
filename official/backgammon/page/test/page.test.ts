@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { flatPlace, flatRow, homeNews, movable, movesFrom, mySide, newMoves, rolledAgain, slotOf, standingNumbers } from '../logic.ts';
+import { flatChecker, flatPlace, flatRow, homeNews, movable, movesFrom, mySide, newMoves, rolledAgain, slotOf, standingNumbers } from '../logic.ts';
 import type { TableState } from '../../../_table/seats.ts';
 
 (globalThis as any).window = { aiko: { lang: 'ru' } };
@@ -91,6 +91,16 @@ test('every point is a finger tall on a phone', () => {
   assert.ok(flatRow(2000) <= 64);
   // A short phone: the whole board under the seats (M446).
   assert.ok(flatRow(250) * 12 <= 250);
+});
+
+test('five checkers and their count stay inside a point (M449)', () => {
+  for (const [row, width] of [[20, 155], [16, 155], [44, 180], [64, 250]]) {
+    const { size, lap } = flatChecker(row, width);
+    assert.ok(size <= row && size >= 13, `size ${size}`);
+    // The next checker never hides this one: a lap in per cent of the point did.
+    assert.ok(lap < size / 2, `lap ${lap}`);
+    assert.ok(5 * size - 4 * lap + 30 <= width, `row ${row}`);
+  }
 });
 
 test('the bar shows pips to go, yours first; fewer is better', () => {
