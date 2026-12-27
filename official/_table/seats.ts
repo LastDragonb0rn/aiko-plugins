@@ -32,6 +32,8 @@ export interface TableState {
   mine: string[];
   seats: Seat[];
   playing: boolean;
+  /** The caller may end this game half-way (the host; absent on an older Core). */
+  can_end?: boolean;
   view: Record<string, any>;
   waiting: string[];
   legal: Record<string, Record<string, any>>;
