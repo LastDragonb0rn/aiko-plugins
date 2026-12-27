@@ -749,3 +749,4 @@ async def test_a_second_download_starts_from_what_is_there_sg20(tmp_path, monkey
     (tmp_path / "models" / "1.pt.part").write_bytes(b"x" * 500)
     await setup.install(tmp_path, lambda step, done: seen.append((step, round(done, 2))))
     assert seen[0] == (2, 0.83) and seen[-1] == (2, 1.0)
+    assert seen == sorted(seen)  # 1.1.3 fell back while it checked the first model
