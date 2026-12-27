@@ -77,6 +77,10 @@ export function battleOn(state: TableState): boolean {
 export const GUTTER = 18;
 /** The biggest a flat cell gets, px. */
 const MAX_CELL = 56;
+/** A cell of your own sea when it is only a small map, px. */
+const MAP_CELL = 9;
+/** The lowest page that holds one sea over the other, px. */
+export const SHORT = 640;
 /** A tap target, px (Material: 48; never under 44). */
 export const TAP = 48;
 
@@ -85,18 +89,26 @@ export const TAP = 48;
  * as wide as the screen allows, yours smaller under it; else side by side, the
  * same size. `caption` is the height of the words above each sea. `upright`
  * is the screen's own shape: the area shrinks when the hint grows to three
- * lines, and the seas must not jump side by side then (M326).
+ * lines, and the seas must not jump side by side then (M326). On a `short`
+ * phone two seas do not fit one over the other: yours is a small map beside
+ * theirs, which keeps cells a finger can aim at (M446).
  */
 export function flatLayout(
   width: number,
   height: number,
   caption = 22,
-  upright = width < height
-): { stacked: boolean; cell: number; small: number } {
+  upright = width < height,
+  short = false
+): { stacked: boolean; cell: number; small: number; map: boolean } {
   const stacked = upright;
   if (!stacked) {
     const cell = Math.floor(Math.min(MAX_CELL, (width - 2 * GUTTER - 24) / (2 * SIZE), (height - GUTTER - caption) / SIZE));
-    return { stacked, cell, small: cell };
+    return { stacked, cell, small: cell, map: false };
+  }
+  if (short) {
+    const cell = Math.floor(Math.min((width - GUTTER - 12 - MAP_CELL * SIZE) / SIZE, (height - GUTTER - caption) / SIZE));
+    const small = Math.floor(Math.min(cell * 0.62, (width - GUTTER - 12 - cell * SIZE) / SIZE));
+    return { stacked: false, cell, small, map: true };
   }
   const gap = 12;
   let cell = Math.floor(Math.min(MAX_CELL, (width - GUTTER) / SIZE));
@@ -104,7 +116,7 @@ export function flatLayout(
   // Your own sea needs 12 px cells at least; their sea gives up height for it.
   while (cell > 12 && room(cell) < 12) cell -= 1;
   const small = Math.max(8, Math.floor(Math.min(cell * 0.62, room(cell))));
-  return { stacked, cell, small };
+  return { stacked, cell, small, map: false };
 }
 
 /** A cell as a key. */

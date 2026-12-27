@@ -159,7 +159,17 @@ test('an upright phone keeps the seas stacked when the hint grows (M326)', () =>
   const squeezed = flatLayout(378, 380, 22, true);
   assert.ok(squeezed.stacked);
   assert.ok(squeezed.cell > squeezed.small);
-  assert.match(main, /flatLayout\(rect\.width - 12, rect\.height, 22, window\.innerWidth < window\.innerHeight\)/);
+  assert.match(main, /window\.innerWidth < window\.innerHeight,\s+window\.innerHeight < SHORT/);
+});
+
+test('on a short phone both seas fit: yours is a small map beside theirs (M446)', () => {
+  const [width, height] = [324, 270];
+  const { stacked, cell, small, map } = flatLayout(width, height, 22, true, true);
+  assert.ok(!stacked && map);
+  assert.ok(cell >= 18, `their cell ${cell}`);
+  assert.ok(small >= 8 && small < cell, `your cell ${small}`);
+  assert.ok(18 + 12 + 10 * (cell + small) <= width);
+  assert.ok(22 + 18 + 10 * cell <= height);
 });
 
 test('a flat sea shows ships, hits, misses, sunk ships and the cleared cells around them', () => {
@@ -170,4 +180,8 @@ test('a flat sea shows ships, hits, misses, sunk ships and the cleared cells aro
   assert.equal(marks.get('9,9'), 'miss');
   assert.equal(marks.get('4,4'), 'dot');
   assert.equal(marks.get('3,3'), undefined);
+});
+
+test('the flat board is drawn again when the hint grows under it (M446)', () => {
+  assert.match(main, /new ResizeObserver\(refit\)/);
 });

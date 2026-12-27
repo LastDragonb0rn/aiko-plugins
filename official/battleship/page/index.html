@@ -30,11 +30,10 @@
     background: color-mix(in srgb, var(--text, #e9e9ec) 8%, var(--panel, #16171a)); }
   #with-her-row { display: flex; align-items: center; gap: 8px; cursor: pointer; }
   #with-her { width: 18px; height: 18px; accent-color: var(--text, #e9e9ec); }
-  /* A phone: the status keeps clear of the sound button and the engine note goes under it (M179). */
+  /* A phone: the status goes under the buttons, as in the other games (M179, M446). */
   @media (max-width: 520px) {
-    .hud { right: 128px; flex-wrap: wrap; gap: 4px 12px; }
+    .hud { top: 70px; right: 16px; }
     #status { padding: 6px 12px; font-size: 14px; }
-    #engine-note { flex-basis: 100%; padding-left: 12px; }
   }
   /* The «who is winning» bar and the seat tags, under the hint and off the seas (roadmap 6.5.7). */
   #standing { position: fixed; left: 16px; right: 16px; top: 64px; display: flex; flex-direction: column; gap: 6px;
@@ -70,6 +69,8 @@
   body[data-view="flat"] #stage { visibility: hidden; }
   body[data-view="flat"] #actions { min-height: 48px; }
   #flat.stacked { flex-direction: column; }
+  /* A short phone: your sea is a small map beside theirs, with no letters of its own (M446). */
+  .board.map .mark, .board.map .corner { display: none; }
   .board { display: grid; justify-items: stretch; }
   .board h2 { grid-column: 1 / -1; margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--muted, #8c8d94); text-align: center; }
   .board .mark { display: grid; place-items: center; font-size: 11px; color: var(--muted, #8c8d94); }

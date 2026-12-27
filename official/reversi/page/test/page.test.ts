@@ -109,3 +109,7 @@ test('the switch is kept per device, tags stand under the hint, never on the boa
     for (const key of ['Discs: yours {mine}, theirs {theirs}', 'Show in 3D', 'Show flat, from above']) assert.notEqual(text(key), key, `${lang}: ${key}`);
   }
 });
+
+test('the flat board is drawn again when the hint grows under it (M446)', () => {
+  assert.match(main, /new ResizeObserver\(refit\)/);
+});

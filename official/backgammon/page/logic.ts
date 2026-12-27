@@ -84,7 +84,7 @@ export function flatPlace(slot: number): { column: 'left' | 'right'; row: number
 
 /** A point's row height, px, when 12 rows share `height` (the bar not counted). */
 export function flatRow(height: number): number {
-  return Math.max(24, Math.min(64, Math.floor(height / 12)));
+  return Math.max(20, Math.min(64, Math.floor(height / 12)));
 }
 
 /** Pips left to go on each side, the viewer's first: the numbers she is told (fewer is better). */

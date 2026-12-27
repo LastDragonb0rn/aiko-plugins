@@ -89,6 +89,8 @@ test('every point is a finger tall on a phone', () => {
   // The flat box on a 390 x 844 phone with the hint, the bar and the tags above it: ~570 px less the dice bar.
   assert.ok(flatRow(570 - 12 - 36) >= 43);
   assert.ok(flatRow(2000) <= 64);
+  // A short phone: the whole board under the seats (M446).
+  assert.ok(flatRow(250) * 12 <= 250);
 });
 
 test('the bar shows pips to go, yours first; fewer is better', () => {
@@ -109,4 +111,8 @@ test('the switch is kept per device, tags stand under the hint, the flat view ca
     }
   }
   (globalThis as any).window.aiko.lang = 'ru';
+});
+
+test('the flat board is drawn again when the hint grows under it (M446)', () => {
+  assert.match(main, /new ResizeObserver\(refit\)/);
 });

@@ -144,3 +144,7 @@ test('the switch is kept per device and the tags stand under the hint', () => {
   }
   (globalThis as any).window.aiko.lang = 'ru';
 });
+
+test('the flat board is drawn again when the hint grows under it (M446)', () => {
+  assert.match(main, /new ResizeObserver\(refit\)/);
+});
