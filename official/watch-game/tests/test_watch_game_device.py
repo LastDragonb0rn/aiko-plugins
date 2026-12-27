@@ -1,6 +1,6 @@
 """«Watches you play», its part on the gaming PC: OBS, the game's window, the moments.
 
-Without a real OBS or Windows: a small server speaks obs-websocket, and the
+Without a real OBS or Windows: a small program stands in for OBS, and the
 windows are made up. Run with::
 
     cd <aiko>/server && PYTHONPATH=. uv run pytest <aiko-plugins>/official/watch-game
@@ -174,12 +174,29 @@ def test_no_room_and_no_network_have_their_own_words(tmp_path, monkeypatch):
     assert error.value.code == "disk"
 
 
-def test_the_password_is_new_at_every_start_and_only_in_obs_settings(tmp_path):
-    obs_module.configure(tmp_path / "c", port=5000, password="secret")
+def test_what_goes_into_games_is_not_even_unpacked(tmp_path, monkeypatch):
+    """Found on Windows 2026-12-27: OBS put its hook on the PC and a Vulkan layer in
+    the registry at its first start, for every game, though nothing asked for it."""
+    monkeypatch.setattr(obs_module, "NEEDS_BYTES", 0)
+    bad = ["graphics-hook64.dll", "obs-vulkan64.json", "inject-helper32.exe", "get-graphics-offsets64.exe"]
+    archive = tmp_path / "obs.zip"
+    with zipfile.ZipFile(archive, "w") as zipped:
+        for name in [*bad, "compatibility.json"]:
+            zipped.writestr(f"core/win-capture/data/{name}", "x")
+            zipped.writestr(f"data/obs-plugins/win-capture/{name}", "x")
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    obs_module.install(tmp_path, lambda *_: None, url=archive.as_uri(), sha256=digest)
+    left = {p.name for p in obs_module.folder(tmp_path).rglob("*") if p.is_file()}
+    assert left == {".complete", "compatibility.json"}
+
+
+def test_obs_opens_no_port_and_the_token_is_only_in_its_settings(tmp_path):
+    """Found on Windows 2026-12-27: with a port of its own the firewall asks the person."""
+    obs_module.configure(tmp_path / "c", port=5000, token="secret")
     written = [p for p in (tmp_path / "c").rglob("*") if p.is_file() and "secret" in p.read_text()]
-    assert [p.name for p in written] == ["config.json"]
-    door = json.loads(written[0].read_text())
-    assert door["auth_required"] and door["server_port"] == 5000 and not door["alerts_enabled"]
+    assert [p.name for p in written] == ["Aiko.json"]
+    door = tmp_path / "c" / "plugin_config" / "obs-websocket" / "config.json"
+    assert json.loads(door.read_text())["server_enabled"] is False
 
 
 # ---- a stand-in for OBS --------------------------------------------------------------
@@ -221,6 +238,14 @@ async def test_it_starts_answers_and_closes(root):
     assert process.poll() is not None and not obs.running
     with pytest.raises(ObsError):
         await obs.picture(640)
+
+
+async def test_another_program_on_this_pc_is_not_let_in(root):
+    tell(root, windows=[], level=120, stranger=True)
+    obs = Obs(root, command=fake_command)
+    await obs.start()
+    assert await obs.picture(640) is None  # OBS itself answers: no source yet
+    await obs.close()
 
 
 async def test_it_never_uses_the_capture_that_goes_into_the_game(root):

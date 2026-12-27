@@ -1,34 +1,29 @@
-"""Speaks enough obs-websocket 5 to stand in for OBS in the tests.
+"""Stands in for OBS with `door.lua` in it: calls the app and answers what it asks.
 
-`python fake_obs.py <folder>`: reads `config/plugin_config/obs-websocket/config.json`
-like OBS does, behaves as `how.json` says, and writes what it was asked to
-`asked.jsonl`.
+`python fake_obs.py <folder>`: finds the port and the token in the scene
+collection like OBS does, behaves as `how.json` says, and writes what it was
+asked to `asked.jsonl`.
 """
 
-import asyncio
 import base64
-import hashlib
 import io
 import json
+import socket
 import sys
 from pathlib import Path
 
 from PIL import Image
-from websockets.asyncio.server import serve
 
 root = Path(sys.argv[1])
-door = json.loads((root / "config/plugin_config/obs-websocket/config.json").read_text())
+collection = json.loads((root / "config/basic/scenes/Aiko.json").read_text())
+(script,) = collection["modules"]["scripts-tool"]
+assert Path(script["path"]).is_file()
 inputs: dict[str, str] = {}
 
 
-def hashed(text: str) -> str:
-    return base64.b64encode(hashlib.sha256(text.encode()).digest()).decode()
-
-
 def answer(kind: str, data: dict, how: dict):
-    if kind == "GetSceneList":
-        return {"currentProgramSceneName": "Scene"}
     if kind == "CreateInput":
+        assert data["sceneName"] == collection["current_scene"]
         if data["inputName"] in inputs:
             return None
         inputs[data["inputName"]] = data["inputKind"]
@@ -57,35 +52,27 @@ def answer(kind: str, data: dict, how: dict):
     return {}
 
 
-async def talk(socket) -> None:
-    send = lambda op, d: socket.send(json.dumps({"op": op, "d": d}))
-    await send(0, {"authentication": {"challenge": "c", "salt": "s"}})
-    said = json.loads(await socket.recv())["d"]["authentication"]
-    if said != hashed(hashed(door["server_password"] + "s") + "c"):
-        await socket.close(4009)
-        return
-    await send(2, {})
+how = json.loads((root / "how.json").read_text())
+if how.get("die"):
+    sys.exit(3)
+if how.get("stranger"):  # another program on this PC finds the port first
+    with socket.create_connection(("127.0.0.1", script["settings"]["port"])) as other:
+        other.sendall(b"let me in\n")
+        assert other.recv(1) == b""
+with socket.create_connection(("127.0.0.1", script["settings"]["port"])) as link:
+    link.sendall(script["settings"]["token"].encode() + b"\n")
     early = 2  # the first questions come before OBS is ready
-    async for raw in socket:
-        d = json.loads(raw)["d"]
-        kind, data = d["requestType"], d.get("requestData") or {}
+    for line in link.makefile("rb"):
+        number, kind, body = line.decode().split("\t")
+        data = json.loads(body)
         with (root / "asked.jsonl").open("a") as log:
             log.write(json.dumps({"kind": kind, **data}) + "\n")
         if early:
             early -= 1
-            status, reply = {"result": False, "code": 207}, None
+            status, reply = 207, b""
         else:
-            reply = answer(kind, data, json.loads((root / "how.json").read_text()))
-            status = {"result": reply is not None, "code": 100 if reply is not None else 600}
-        body = {"requestId": d["requestId"], "requestStatus": status, "responseData": reply}
-        await send(7, body)
-
-
-async def main() -> None:
-    if json.loads((root / "how.json").read_text()).get("die"):
-        sys.exit(3)
-    async with serve(talk, "127.0.0.1", door["server_port"]):
-        await asyncio.Future()
-
-
-asyncio.run(main())
+            said = answer(kind, data, json.loads((root / "how.json").read_text()))
+            status, reply = (600, b"no such source") if said is None else (100, json.dumps(said).encode())
+            if said == {}:
+                reply = b""  # as OBS does for a request with nothing to tell
+        link.sendall(f"{number}\t{status}\t{len(reply)}\n".encode() + reply)

@@ -38,6 +38,44 @@ w.configure(bg="#ff00ff"); w.attributes("-topmost", True); w.after(6000, w.destr
 failed: list[str] = []
 
 
+def outside() -> list[str]:
+    """What OBS may leave on the PC outside its folder that goes into games."""
+    import winreg
+
+    found = (
+        [r"C:\ProgramData\obs-studio-hook"]
+        if Path(r"C:\ProgramData\obs-studio-hook").exists()
+        else []
+    )
+    for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        try:
+            with winreg.OpenKey(hive, r"Software\Khronos\Vulkan\ImplicitLayers") as key:
+                names = [
+                    winreg.EnumValue(key, n)[0]
+                    for n in range(winreg.QueryInfoKey(key)[1])
+                ]
+        except OSError:
+            continue
+        found += [name for name in names if "obs" in name.lower()]
+    return found
+
+
+def ports(pid: int) -> list[str]:
+    """The ports this program listens on."""
+    told = subprocess.run(
+        ["netstat", "-ano"], capture_output=True, text=True, check=False
+    ).stdout
+    rows = [line.split() for line in told.splitlines()]
+    return [
+        r[1]
+        for r in rows
+        if len(r) >= 4
+        and r[-1] == str(pid)
+        and r[0] in ("TCP", "UDP")
+        and (r[0] == "UDP" or r[2].endswith(":0"))
+    ]
+
+
 def check(name: str, ok: bool, more: object = "") -> None:
     print(f"{'PASS' if ok else 'FAIL'}  {name}  {more}", flush=True)
     if not ok:
@@ -97,9 +135,14 @@ async def main() -> int:
     args = parser.parse_args()
     args.work.mkdir(parents=True, exist_ok=True)
 
+    before = outside()
     began = time.monotonic()
     await asyncio.to_thread(
-        obs.install, args.work, lambda *_: None, url=args.zip.as_uri(), sha256=args.sha256
+        obs.install,
+        args.work,
+        lambda *_: None,
+        url=args.zip.as_uri(),
+        sha256=args.sha256,
     )
     check("installed", obs.installed(args.work), f"{time.monotonic() - began:.1f} s")
 
@@ -108,11 +151,22 @@ async def main() -> int:
     began = time.monotonic()
     await watch.watch()
     started = await until(lambda: watch.step in ("waiting", "watching", "problem"), 60)
-    check("OBS starts", started and watch.step != "problem", f"{time.monotonic() - began:.1f} s")
+    check(
+        "OBS starts",
+        started and watch.step != "problem",
+        f"{time.monotonic() - began:.1f} s",
+    )
+    if watch.obs is not None and watch.obs.running:
+        listens = ports(watch.obs._process.pid)
+        check("OBS listens on no port", not listens, listens)
+    new = [name for name in outside() if name not in before]
+    check("nothing of it goes into games", not new, new)
     try:
         for mode in ("window", "borderless", "fullscreen"):
             # The folder makes it a game in a window too, as an installed one is.
-            watch.games = [{"name": "Aiko test game", "folder": str(args.game.resolve().parent)}]
+            watch.games = [
+                {"name": "Aiko test game", "folder": str(args.game.resolve().parent)}
+            ]
             game = subprocess.Popen(
                 [str(args.game), "--mode", mode, "--load", "20", "--seconds", "20"],
                 cwd=args.work,
@@ -120,10 +174,18 @@ async def main() -> int:
             try:
                 began = time.monotonic()
                 found = await until(lambda: watch.step == "watching", 15)
-                check(f"{mode}: found", found, f"{time.monotonic() - began:.1f} s {watch.game}")
+                check(
+                    f"{mode}: found",
+                    found,
+                    f"{time.monotonic() - began:.1f} s {watch.game}",
+                )
                 jpeg = await look(watch) if found else None
                 way = "its screen" if watch._by_screen else "its window"
-                check(f"{mode}: picture", jpeg is not None, f"{len(jpeg or b'')} bytes, {way}")
+                check(
+                    f"{mode}: picture",
+                    jpeg is not None,
+                    f"{len(jpeg or b'')} bytes, {way}",
+                )
                 if jpeg:
                     (args.work / f"plugin-{mode}.jpg").write_bytes(jpeg)
                     await asyncio.sleep(0.5)
@@ -133,13 +195,19 @@ async def main() -> int:
                     await asyncio.sleep(3)
                     under = await look(watch, 5)
                     share = purple(under) if under else 0.0
-                    check("a window over the game is not seen", share < 0.02, f"{share:.0%}")
+                    check(
+                        "a window over the game is not seen",
+                        share < 0.02,
+                        f"{share:.0%}",
+                    )
                     if under:
                         (args.work / "plugin-covered.jpg").write_bytes(under)
                     cover.wait(15)
                     watch.obs._process.kill()
                     await until(lambda: watch.step == "starting", 10)
-                    back = await until(lambda: watch.step in ("waiting", "watching"), 40)
+                    back = await until(
+                        lambda: watch.step in ("waiting", "watching"), 40
+                    )
                     check("OBS killed and back", back, watch.step)
             finally:
                 game.kill()

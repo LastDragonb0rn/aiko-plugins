@@ -4,11 +4,17 @@ The person's own OBS, its scenes and its stream key are never touched. This
 copy is the official zip, its version and hash pinned below, unpacked in the
 plugin's folder and started with `--portable`, so all it writes stays there.
 Nothing is streamed or recorded: OBS only draws the game, and gives a small
-JPEG when asked over obs-websocket on this PC alone, behind a password made
-up anew at every start and never written to a log.
+JPEG when asked.
+
+OBS opens no port: obs-websocket would listen on every network, and Windows
+would ask the person about the firewall. Instead `door.lua`, a script inside
+this OBS, calls the app on 127.0.0.1 with a token made up anew at every start,
+and hands the questions to obs-websocket within the process.
 
 The game is captured by Windows (Windows Graphics Capture), or its screen is.
-Never by OBS's "Game Capture", which puts a library into the game.
+Never by OBS's "Game Capture", which puts a library into the game: its files
+are deleted from the copy, so that OBS cannot put them on the PC either (it
+registers a Vulkan layer for every game of the user at its start).
 """
 
 from __future__ import annotations
@@ -20,7 +26,6 @@ import hashlib
 import json
 import secrets
 import shutil
-import socket
 import subprocess
 import sys
 import urllib.request
@@ -43,8 +48,18 @@ CLOSE_S = 6.0
 # OBS draws its own canvas small and slowly: nobody looks at it.
 CANVAS = (1280, 720)
 CANVAS_FPS = 10
+SCENE = "Aiko"
 SOURCE = "Aiko picture"
-NOT_READY = 207
+OK, NOT_READY = 100, 207
+# What OBS puts into games or uses to do so.
+INTO_GAMES = (
+    "graphics-hook*",
+    "obs-vulkan*",
+    "inject-helper*",
+    "get-graphics-offsets*",
+)
+
+DOOR = Path(__file__).with_name("door.lua")
 
 Say = Callable[[str, float | None], None]
 
@@ -82,6 +97,9 @@ def install(data: Path, say: Say, *, url: str = URL, sha256: str = SHA256) -> No
         target = root / "unpacking"
         shutil.rmtree(target, ignore_errors=True)
         _unpack(archive, target)
+        for pattern in INTO_GAMES:
+            for file in list(target.rglob(pattern)):
+                file.unlink()
         (target / ".complete").write_text(VERSION, encoding="utf-8")
         for old in root.iterdir():
             if old.is_dir() and old != target:
@@ -119,13 +137,14 @@ def _unpack(archive: Path, target: Path) -> None:
         zipped.extractall(target)
 
 
-def configure(config: Path, *, port: int, password: str) -> None:
-    """Write OBS's settings anew: no questions at the start, no update, our door only."""
+def configure(config: Path, *, port: int, token: str) -> None:
+    """Write OBS's settings anew: no questions at the start, no update, our script only."""
     shutil.rmtree(config, ignore_errors=True)
     profile = config / "basic" / "profiles" / "Aiko"
+    scenes = config / "basic" / "scenes"
     door = config / "plugin_config" / "obs-websocket"
-    profile.mkdir(parents=True)
-    door.mkdir(parents=True)
+    for made in (profile, scenes, door):
+        made.mkdir(parents=True)
     settings = (
         "[General]\nFirstRun=true\nEnableAutoUpdates=false\nConfirmOnExit=false\n"
         "[Basic]\nProfile=Aiko\nProfileDir=Aiko\nSceneCollection=Aiko\nSceneCollectionFile=Aiko\n"
@@ -140,19 +159,20 @@ def configure(config: Path, *, port: int, password: str) -> None:
         f"OutputCY={height}\nFPSType=1\nFPSInt={CANVAS_FPS}\n",
         encoding="utf-8",
     )
-    (door / "config.json").write_text(
-        json.dumps(
-            {
-                "alerts_enabled": False,
-                "auth_required": True,
-                "first_load": False,
-                "server_enabled": True,
-                "server_password": password,
-                "server_port": port,
-            }
-        ),
-        encoding="utf-8",
-    )
+    script = {"path": DOOR.as_posix(), "settings": {"port": port, "token": token}}
+    scene = {
+        "name": "Aiko",
+        "current_scene": SCENE,
+        "current_program_scene": SCENE,
+        "scene_order": [{"name": SCENE}],
+        "sources": [
+            {"id": "scene", "versioned_id": "scene", "name": SCENE, "settings": {"items": []}}
+        ],
+        "modules": {"scripts-tool": [script]},
+    }
+    (scenes / "Aiko.json").write_text(json.dumps(scene), encoding="utf-8")
+    closed = {"server_enabled": False, "first_load": False, "alerts_enabled": False}
+    (door / "config.json").write_text(json.dumps(closed), encoding="utf-8")
 
 
 def windows_command(root: Path) -> tuple[list[str], Path, Path]:
@@ -167,16 +187,6 @@ def windows_command(root: Path) -> tuple[list[str], Path, Path]:
         "--disable-missing-files-check",
     ]
     return command, bin_dir, root / "config" / "obs-studio"
-
-
-def _hash(text: str) -> str:
-    return base64.b64encode(hashlib.sha256(text.encode()).digest()).decode()
-
-
-def _free_port() -> int:
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
 
 
 # ---- the running one ----------------------------------------------------------------
@@ -195,7 +205,9 @@ class Obs:
         self._root = root
         self._command = command
         self._process: subprocess.Popen | None = None
-        self._socket: Any = None
+        self._listener: asyncio.Server | None = None
+        self._in: asyncio.StreamReader | None = None
+        self._out: asyncio.StreamWriter | None = None
         self._asked = 0
         self._turn = asyncio.Lock()
         self._kind = ""
@@ -205,11 +217,25 @@ class Obs:
         return self._process is not None and self._process.poll() is None
 
     async def start(self) -> None:
-        """Start it and open its door. Raises `ObsError`."""
+        """Start it and wait for its call. Raises `ObsError`."""
         command, cwd, config = self._command(self._root)
-        port, password = _free_port(), secrets.token_urlsafe(24)
-        await asyncio.to_thread(configure, config, port=port, password=password)
+        token = secrets.token_urlsafe(24)
+        called = asyncio.Event()
+
+        async def answer(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+            said = b""
+            with contextlib.suppress(OSError, ValueError, TimeoutError):
+                said = await asyncio.wait_for(reader.readline(), ASK_S)
+            if called.is_set() or not secrets.compare_digest(said.strip(), token.encode()):
+                writer.close()
+                return
+            self._in, self._out = reader, writer
+            called.set()
+
+        self._listener = await asyncio.start_server(answer, "127.0.0.1", 0)
+        port = self._listener.sockets[0].getsockname()[1]
         try:
+            await asyncio.to_thread(configure, config, port=port, token=token)
             self._process = subprocess.Popen(
                 command,
                 cwd=cwd,
@@ -218,69 +244,53 @@ class Obs:
                 stderr=subprocess.DEVNULL,
             )
         except OSError as e:
+            await self.close()
             raise ObsError("start", str(e)) from e
         _leave_with_us(self._process)
         try:
             async with asyncio.timeout(START_S):
-                await self._open(port, password)
+                while not called.is_set():
+                    if not self.running:
+                        raise ObsError("start", "it closed by itself")
+                    await asyncio.sleep(0.05)
+                # It calls before it is ready itself.
+                while (await self._ask("GetVersion"))[0] == NOT_READY:
+                    await asyncio.sleep(0.2)
         except TimeoutError as e:
             await self.close()
-            raise ObsError("start", "its door did not open in time") from e
+            raise ObsError("start", "it did not call in time") from e
         except ObsError:
             await self.close()
             raise
+        self._listener.close()  # one caller is all there is
 
-    async def _open(self, port: int, password: str) -> None:
-        from websockets.asyncio.client import connect
-        from websockets.exceptions import WebSocketException
-
-        while True:
-            if not self.running:
-                raise ObsError("start", "it closed by itself")
-            try:
-                self._socket = await connect(
-                    f"ws://127.0.0.1:{port}", max_size=None, proxy=None, compression=None
-                )
-                hello = json.loads(await self._socket.recv())["d"]["authentication"]
-                secret = _hash(_hash(password + hello["salt"]) + hello["challenge"])
-                await self._send(
-                    1, {"rpcVersion": 1, "eventSubscriptions": 0, "authentication": secret}
-                )
-                await self._socket.recv()
-                break
-            except (OSError, WebSocketException):
-                await asyncio.sleep(0.2)
-        # The door opens before OBS itself is ready.
-        while (await self._ask("GetVersion"))[0].get("code") == NOT_READY:
-            await asyncio.sleep(0.2)
-
-    async def _send(self, op: int, data: dict[str, Any]) -> None:
-        await self._socket.send(json.dumps({"op": op, "d": data}))
-
-    async def _ask(self, kind: str, **data: Any) -> tuple[dict[str, Any], dict[str, Any]]:
-        """One question and its answer; the door takes one at a time."""
+    async def _ask(self, kind: str, **data: Any) -> tuple[int, dict[str, Any] | str]:
+        """One question: the status, and the answer or what was wrong. One at a time."""
         async with self._turn:
-            if self._socket is None:
+            if self._in is None or self._out is None:
                 raise ObsError("lost", "it is not running")
             self._asked += 1
-            wanted = str(self._asked)
+            wanted = str(self._asked).encode()
             try:
                 async with asyncio.timeout(ASK_S):
-                    await self._send(
-                        6, {"requestType": kind, "requestId": wanted, "requestData": data}
-                    )
+                    self._out.write(wanted + f"\t{kind}\t{json.dumps(data)}\n".encode())
+                    await self._out.drain()
                     while True:  # an answer given up on earlier may come first
-                        reply = json.loads(await self._socket.recv())
-                        if reply.get("op") == 7 and reply["d"].get("requestId") == wanted:
+                        told = await self._in.readline()
+                        number, status, length = told.split(b"\t")
+                        text = await self._in.readexactly(int(length))
+                        if number == wanted:
                             break
             except Exception as e:
                 raise ObsError("lost", f"{kind}: {e!r}") from e
-        return reply["d"]["requestStatus"], reply["d"].get("responseData") or {}
+        if int(status) != OK:
+            return int(status), text.decode("utf-8", "replace")
+        return OK, json.loads(text or b"{}")
 
     async def _must(self, kind: str, **data: Any) -> dict[str, Any]:
         status, answer = await self._ask(kind, **data)
-        if not status.get("result"):
-            raise ObsError("lost", f"{kind}: {status.get('comment') or status.get('code')}")
+        if not isinstance(answer, dict):
+            raise ObsError("lost", f"{kind}: {answer or status}")
         return answer
 
     async def capture_window(self, title: str, app: str) -> None:
@@ -308,10 +318,9 @@ class Obs:
             if self._kind:
                 await self._must("RemoveInput", inputName=SOURCE)
                 await asyncio.sleep(0.3)  # OBS lets go of a name a moment later
-            scene = (await self._must("GetSceneList"))["currentProgramSceneName"]
             await self._must(
                 "CreateInput",
-                sceneName=scene,
+                sceneName=SCENE,
                 inputName=SOURCE,
                 inputKind=kind,
                 inputSettings=settings,
@@ -331,23 +340,24 @@ class Obs:
 
     async def picture(self, width: int) -> bytes | None:
         """The game now as a JPEG, or None while OBS has no picture of it."""
-        status, answer = await self._ask(
+        _, answer = await self._ask(
             "GetSourceScreenshot",
             sourceName=SOURCE,
             imageFormat="jpg",
             imageWidth=width,
             imageCompressionQuality=70,
         )
-        if not status.get("result"):
+        if not isinstance(answer, dict):
             return None
         return base64.b64decode(answer["imageData"].split(",", 1)[1])
 
     async def close(self) -> None:
         """Ask it to close, and by force only when it does not."""
-        door, self._socket, self._kind = self._socket, None, ""
+        if self._listener is not None:
+            self._listener.close()
+        door, self._in, self._out, self._kind = self._out, None, None, ""
         if door is not None:
-            with contextlib.suppress(Exception):
-                await door.close()
+            door.close()
         process, self._process = self._process, None
         if process is None or process.poll() is not None:
             return
