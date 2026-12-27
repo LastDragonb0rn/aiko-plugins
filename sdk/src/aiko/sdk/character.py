@@ -41,7 +41,10 @@ def gendered(text: str, gender: str | None = None) -> str:
         gender: "female" or "male"; the active character's when left out.
             Anything other than "male" keeps the first (female) form.
     """
+    text = str(text)
+    if "{" not in text:  # Most texts: the character's file is not read for them (C274).
+        return text
     if gender is None:
         gender = character_gender()
     pick = 2 if str(gender).strip().lower() == "male" else 1
-    return _CHOICE.sub(lambda m: m.group(pick), str(text))
+    return _CHOICE.sub(lambda m: m.group(pick), text)

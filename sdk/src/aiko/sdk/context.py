@@ -22,6 +22,7 @@ from .mood import MoodModel, MoodProfile
 from .screen import ScreenView
 from .slots import Slot
 from .voices import VoiceprintBackend
+from .watching import GameWatch
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -545,6 +546,11 @@ class PluginContext:
         view = self._service("screen", "screen", "look")
         view.may_click = "click" in self.permissions.get("screen", [])
         return view
+
+    @property
+    def watch(self) -> GameWatch:
+        """Watching the person play (needs `screen = ["watch"]`; SDK 1.30)."""
+        return self._service("watch", "screen", "watch")
 
     @property
     def gpu(self) -> GpuPods:
