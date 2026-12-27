@@ -18,5 +18,6 @@ device = "watch_game_device:register"
 [permissions]
 screen = ["look", "source", "watch"]
 device = ["programs", "downloads"]
-# OBS Studio from the project's own releases.
-network = ["github.com", "release-assets.githubusercontent.com"]
+# OBS Studio comes from the project's own releases; OBS itself asks obsproject.com
+# for its list of services when it starts.
+network = ["github.com", "release-assets.githubusercontent.com", "obsproject.com"]
