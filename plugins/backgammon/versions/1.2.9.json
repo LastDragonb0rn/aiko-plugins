@@ -1,0 +1,30 @@
+{
+  "schema": "aiko.registry.version/1",
+  "id": "backgammon",
+  "version": "1.2.9",
+  "published_at": "2026-12-27T05:00:37Z",
+  "review": "reviewed",
+  "release": {
+    "repo": "LastDragonb0rn/aiko-plugins",
+    "tag": "backgammon-v1.2.9",
+    "commit": "cf09d6b7c667dea007d3c9233fc20692aa1125cf"
+  },
+  "artifact": {
+    "url": "https://github.com/LastDragonb0rn/aiko-plugins/releases/download/backgammon-v1.2.9/backgammon-1.2.9.aiko",
+    "sha256": "0eb9fbe115b6c1eaad2a6a28f4840fda6eab8c308726e1f8146f3358117d4409",
+    "size": 213519
+  },
+  "aiko_api": ">=1.22,<2.0",
+  "kind": "code",
+  "experimental": false,
+  "device": false,
+  "permissions": {
+    "memory": [
+      "games"
+    ],
+    "brain": [
+      "play"
+    ]
+  },
+  "findings": []
+}
