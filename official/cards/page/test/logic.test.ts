@@ -14,6 +14,7 @@ import {
   pokerButtons,
   seatAngles,
   standingNumbers,
+  tableZoom,
   type Seat,
   type TableState,
 } from '../logic.ts';
@@ -92,4 +93,10 @@ test('the «who is winning» bar: poker chips, the most of the others; durak car
   const durak = { ...base, view: { players: [{ seat: 'a', count: 6, cards: ['6s'] }, { seat: 'b', count: 4 }, { seat: 'c', count: 0, out: true }] } } as TableState;
   assert.deepEqual(standingNumbers(durak, 'durak'), { mine: 6, theirs: 0, lowerWins: true });
   assert.equal(standingNumbers({ ...base, view: { players: [{ seat: 'a', stack: 1 }] } } as TableState, 'poker'), null);
+});
+
+test('what lies on the flat table shrinks to fit a short phone (M446)', () => {
+  assert.equal(tableZoom(150, 300), 1);
+  assert.ok(300 * tableZoom(300, 218) <= 218 - 24);
+  assert.equal(tableZoom(3000, 218), 0.45);
 });

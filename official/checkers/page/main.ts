@@ -693,8 +693,9 @@ function mark(square: number, size: number): void {
   scene.add(ring);
 }
 
+/** How to tap is said until the person's first move; after it the words stay short (M446). */
 function yourMoveWords(mustTake: boolean | undefined): string {
-  if (mode === 'flat') return mustTake ? 'Your move: you must take; tap a piece, then a lit square' : 'Your move: tap a piece, then a lit square';
+  if (mode === 'flat' && !state?.moves.some((move) => move.by !== 'her')) return mustTake ? 'Your move: you must take; tap a piece, then a lit square' : 'Your move: tap a piece, then a lit square';
   return mustTake ? 'Your move: you must take' : 'Your move';
 }
 

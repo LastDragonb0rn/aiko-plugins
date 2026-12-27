@@ -23,6 +23,7 @@ import type { Seat, TableState } from '../../_table/seats.ts';
 import { myTurn, seatName } from '../../_table/seats.ts';
 import {
   GUTTER,
+  SHORT,
   SIZE,
   aimAt,
   battleOn,
@@ -471,18 +472,19 @@ const flat = document.querySelector<HTMLDivElement>('#flat')!;
 let aim: [number, number] | null = null;
 let fresh = '';
 
-function board(state: TableState, side: number, size: number, theirs: boolean): HTMLDivElement {
+function board(state: TableState, side: number, size: number, theirs: boolean, map = false): HTMLDivElement {
   const sea = state.view.seas[side] as Record<string, any>;
   const marks = cellMarks(sea);
   const el = document.createElement('div');
-  el.className = 'board';
-  el.style.gridTemplateColumns = `${GUTTER}px repeat(${SIZE}, ${size}px)`;
-  el.style.gridTemplateRows = `auto ${GUTTER}px repeat(${SIZE}, ${size}px)`;
+  el.className = map ? 'board map' : 'board';
+  el.style.gridTemplateColumns = `${map ? '' : `${GUTTER}px `}repeat(${SIZE}, ${size}px)`;
+  el.style.gridTemplateRows = `auto ${map ? '' : `${GUTTER}px `}repeat(${SIZE}, ${size}px)`;
   el.dataset.sea = theirs ? 'theirs' : 'mine';
   const title = document.createElement('h2');
   title.textContent = text(theirs ? 'Their sea' : 'Your sea');
   el.append(title);
   const corner = document.createElement('span');
+  corner.className = 'corner';
   corner.style.height = `${GUTTER}px`;
   el.append(corner);
   for (let c = 0; c < SIZE; c++) {
@@ -528,11 +530,17 @@ function drawFlat(state: TableState): void {
   if (mode !== 'flat' || !state.view.seas) return;
   placePanels();
   const rect = flat.getBoundingClientRect();
-  const { stacked: upright, cell, small } = flatLayout(rect.width - 12, rect.height, 22, window.innerWidth < window.innerHeight);
+  const { stacked: upright, cell, small, map } = flatLayout(
+    rect.width - 12,
+    rect.height,
+    22,
+    window.innerWidth < window.innerHeight,
+    window.innerHeight < SHORT
+  );
   flat.classList.toggle('stacked', upright);
   const mine = mySide(state);
   // Their sea first (on top when upright): that is where the person fires.
-  flat.append(board(state, 1 - mine, cell, true), board(state, mine, small, false));
+  flat.append(board(state, 1 - mine, cell, true), board(state, mine, small, false, map));
   fresh = '';
 }
 
@@ -665,7 +673,12 @@ function frame(): void {
 document.title = text('Battleship');
 document.querySelector('#boot')?.remove();
 resize();
-if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => placePanels()).observe(document.querySelector('.hud')!);
+/** The hint or the buttons grew after the board was drawn: the flat board is drawn again for the room left (M446). */
+function refit(): void {
+  placePanels();
+  if (client.current && mode === 'flat') drawFlat(client.current);
+}
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(refit).observe(document.querySelector('.hud')!);
 // One frame that throws must not stop the table (aisuka M198).
 everyFrame(frame);
 client.run();

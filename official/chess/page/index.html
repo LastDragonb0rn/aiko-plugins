@@ -10,7 +10,7 @@
   #board { width: 100%; height: 100%; display: block; touch-action: none; }
   /* Everything around the board, in one column as wide as the board (chess 2.0). */
   #ui { position: fixed; inset: 0; box-sizing: border-box; padding: 14px 16px 16px; display: grid; row-gap: 8px; justify-content: center;
-    align-content: start; grid-template-columns: var(--board, min(100%, 680px)); pointer-events: none;
+    align-content: start; grid-auto-rows: max-content; grid-template-columns: var(--board, min(100%, 680px)); pointer-events: none;
     grid-template-areas: "top" "her" "flat" "you" "lead" "moves" "actions"; }
   body[data-view="3d"] #ui { align-content: stretch; grid-template-rows: auto auto minmax(0, 1fr) auto auto;
     grid-template-areas: "top" "lead" "flat" "moves" "actions"; padding-bottom: 88px; }
@@ -102,6 +102,10 @@
   #flat { grid-area: flat; display: flex; justify-content: center; align-items: center; min-width: 0; }
   body[data-view="flat"] #flat { padding: 8px 0; }
   body[data-view="flat"] #stage { visibility: hidden; }
+  /* A phone: the hint has the screen's width, not the board's, or a long hint makes the board smaller and itself longer (M446). */
+  @media (max-width: 520px) {
+    .top { width: calc(100vw - 32px); justify-self: center; }
+  }
   /* A wide screen: the board on the left, the panels beside it (the same query is in main.ts). */
   @media (min-width: 900px) and (orientation: landscape) {
     #ui, body[data-view="3d"] #ui { grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; column-gap: 24px;

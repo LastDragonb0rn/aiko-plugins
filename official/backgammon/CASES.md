@@ -21,3 +21,4 @@ and, where code can check it, a failing test in `tests/` first.
 | BG11 | Friends join | Second device: «At a friend's» → ask to join; owner device approves | Both see the same table; each sees only their own hidden things | two emulators | safe (leave unfinished) |
 | BG12 | Result is kept | Finish a game (sandbox Core only) | The People card's Games tab and the lobby score count it | phone | SANDBOX ONLY: writes a result |
 | BG13 | Dice and bearing off | Play until a checker can bear off | Only legal moves for the dice are offered; doubles move four times | phone | safe |
+| BG14 | Fits a short phone | A phone 360 × 740 (or the emulator at that size), 2D, in Ukrainian and Japanese: play 5+ moves, with a brain that is offline once, so the engine's note shows | The whole board is under the seat tags, also when the note appears after a move (aisuka M446, found 2026-12-27) | phone | safe |

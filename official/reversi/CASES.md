@@ -21,3 +21,4 @@ and, where code can check it, a failing test in `tests/` first.
 | RV11 | Friends join | Second device: «At a friend's» → ask to join; owner device approves | Both see the same table; each sees only their own hidden things | two emulators | safe (leave unfinished) |
 | RV12 | Result is kept | Finish a game (sandbox Core only) | The People card's Games tab and the lobby score count it | phone | SANDBOX ONLY: writes a result |
 | RV13 | No move | Reach a position with no move | The turn passes with a line saying why | phone | safe |
+| RV14 | Fits a short phone | A phone 360 × 740 (or the emulator at that size), 2D, in Ukrainian and Japanese: play 5+ moves, with a brain that is offline once, so the engine's note shows | The board is whole under the seat tags, also when the note appears after a move (aisuka M446, found 2026-12-27) | phone | safe |

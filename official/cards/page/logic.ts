@@ -15,6 +15,12 @@ export interface Button {
   card?: string;
 }
 
+/** How much smaller what lies on the flat table is drawn, so that its edge cuts nothing. */
+export function tableZoom(laid: number, table: number): number {
+  const room = table - 24;
+  return laid > room && room > 0 ? Math.max(0.45, room / laid) : 1;
+}
+
 /** Poker buttons for what the seat may do now. */
 export function pokerButtons(legal: Record<string, any>): Button[] {
   const out: Button[] = [];

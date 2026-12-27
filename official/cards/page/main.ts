@@ -36,6 +36,7 @@ import {
   cameraPose,
   seatAngles,
   standingNumbers,
+  tableZoom,
 } from './logic';
 import type { Seat, TableState } from './logic';
 import { text } from './words';
@@ -367,6 +368,9 @@ function drawFlat(state: TableState): void {
   const v = state.view;
   const felt = document.createElement('div');
   felt.className = 'felt';
+  const laid = document.createElement('div');
+  laid.className = 'laid';
+  felt.append(laid);
   const row = (...cards: HTMLElement[]) => {
     const r = document.createElement('div');
     r.className = 'row';
@@ -380,17 +384,17 @@ function drawFlat(state: TableState): void {
     return n;
   };
   if (GAME === 'poker') {
-    if (v.board?.length) felt.append(row(...(v.board as string[]).map(flatCard)));
-    if (v.pot) felt.append(note(text('Pot {n}', { n: v.pot })));
+    if (v.board?.length) laid.append(row(...(v.board as string[]).map(flatCard)));
+    if (v.pot) laid.append(note(text('Pot {n}', { n: v.pot })));
     // Cards the others show (the showdown), each under its owner's name.
     for (const seat of aroundMe(state.seats, state.me)) {
       const p = playerView(state, seat.id);
       if (seat.id === state.me || !p?.cards?.length || (p.cards as string[]).every((c) => c === '??')) continue;
-      felt.append(note(seatName(seat, text)), row(...(p.cards as string[]).map(flatCard)));
+      laid.append(note(seatName(seat, text)), row(...(p.cards as string[]).map(flatCard)));
     }
   } else {
     if (v.table?.length) {
-      felt.append(
+      laid.append(
         row(
           ...(v.table as { attack: string; defend: string }[]).map((pair) => {
             const p = document.createElement('div');
@@ -405,10 +409,19 @@ function drawFlat(state: TableState): void {
     const bits: string[] = [];
     if (v.deck) bits.push(text('Deck: {n}', { n: v.deck }));
     if (v.trump) bits.push(`${text('Trump')} ${cardFace('x' + v.trump).suit}`);
-    if (v.trump_card && v.deck) felt.append(row(flatCard(v.trump_card)));
-    if (bits.length) felt.append(note(bits.join(' · ')));
+    if (v.trump_card && v.deck) laid.append(row(flatCard(v.trump_card)));
+    if (bits.length) laid.append(note(bits.join(' · ')));
   }
   flat.append(felt);
+  fitTable();
+}
+
+/** Smaller cards rather than cards cut by the table's edge on a short phone (M446). */
+function fitTable(): void {
+  const laid = flat.querySelector<HTMLElement>('.laid');
+  if (!laid) return;
+  laid.style.zoom = '1';
+  laid.style.zoom = String(tableZoom(laid.offsetHeight, flat.clientHeight));
 }
 
 function drawTable(state: TableState, before: TableState | null): void {
@@ -565,7 +578,10 @@ viewButton.addEventListener('click', () => {
 });
 resize();
 if (typeof ResizeObserver !== 'undefined') {
-  const watch = new ResizeObserver(() => placePanels());
+  const watch = new ResizeObserver(() => {
+    placePanels();
+    fitTable();
+  });
   watch.observe(document.querySelector('.hud')!);
   watch.observe(document.querySelector('.bottom')!);
 }

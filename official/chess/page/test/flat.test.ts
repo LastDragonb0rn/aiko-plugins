@@ -84,3 +84,7 @@ test('the page and the script agree on what a wide screen is', () => {
   const query = '(min-width: 900px) and (orientation: landscape)';
   assert.ok(html.includes(`@media ${query}`) && main.includes(`matchMedia('${query}')`));
 });
+
+test('a hint of three lines pushes the board down on a short phone, it never lies over the names (M446)', () => {
+  assert.match(html, /grid-auto-rows: max-content/);
+});

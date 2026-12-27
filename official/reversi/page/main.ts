@@ -456,7 +456,12 @@ function loop(): void {
 document.title = text('Reversi');
 document.querySelector('#boot')?.remove();
 resize();
-if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => placePanels()).observe(document.querySelector('.hud')!);
+/** The hint or the buttons grew after the board was drawn: the flat board is drawn again for the room left (M446). */
+function refit(): void {
+  placePanels();
+  if (client.current && mode === 'flat') drawFlat(client.current, null);
+}
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(refit).observe(document.querySelector('.hud')!);
 // One frame that throws must not stop the table (aisuka M198).
 everyFrame(loop);
 client.run();

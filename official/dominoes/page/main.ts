@@ -531,8 +531,13 @@ function loop(): void {
 document.title = text('Dominoes');
 document.querySelector('#boot')?.remove();
 resize();
+/** The hint or the buttons grew after the board was drawn: the flat board is drawn again for the room left (M446). */
+function refit(): void {
+  placePanels();
+  if (client.current && mode === 'flat') drawFlat(client.current, null);
+}
 if (typeof ResizeObserver !== 'undefined') {
-  const watch = new ResizeObserver(() => placePanels());
+  const watch = new ResizeObserver(refit);
   watch.observe(document.querySelector('.hud')!);
   watch.observe(document.querySelector('.bottom')!);
 }

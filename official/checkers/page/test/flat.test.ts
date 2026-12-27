@@ -66,3 +66,11 @@ test('the page has the «2D / 3D» switch, the bar under the hint, and both view
   // The 3D raycast and the flat squares both end in tapSquare.
   assert.equal([...main.matchAll(/tapSquare\(/g)].length, 3);
 });
+
+test('a hint of three lines pushes the board down on a short phone, it never lies over the names (M446)', () => {
+  assert.match(html, /grid-auto-rows: max-content/);
+});
+
+test('how to tap is explained only until the first move (M446)', () => {
+  assert.match(main, /mode === 'flat' && !state\?\.moves\.some\(\(move\) => move\.by !== 'her'\)/);
+});
