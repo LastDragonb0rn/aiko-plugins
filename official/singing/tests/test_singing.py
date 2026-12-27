@@ -750,3 +750,29 @@ async def test_a_second_download_starts_from_what_is_there_sg20(tmp_path, monkey
     await setup.install(tmp_path, lambda step, done: seen.append((step, round(done, 2))))
     assert seen[0] == (2, 0.83) and seen[-1] == (2, 1.0)
     assert seen == sorted(seen)  # 1.1.3 fell back while it checked the first model
+
+
+def test_the_time_left_is_counted_from_the_first_step_sg21():
+    """Home PC 2026-12-27: 3.5 % at 136 s, then as much every 32 s, 995 s in all."""
+    # At 7 % (168 s) 827 s were left; from the start of the program it said 4,464.
+    assert lessons_module.left(0.035, 32, 0.07) == 850
+    assert lessons_module.left(0.315, 286, 0.35) == 590  # 573 were
+    assert lessons_module.left(0.0, 0, 0.035) is None
+
+
+def test_a_long_piece_shows_its_steps_sg21(monkeypatch):
+    """A song of 30 s stood at 35 % for ten minutes, to its very end."""
+    from singing import studio as program
+
+    seen = []
+    monkeypatch.setattr(program, "progress", lambda step, share: seen.append(share))
+    for name in ("piece", "pieces", "runs"):
+        monkeypatch.setattr(program._Counter, name, getattr(program._Counter, name))
+    for _ in range(2 * program.STEPS):  # one short piece: the model does not loop at all
+        program._Counter.step(None, None, None)
+    assert len(seen) == 2 * program.STEPS and seen == sorted(seen) and seen[-1] == 1.0
+    seen.clear()
+    for _ in program._Counter(range(3)):
+        for _ in range(2 * program.STEPS):
+            program._Counter.step(None, None, None)
+    assert seen == sorted(seen) and 0 < seen[0] < 0.02 and seen[-1] == 1.0
