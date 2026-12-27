@@ -332,7 +332,7 @@ async def install(studio: Path, progress: Progress) -> None:
     # What a try before this one left counts at once, not after the source has come.
     there = await asyncio.to_thread(_size, models)
     progress(SINGING, min(1.0, (programs + there) / whole))
-    before = programs
+    before, most = programs, programs + there
     timeout = httpx.Timeout(30.0, read=120.0)
     try:
         async with httpx.AsyncClient(follow_redirects=True, timeout=timeout) as client:
@@ -345,7 +345,10 @@ async def install(studio: Path, progress: Progress) -> None:
             for model in MODELS:
 
                 def moved(size: int, start: int = before) -> None:
-                    progress(SINGING, (start + size) / whole)
+                    # What is there of the later models is counted already.
+                    nonlocal most
+                    most = max(most, start + size)
+                    progress(SINGING, min(1.0, most / whole))
 
                 await fetch(client, model, models / model.path, moved)
                 before += model.size
