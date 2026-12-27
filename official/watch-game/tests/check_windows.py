@@ -118,8 +118,8 @@ class Front:
 async def front_stays(watch, game: Path, work: Path) -> None:
     """OBS starts while a game is on: the game keeps the front, or has it back at once.
 
-    Windows lets a program take the front once nobody has touched the keys for
-    about 200 s, so run this on a PC left alone for longer.
+    Seen only when nobody has touched the PC for some 15 s or more before OBS
+    starts (never after 2 s), so run this on a PC left alone.
     """
     front = Front()
     process = subprocess.Popen(
