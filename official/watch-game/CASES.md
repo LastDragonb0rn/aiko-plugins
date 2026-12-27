@@ -1,0 +1,22 @@
+# watch-game: regression cases
+
+Run by a person or by Claude as a tester before every plugin release and in every
+full regression (roadmap 6.5.8). An emulator run never finishes a game or writes
+anything on the owner's real Core: rows marked SANDBOX ONLY need a sandbox Core,
+rows marked OWNER need the owner's hardware. Every bug found becomes a new row
+and, where code can check it, a failing test in `tests/` first.
+
+| ID | Case | Do | Must happen | Devices | On the real Core |
+|---|---|---|---|---|---|
+| WG1 | The first time | Install the plugin, press «Set up» on its page | OBS is fetched with a moving bar, checked and started; no OBS window, question or tray icon to deal with; the page says «Waiting for a game» | Windows PC with the app | safe |
+| WG2 | «Let's play» | Say «let's play», then «let's play» with the name of an installed game | OBS starts; with a name the game starts too; the page shows the live picture; «What she sees» shows OBS | Windows PC | safe |
+| WG3 | Any game | Open a window game, a borderless one and a full-screen one that no list names | Each is found by itself and seen, or the page says there is no picture and what helps | Windows PC | safe |
+| WG4 | Nothing but the game | While she watches, bring a private window (a chat) over the game; minimize the game | The chat is never in the picture: the game's own window or nothing | Windows PC | safe |
+| WG5 | She speaks up herself | Play for ten minutes without a word to her | Hints come by themselves after a fight or a new screen, no more often than chosen; never over somebody's talk | Windows PC | safe |
+| WG6 | Changes by voice | «Give me more hints», «start by yourself when I open a game» | The page opens with the change lit up; «Undo» takes it back | PC, phone | SANDBOX ONLY |
+| WG7 | Enough | «Stop watching» in the middle of a game, with starting by itself on | OBS closes, the earlier choice of what she sees is back, she does not start again until that game is left | Windows PC | safe |
+| WG8 | A crash | End OBS in the Task Manager twice; close the Aiko app while she watches | OBS comes back by itself; with the app closed no OBS of ours stays running | Windows PC | safe |
+| WG9 | The person's own OBS | Have your own OBS open and streaming while she watches | It keeps working, its scenes and settings are untouched | Windows PC | safe |
+| WG10 | The cost | Run `testcases/e2e/watch_game/measure.py` (aisuka) | At most 5 % fewer frames a second in window, borderless and full screen | Windows PC | safe |
+| WG11 | From a phone | Open the page on a phone while the PC with the game is on, then off | The same page and buttons; with the PC off it says to open the app there | phone | safe |
+| WG12 | Nobody else | A friend says «let's play» in Discord | She does not start anything on the owner's PC | cloud tests | safe |

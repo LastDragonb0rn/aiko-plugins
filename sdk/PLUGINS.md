@@ -81,9 +81,11 @@ Core's environment variables (no tokens or keys), only `AIKO_HOME` for
 `ctx.data_dir`; what it prints goes to Core's log. Pipeline stages, voices,
 ears, mood models, chat sources, web search and image providers run inside
 her pipeline or hand Core objects, so they cannot be sandboxed: such a plugin
-fails its load with "a sandboxed plugin cannot bring ...". `ctx.screen`,
-`ctx.gpu` and `ctx.device` are not available in the sandbox yet (roadmap
-6.2.3).
+fails its load with "a sandboxed plugin cannot bring ...". A plugin
+whose manifest asks for `characters`, `device`, `gpu`, `memory = ["notes"]`,
+`screen` or `songs` is not started either, and its card says to install it
+from the store: Core hands those only to a reviewed plugin (roadmap 6.2.3).
+Sandboxed plugins start side by side, one per processor core, up to eight.
 
 Limits (`sandbox/guard.py`, Python audit hooks, before the plugin's code
 runs): it may connect only to the hosts in its manifest's `[permissions]
@@ -385,6 +387,10 @@ SDK 1.8 lets a plugin bring an app of its own into the Aiko app:
   updated) is not taken back: the game starts fresh. Nor is one nobody
   touched for a day (`LEFT_AFTER_S`): that game was left. Fields holding Core's
   handles, locks, tasks and functions are never kept.
+- **The host ends a game**: `TableGame` answers `{"op": "end"}` from the
+  owner by stopping a game nobody will finish; nobody wins, nothing is
+  recorded, and everybody stays seated so a friend can join. `can_end` in
+  the state says when a page may offer it (absent on an older Core).
 - **The score before and after a game** (SDK 1.26, same permission):
   `await ctx.game_score(game)` returns `{"owner", "her", "draws"}`, the
   owner's games against her in this plugin's `game` (friends left out). A
@@ -445,6 +451,37 @@ surprise:
   makes the folder and deletes it with the plugin. A disk may be away: check
   the folder before use. In the sandbox `disks()` is empty and `cache_dir` is
   `data_dir/<name>`.
+
+SDK 1.30 lets a plugin's part on the app's PC give her a picture of its own
+(`[permissions] screen = ["source"]`), for example a game through OBS:
+
+- **`source = ctx.add_picture_source("obs", "OBS", read)`** in the device
+  part's `register`: the picture joins the list «What she sees». `read(width)`
+  returns it as JPEG or PNG bytes, no wider than that, or raises
+  `aiko.device.NoPicture("why")`. It is called from another thread and every
+  look waits for it: answer within a second.
+- **`await source.show()`** makes it what she sees, **`await source.hide()`**
+  brings back what the person had chosen. Show it only when they asked for it;
+  a choice they made since is left alone.
+- While it is chosen, all her looks take it, `ctx.screen.look()` too, and no
+  picture of the screen is taken. When it fails or the plugin is gone she sees
+  nothing, never the screen instead. Nobody can click on it. A PC kept to some
+  games (`--only`) does not offer it.
+
+The same version has **`ctx.watch`** (`[permissions] screen = ["watch"]`) for
+a plugin that knows which game is on and when something happened in it:
+
+- **`await start(game, params=params)`** has her watch this game; the answer
+  is "" or why not (her eyes are off). `await stop()`; `game` says what she
+  watches now, and `ready` whether her eyes are on at all.
+- **`await moment([(jpeg, seconds_ago), ...])`** shows her what has just
+  happened, one to four pictures, oldest first, the last one about 1920 wide.
+  True means she said something. What is worth a word, how often and when to
+  keep quiet stays Core's, the same for every game (`docs/COMMENTARY.md`);
+  while she could not speak the model is not even asked. She also looks from
+  time to time by herself.
+- **`talk`** and **`await set_talk("rare")`**: how much she talks in games
+  (`rare`, `normal`, `often`, `commentary`), the person's own setting.
 
 SDK 1.10 is for voice party games she hosts (roadmap E18):
 
@@ -739,6 +776,8 @@ calls `register(ctx)` with an `aiko.device.DeviceContext`:
 - `data_dir`: a folder of its own on that PC, for downloads;
 - `show_window(executable)`: a window her screen may show while the person
   keeps other windows private;
+- `add_picture_source(id, name, read)`: a picture of its own for her (SDK 1.30,
+  above);
 - `on_disconnect(listener)` and `on_unload(listener)`: Core went away, or the
   plugin was turned off. Stop whatever acts on the PC there.
 
@@ -750,7 +789,7 @@ helper by hand with `python -m companion.vision.agent --hub <address>`;
 `--no-plugins` keeps it to the screen.
 
 Messages, as JSON over the helper's connection: `plugins` (Core's list of id,
-version, sha256), `plugin-get` and `plugin-code` (the zip), `plugin-loaded`,
+version, sha256, permissions), `plugin-get` and `plugin-code` (the zip), `plugin-loaded`,
 `plugin` (data both ways), `plugin-status`
 (`companion/pluginhost/devices.py` has the details).
 

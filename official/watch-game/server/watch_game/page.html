@@ -1,0 +1,292 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { margin: 0 auto; padding: 16px; font: 15px/1.45 system-ui, sans-serif; background: var(--ground); color: var(--text); max-width: 640px; box-sizing: border-box; }
+  h2 { font-size: 16px; margin: 0 0 6px; }
+  p { margin: 6px 0; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 14px 16px; margin: 0 0 12px; }
+  .problem { color: var(--danger); }
+  button { font: inherit; color: var(--text); border: 0; cursor: pointer; position: relative; overflow: hidden; }
+  button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .button { display: block; width: 100%; min-height: 44px; border-radius: 22px; padding: 10px 18px; margin-top: 10px; background: var(--line); }
+  .main { background: var(--text); color: var(--ground); }
+  .picture { aspect-ratio: 16 / 9; width: 100%; border-radius: 14px; background: #000; color: #9a9a9a; display: grid; place-items: center; overflow: hidden; margin-bottom: 10px; }
+  .picture img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .bar { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; margin: 12px 0 4px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--text); transition: width .3s; }
+  .segments { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--ground); border-radius: 22px; padding: 3px; margin: 8px 0; }
+  .segments button { background: none; border-radius: 20px; min-height: 40px; padding: 4px 6px; }
+  .segments button[aria-checked=true] { background: var(--line); font-weight: 600; }
+  .row { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 4px 8px; margin: 8px -8px 0; box-sizing: content-box; background: none; border-radius: 16px; text-align: start; }
+  .switch { flex: none; width: 46px; height: 26px; border-radius: 13px; background: var(--line); position: relative; }
+  .switch::after { content: ''; position: absolute; top: 4px; left: 4px; width: 18px; height: 18px; border-radius: 9px; background: var(--muted); transition: left .15s; }
+  [aria-checked=true] > .switch { background: var(--text); }
+  [aria-checked=true] > .switch::after { left: 24px; background: var(--ground); }
+  .wave { position: absolute; border-radius: 50%; background: rgba(255, 200, 40, .35); transform: translate(-50%, -50%); pointer-events: none; animation: wave .5s ease-out forwards; }
+  @keyframes wave { from { width: 0; height: 0; opacity: 1; } to { width: 700px; height: 700px; opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .wave { animation-duration: .01s; } .bar i, .switch::after { transition: none; } }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="card" id="now">
+  <div class="picture" id="picture" hidden><span id="blank"></span><img id="img" alt="" hidden></div>
+  <h2 id="title"></h2>
+  <p id="text"></p>
+  <p id="hint" class="muted"></p>
+  <div class="bar" id="bar" hidden><i></i></div>
+  <button class="button main" id="main" data-aiko="setup"></button>
+</div>
+<div class="card" id="undo" hidden>
+  <h2 id="undoTitle"></h2>
+  <button class="button" id="undoButton"></button>
+</div>
+<div class="card" id="settings">
+  <div data-aiko="talk">
+    <h2 id="talkTitle"></h2>
+    <div class="segments" role="radiogroup" id="talk"></div>
+    <p class="muted" id="talkHint"></p>
+  </div>
+  <button class="row" role="switch" id="auto" data-aiko="auto"><span></span><span class="switch"></span></button>
+</div>
+<p class="muted" id="rules"></p>
+<script>
+  const T = {
+    en: {
+      setup: 'How the game is seen',
+      setupText: 'OBS, the program streamers use, will film the game. Aiko sets up a copy of its own and tunes it. There is no broadcast to the internet, and your own OBS, if you have one, is not touched.',
+      setupHint: 'About 225 MB from the official OBS releases.',
+      install: 'Set up', installing: 'Getting OBS', installingText: 'It is downloaded and checked. OBS starts by itself afterwards.',
+      off: 'Not watching now', offText: 'Say «let’s play», or press the button. Works for any game.', start: 'Start', stop: 'Stop',
+      starting: 'Starting OBS', waiting: 'Waiting for a game', waitingText: 'OBS is on. Open any game: the picture appears by itself.',
+      watching: 'Watching through OBS', blank: 'No picture',
+      black: 'This game gives no picture now. If it is open and in front, “borderless window” in its video settings usually helps.',
+      problem: 'It did not work', again: 'Try again',
+      disk: 'There is not enough free space on the disk for OBS. Free about 1 GB and try again.',
+      download: 'OBS could not be downloaded. Check the internet connection.',
+      changed: 'The downloaded file was not the one the OBS project published, so it was deleted.',
+      start_: 'OBS did not start on this computer.', lost: 'OBS closed by itself several times.',
+      windows_only: 'This works on Windows only for now.',
+      no_pc: 'No computer with the game', no_pcText: 'Open the Aiko app on the computer you play on.',
+      eyes_off: 'Seeing the screen is turned off in the settings, so there will be no hints.',
+      talkTitle: 'How often hints come', rare: 'Rarely', normal: 'Normally', often: 'Often',
+      rareHint: 'Only the most important, at most once in three minutes.', normalHint: 'What helps, at most once a minute.', oftenHint: 'More hints, at most twice a minute.', commentaryHint: 'Now: comments on the game. Choose a level to get hints instead.',
+      auto: 'Start by itself when a game opens', on: 'on', off_: 'off',
+      changedTo: 'Changed as you asked: {what}', back: 'Undo: {what}',
+      rules: 'Aiko only watches and talks, and presses nothing in the game. A few pictures of the game go to the AI model you use. Each game has its own rules about such programs, and we cannot promise anything for them.',
+    },
+    uk: {
+      setup: 'Як буде видно гру',
+      setupText: 'Гру зніматиме OBS, програма, якою користуються стримери. Aiko встановить і налаштує окрему копію. Трансляції в інтернет не буде, а ваш власний OBS, якщо він є, лишиться недоторканим.',
+      setupHint: 'Близько 225 МБ з офіційних випусків OBS.',
+      install: 'Увімкнути', installing: 'Завантаження OBS', installingText: 'Файл завантажується і перевіряється. Потім OBS запуститься сам.',
+      off: 'Зараз перегляду немає', offText: 'Скажіть «пішли грати» або натисніть кнопку. Працює з будь-якою грою.', start: 'Почати', stop: 'Зупинити',
+      starting: 'Запуск OBS', waiting: 'Чекаємо на гру', waitingText: 'OBS увімкнено. Відкрийте будь-яку гру: картинка з’явиться сама.',
+      watching: 'Перегляд через OBS', blank: 'Картинки немає',
+      black: 'Ця гра зараз не дає картинки. Якщо вона відкрита і попереду, зазвичай допомагає режим «вікно без рамки» в її налаштуваннях відео.',
+      problem: 'Не вдалося', again: 'Спробувати ще раз',
+      disk: 'На диску замало місця для OBS. Звільніть близько 1 ГБ і спробуйте ще раз.',
+      download: 'Не вдалося завантажити OBS. Перевірте інтернет.',
+      changed: 'Завантажений файл не збігся з тим, що опублікував проєкт OBS, тож його видалено.',
+      start_: 'OBS не запустився на цьому комп’ютері.', lost: 'OBS кілька разів закрився сам.',
+      windows_only: 'Поки що працює лише у Windows.',
+      no_pc: 'Немає комп’ютера з грою', no_pcText: 'Відкрийте застосунок Aiko на комп’ютері, на якому граєте.',
+      eyes_off: 'Перегляд екрана вимкнено в налаштуваннях, тому підказок не буде.',
+      talkTitle: 'Як часто звучать підказки', rare: 'Рідко', normal: 'Звичайно', often: 'Часто',
+      rareHint: 'Лише найважливіше, не частіше ніж раз на три хвилини.', normalHint: 'Те, що допоможе, не частіше ніж раз на хвилину.', oftenHint: 'Більше підказок, до двох на хвилину.', commentaryHint: 'Зараз: коментарі до гри. Виберіть рівень, щоб отримувати підказки.',
+      auto: 'Починати, коли відкривається гра', on: 'увімкнено', off_: 'вимкнено',
+      changedTo: 'Змінено на ваше прохання: {what}', back: 'Повернути: {what}',
+      rules: 'Aiko лише дивиться й говорить, у грі нічого не натискає. Окремі кадри гри потрапляють до моделі ШІ, якою ви користуєтеся. У кожної гри свої правила щодо таких програм, і обіцяти за них ми не можемо.',
+    },
+    ru: {
+      setup: 'Как будет видно игру',
+      setupText: 'Игру будет снимать OBS, программа, которой пользуются стримеры. Aiko поставит и настроит отдельную копию. Трансляции в интернет не будет, а ваш собственный OBS, если он есть, останется нетронутым.',
+      setupHint: 'Около 225 МБ из официальных выпусков OBS.',
+      install: 'Включить', installing: 'Загрузка OBS', installingText: 'Файл скачивается и проверяется. Потом OBS запустится сам.',
+      off: 'Сейчас просмотра нет', offText: 'Скажите «пойдём играть» или нажмите кнопку. Работает с любой игрой.', start: 'Начать', stop: 'Остановить',
+      starting: 'Запуск OBS', waiting: 'Ждём игру', waitingText: 'OBS включён. Откройте любую игру: картинка появится сама.',
+      watching: 'Просмотр через OBS', blank: 'Картинки нет',
+      black: 'Эта игра сейчас не даёт картинки. Если она открыта и впереди, обычно помогает режим «окно без рамки» в её настройках видео.',
+      problem: 'Не получилось', again: 'Попробовать ещё раз',
+      disk: 'На диске мало места для OBS. Освободите около 1 ГБ и попробуйте ещё раз.',
+      download: 'Не удалось скачать OBS. Проверьте интернет.',
+      changed: 'Скачанный файл не совпал с тем, что опубликовал проект OBS, поэтому он удалён.',
+      start_: 'OBS не запустился на этом компьютере.', lost: 'OBS несколько раз закрылся сам.',
+      windows_only: 'Пока работает только в Windows.',
+      no_pc: 'Нет компьютера с игрой', no_pcText: 'Откройте приложение Aiko на компьютере, на котором играете.',
+      eyes_off: 'Просмотр экрана выключен в настройках, поэтому подсказок не будет.',
+      talkTitle: 'Как часто звучат подсказки', rare: 'Редко', normal: 'Обычно', often: 'Часто',
+      rareHint: 'Только самое важное, не чаще раза в три минуты.', normalHint: 'То, что поможет, не чаще раза в минуту.', oftenHint: 'Больше подсказок, до двух в минуту.', commentaryHint: 'Сейчас: комментарии к игре. Выберите уровень, чтобы получать подсказки.',
+      auto: 'Начинать, когда открывается игра', on: 'включено', off_: 'выключено',
+      changedTo: 'Изменено по вашей просьбе: {what}', back: 'Вернуть: {what}',
+      rules: 'Aiko только смотрит и говорит, в игре ничего не нажимает. Отдельные кадры игры попадают к модели ИИ, которой вы пользуетесь. У каждой игры свои правила о таких программах, и обещать за них мы не можем.',
+    },
+    es: {
+      setup: 'Cómo se verá el juego',
+      setupText: 'El juego lo grabará OBS, el programa que usan los streamers. Aiko instala una copia aparte y la configura. No se retransmite nada por internet, y su propio OBS, si lo tiene, no se toca.',
+      setupHint: 'Unos 225 MB de las versiones oficiales de OBS.',
+      install: 'Activar', installing: 'Descargando OBS', installingText: 'Se descarga y se comprueba. Después OBS se inicia por sí mismo.',
+      off: 'Ahora no se está viendo', offText: 'Diga «vamos a jugar» o pulse el botón. Funciona con cualquier juego.', start: 'Empezar', stop: 'Detener',
+      starting: 'Iniciando OBS', waiting: 'Esperando un juego', waitingText: 'OBS está activo. Abra cualquier juego: la imagen aparece por sí misma.',
+      watching: 'Viendo a través de OBS', blank: 'Sin imagen',
+      black: 'Este juego no da imagen ahora. Si está abierto y delante, suele ayudar el modo «ventana sin bordes» en sus ajustes de vídeo.',
+      problem: 'No ha funcionado', again: 'Intentar de nuevo',
+      disk: 'No hay espacio suficiente en el disco para OBS. Libere alrededor de 1 GB e inténtelo de nuevo.',
+      download: 'No se pudo descargar OBS. Compruebe la conexión a internet.',
+      changed: 'El archivo descargado no era el que publicó el proyecto OBS, así que se ha eliminado.',
+      start_: 'OBS no se inició en este ordenador.', lost: 'OBS se cerró por sí mismo varias veces.',
+      windows_only: 'Por ahora solo funciona en Windows.',
+      no_pc: 'No hay ordenador con el juego', no_pcText: 'Abra la app de Aiko en el ordenador en el que juega.',
+      eyes_off: 'Ver la pantalla está desactivado en los ajustes, así que no habrá consejos.',
+      talkTitle: 'Con qué frecuencia hay consejos', rare: 'Rara vez', normal: 'Normal', often: 'A menudo',
+      rareHint: 'Solo lo más importante, como mucho una vez cada tres minutos.', normalHint: 'Lo que ayuda, como mucho una vez por minuto.', oftenHint: 'Más consejos, hasta dos por minuto.', commentaryHint: 'Ahora: comentarios sobre el juego. Elija un nivel para recibir consejos.',
+      auto: 'Empezar al abrir un juego', on: 'activado', off_: 'desactivado',
+      changedTo: 'Cambiado como pidió: {what}', back: 'Deshacer: {what}',
+      rules: 'Aiko solo mira y habla, no pulsa nada en el juego. Algunas imágenes del juego llegan al modelo de IA que usted usa. Cada juego tiene sus propias normas sobre estos programas y no podemos prometer nada por ellos.',
+    },
+    ja: {
+      setup: 'ゲームの見え方',
+      setupText: '配信者が使うソフト OBS がゲームを映します。Aiko が専用のコピーを用意して設定します。インターネットへの配信は行わず、お使いの OBS があってもそのままです。',
+      setupHint: 'OBS の公式リリースから約 225 MB。',
+      install: 'オンにする', installing: 'OBS をダウンロード中', installingText: 'ダウンロードして確認します。その後 OBS は自動で起動します。',
+      off: '今は見ていません', offText: '「ゲームしよう」と話しかけるか、ボタンを押してください。どのゲームでも使えます。', start: '始める', stop: '停止',
+      starting: 'OBS を起動中', waiting: 'ゲームを待っています', waitingText: 'OBS はオンです。ゲームを開くと映像が自動で表示されます。',
+      watching: 'OBS で見ています', blank: '映像なし',
+      black: 'このゲームの映像が取れません。開いていて前面にある場合は、ゲームの映像設定を「ボーダーレスウィンドウ」にすると直ることが多いです。',
+      problem: 'うまくいきませんでした', again: 'もう一度試す',
+      disk: 'OBS のための空き容量が足りません。約 1 GB 空けてからもう一度お試しください。',
+      download: 'OBS をダウンロードできませんでした。インターネット接続をご確認ください。',
+      changed: 'ダウンロードしたファイルが OBS プロジェクトの公開したものと一致しないため、削除しました。',
+      start_: 'このパソコンで OBS が起動しませんでした。', lost: 'OBS が何度か自動的に終了しました。',
+      windows_only: '今のところ Windows でのみ使えます。',
+      no_pc: 'ゲームをするパソコンがありません', no_pcText: 'ゲームをするパソコンで Aiko アプリを開いてください。',
+      eyes_off: '設定で画面を見る機能がオフのため、ヒントは出ません。',
+      talkTitle: 'ヒントの頻度', rare: '少なめ', normal: 'ふつう', often: '多め',
+      rareHint: '本当に大事なことだけ、3分に1回までです。', normalHint: '役立つことを、1分に1回までです。', oftenHint: 'ヒントを増やし、1分に2回までです。', commentaryHint: '今はゲームの実況です。頻度を選ぶとヒントに切り替わります。',
+      auto: 'ゲームを開いたら自動で始める', on: 'オン', off_: 'オフ',
+      changedTo: 'ご要望どおり変更しました：{what}', back: '元に戻す：{what}',
+      rules: 'Aiko は見て話すだけで、ゲームでは何も押しません。ゲームの画像の一部は、お使いの AI モデルに送られます。こうしたソフトについての規約はゲームごとに異なり、当方では何も保証できません。',
+    },
+  };
+  const t = T[window.aiko && aiko.lang] || T.en;
+  const $ = (id) => document.getElementById(id);
+  const say = (text, what) => text.replace('{what}', () => what);
+  const show = (id, on) => { $(id).hidden = !on; };
+  let state = null;
+  let asked = 0;
+  let polling = false;
+  let blankSince = 0;
+
+  $('blank').textContent = t.blank;
+  $('talkTitle').textContent = t.talkTitle;
+  $('talk').setAttribute('aria-label', t.talkTitle);
+  $('auto').firstElementChild.textContent = t.auto;
+  $('rules').textContent = t.rules;
+  for (const level of ['rare', 'normal', 'often']) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.dataset.level = level;
+    b.textContent = t[level];
+    b.onclick = () => ask({ op: 'set', setting: 'talk', value: level });
+    $('talk').append(b);
+  }
+  $('auto').onclick = () => ask({ op: 'set', setting: 'auto', value: !(state && state.auto) });
+  $('undoButton').onclick = () => ask({ op: 'undo' });
+  $('main').onclick = () => $('main').dataset.op && ask({ op: $('main').dataset.op });
+
+  // The same wave as the app's own buttons.
+  document.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const box = b.getBoundingClientRect();
+    const wave = document.createElement('i');
+    wave.className = 'wave';
+    wave.style.left = e.clientX - box.left + 'px';
+    wave.style.top = e.clientY - box.top + 'px';
+    b.append(wave);
+    setTimeout(() => wave.remove(), 520);
+  });
+
+  async function ask(request) {
+    const mine = ++asked;
+    try {
+      const answer = await aiko.call(request);
+      if (mine === asked) { state = answer; render(); }
+    } catch (e) { /* Core is away for a moment: the next look tells */ }
+  }
+
+  // [title, text, button's words, what it does]
+  function words(s) {
+    switch (s.step) {
+      case 'missing': return [t.setup, t.setupText, t.install, 'install'];
+      case 'installing': return [t.installing, t.installingText];
+      case 'starting': return [t.starting, '', t.stop, 'stop'];
+      case 'waiting': return [t.waiting, t.waitingText, t.stop, 'stop'];
+      case 'watching': return [s.game || t.watching, s.game ? t.watching : '', t.stop, 'stop'];
+      case 'no_pc': return [t.no_pc, t.no_pcText];
+      case 'problem': {
+        const fetch = ['disk', 'download', 'changed'].includes(s.problem);
+        const why = (s.problem === 'start' ? t.start_ : t[s.problem]) || '';
+        return s.problem === 'windows_only' ? [t.problem, why] : [t.problem, why, t.again, fetch ? 'install' : 'start'];
+      }
+      default: return [t.off, t.offText, t.start, 'start'];
+    }
+  }
+
+  const named = (setting, value) => (setting === 'auto' ? `${t.auto}: ${value ? t.on : t.off_}` : `${t.talkTitle}: ${t[value] || value}`);
+
+  function render() {
+    const s = state;
+    const [title, text, button, op] = words(s);
+    $('title').textContent = title;
+    $('text').textContent = text;
+    $('text').className = s.step === 'problem' ? 'problem' : 'muted';
+    show('text', !!text);
+    show('main', !!button);
+    $('main').textContent = button || '';
+    $('main').dataset.op = op || '';
+    $('main').className = op === 'stop' ? 'button' : 'button main';
+    show('bar', s.step === 'installing');
+    $('bar').firstElementChild.style.width = Math.round((s.progress || 0) * 100) + '%';
+
+    const watching = s.step === 'watching';
+    show('picture', watching);
+    if (!watching) { blankSince = 0; show('img', false); show('blank', true); }
+    else if ('picture' in s) {
+      if (s.picture) { $('img').src = 'data:image/jpeg;base64,' + s.picture; blankSince = 0; }
+      else blankSince = blankSince || Date.now();
+      show('img', !!s.picture);
+      show('blank', !s.picture);
+    }
+    const black = watching && blankSince && Date.now() - blankSince > 5000;
+    const hint = s.problem === 'eyes_off' ? t.eyes_off : s.step === 'missing' ? t.setupHint : black ? t.black : '';
+    $('hint').textContent = hint;
+    show('hint', !!hint);
+
+    for (const b of $('talk').children) b.setAttribute('aria-checked', String(b.dataset.level === s.talk));
+    $('talkHint').textContent = t[s.talk + 'Hint'] || '';
+    $('auto').setAttribute('aria-checked', String(!!s.auto));
+    show('settings', s.step !== 'missing');
+    show('undo', !!s.changed);
+    if (s.changed) {
+      $('undoTitle').textContent = say(t.changedTo, named(s.changed.setting, s.changed.to));
+      $('undoButton').textContent = say(t.back, named(s.changed.setting, s.changed.from));
+    }
+  }
+
+  async function poll() {
+    if (polling || document.hidden) return;
+    polling = true;
+    await ask({ op: 'peek' });
+    polling = false;
+  }
+  setInterval(poll, 1500);
+  poll();
+</script>
+</body>
+</html>

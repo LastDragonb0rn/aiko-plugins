@@ -42,6 +42,9 @@ The manifest names an entry point, a function that receives a
         await ctx.open_app(params, "songs")              # 1.28: its page, in their app
         ctx.set_next_step("models")                      # 1.29: offered after the install
         ctx.place_cache("models", ctx.disks()[0].path)   # 1.29: a big download, on their disk
+        await ctx.watch.start("Hades")                   # 1.30, screen = ["watch"]: she helps
+        # 1.30, in the device part, screen = ["source"]: a picture for «What she sees»
+        ctx.add_picture_source("obs", "OBS", read)
 
 See `docs/PLUGINS.md` for the manifest format and a worked example.
 """
@@ -64,10 +67,11 @@ from .songs import SingingVoice, Songs
 from .table import Seat, Table, two_sides
 from .table_game import TableGame
 from .voices import VoiceprintBackend
+from .watching import GameWatch
 
 # Bumped on any change a plugin could notice. A plugin states the range it
 # was written against in its manifest (`aiko_api = ">=1.0,<2.0"`).
-API_VERSION = "1.29"
+API_VERSION = "1.30"
 
 __all__ = [
     "API_VERSION",
@@ -78,6 +82,7 @@ __all__ = [
     "CompanionEvent",
     "DeviceLink",
     "DeviceUnavailable",
+    "GameWatch",
     "GpuPods",
     "KeywordNotes",
     "MoodEvent",

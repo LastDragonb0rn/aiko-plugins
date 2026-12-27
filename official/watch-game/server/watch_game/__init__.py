@@ -1,0 +1,479 @@
+"""Watches you play: she sees the game as a stream through OBS (roadmap E35).
+
+This part runs in Core. The other one (`device/`) runs on the PC with the
+game: it keeps a copy of OBS of its own, finds the game's window and tells
+when something has happened in it. Here:
+
+- "let's play" (`get_ready_to_play`) starts it all, for any game, and "that's
+  enough" stops it;
+- a moment goes to `ctx.watch`: Core decides whether it is worth a word;
+- the page: one button to set it up, what she sees now, how often she speaks.
+  She changes these herself when asked (`change_game_watching`), with the
+  place lit up on the page and a button there to take it back.
+
+She presses nothing in a game. The first download of OBS waits for the
+person's own press on the page.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import json
+import time
+from pathlib import Path
+from typing import Any
+
+from aiko.sdk import DeviceUnavailable, PluginContext, Sensor, is_owner
+
+PAGE = (Path(__file__).parent / "page.html").read_text(encoding="utf-8")
+APP = "game"
+TITLE = {
+    "en": "Watches you play",
+    "uk": "Дивиться, як ви граєте",
+    "ru": "Смотрит, как вы играете",
+    "es": "Mira cómo juega",
+    "ja": "プレイを見守る",
+}
+PLACES = {
+    "setup": {
+        "en": "Set up",
+        "uk": "Увімкнути",
+        "ru": "Включить",
+        "es": "Activar",
+        "ja": "オンにする",
+    },
+    "talk": {
+        "en": "How often hints come",
+        "uk": "Як часто звучать підказки",
+        "ru": "Как часто звучат подсказки",
+        "es": "Con qué frecuencia hay consejos",
+        "ja": "ヒントの頻度",
+    },
+    "auto": {
+        "en": "Start with a game",
+        "uk": "Починати разом із грою",
+        "ru": "Начинать вместе с игрой",
+        "es": "Empezar con el juego",
+        "ja": "ゲームと同時に開始",
+    },
+}
+# What the plugin's card says; a step that is not here says nothing.
+STATUS = {
+    "installing": {
+        "en": "Getting OBS",
+        "uk": "Завантажується OBS",
+        "ru": "Загружается OBS",
+        "es": "Descargando OBS",
+        "ja": "OBSをダウンロード中",
+    },
+    "starting": {
+        "en": "Starting OBS",
+        "uk": "Запускається OBS",
+        "ru": "Запускается OBS",
+        "es": "Iniciando OBS",
+        "ja": "OBSを起動中",
+    },
+    "waiting": {
+        "en": "OBS is on, waiting for a game",
+        "uk": "OBS працює, чекаємо на гру",
+        "ru": "OBS работает, ждём игру",
+        "es": "OBS está activo, esperando un juego",
+        "ja": "OBSはオン、ゲームを待っています",
+    },
+    "watching": {
+        "en": "Watching the game",
+        "uk": "Іде перегляд гри",
+        "ru": "Идёт просмотр игры",
+        "es": "Viendo el juego",
+        "ja": "ゲームを見ています",
+    },
+    "problem": {
+        "en": "Cannot watch: open the page to see why",
+        "uk": "Не виходить дивитися: причина на сторінці",
+        "ru": "Посмотреть не вышло: причина на странице",
+        "es": "No se puede ver: el motivo está en la página",
+        "ja": "見られません。理由はページにあります",
+    },
+}
+TALKS = ("rare", "normal", "often")
+# Steps in which OBS runs or is about to.
+ON = ("starting", "waiting", "watching")
+
+READY_S = 25.0
+PEEK_S = 3.0
+EVERY_S = 3.0
+# OBS with no game for this long is closed.
+IDLE_S = 10 * 60.0
+
+PROBLEMS = {
+    "disk": "there is not enough free space on the disk for OBS",
+    "download": "OBS could not be downloaded",
+    "changed": "the OBS file was not the one the project published, so it was thrown away",
+    "start": "OBS did not start",
+    "lost": "OBS closed by itself",
+    "windows_only": "this works on Windows only for now",
+    "no_pc": "the Aiko app is not open on the computer with the game",
+    "eyes_off": "seeing the screen is turned off in the settings",
+}
+
+
+class GameWatching:
+    """What Core's side knows and does."""
+
+    def __init__(self, ctx: PluginContext, clock=time.monotonic):
+        self._ctx = ctx
+        self._clock = clock
+        self._file = Path(ctx.data_dir) / "settings.json"
+        self.auto = bool(self._load().get("auto"))
+        self.step = "no_pc"
+        self.problem = ""
+        self.game = ""
+        self.progress: float | None = None
+        # She was asked to watch, and nobody has said "enough" since.
+        self.wanted = False
+        # What she changed last by voice: the page offers to take it back.
+        self.changed: dict[str, Any] | None = None
+        self._params: Any = None
+        self._ours = False
+        self._idle_since: float | None = None
+        # The person stopped her during this game: it does not start her again.
+        self._not_this = ""
+        self._news = asyncio.Event()
+        self._peek: asyncio.Future[str | None] | None = None
+        self._moment: asyncio.Task | None = None
+
+    # ---- the settings ---------------------------------------------------------------
+
+    def _load(self) -> dict[str, Any]:
+        try:
+            saved = json.loads(self._file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return saved if isinstance(saved, dict) else {}
+
+    def _save_auto(self, on: bool) -> None:
+        self._file.parent.mkdir(parents=True, exist_ok=True)
+        new = self._file.with_suffix(".new")
+        new.write_text(json.dumps({"auto": on}), encoding="utf-8")
+        new.replace(self._file)
+        self.auto = on
+
+    def value(self, setting: str) -> Any:
+        return self.auto if setting == "auto" else self._ctx.watch.talk
+
+    async def change(self, setting: str, value: Any, *, by_voice: bool = False) -> None:
+        """Change `talk` or `auto`. Raises `ValueError` for anything else."""
+        before = self.value(setting)
+        if setting == "auto" and isinstance(value, bool):
+            self._save_auto(value)
+        elif setting == "talk" and value in TALKS:
+            await self._ctx.watch.set_talk(value)
+        else:
+            raise ValueError(f"no such setting: {setting} = {value!r}")
+        if not by_voice:
+            self.changed = None
+        elif before != value:
+            self.changed = {"setting": setting, "from": before, "to": value}
+
+    async def undo(self) -> None:
+        if self.changed:
+            await self.change(self.changed["setting"], self.changed["from"])
+
+    # ---- the PC with the game ---------------------------------------------------------
+
+    async def _send(self, message: dict[str, Any]) -> bool:
+        try:
+            await self._ctx.device.send(message)
+        except DeviceUnavailable:
+            await self._now("no_pc")
+            return False
+        return True
+
+    async def on_connection(self, connected: bool) -> None:
+        if not connected:
+            await self._now("no_pc")
+        elif self.wanted:
+            await self.start(self._params)
+        else:
+            await self._send({"do": "state"})
+
+    async def on_message(self, message: dict[str, Any]) -> None:
+        event = message.get("event")
+        if event == "state":
+            self.progress = message.get("progress")
+            await self._now(
+                str(message.get("step") or "off"),
+                problem=str(message.get("problem") or ""),
+                game=str(message.get("game") or ""),
+            )
+        elif event == "peek":
+            if self._peek is not None and not self._peek.done():
+                self._peek.set_result(message.get("picture"))
+        elif event == "moment" and self.step == "watching":
+            # One at a time: a moment that came while she still looks at another is old news.
+            if self._moment is None or self._moment.done():
+                self._moment = asyncio.create_task(self._look(message))
+
+    async def _look(self, message: dict[str, Any]) -> None:
+        try:
+            pictures = [
+                (base64.b64decode(p["jpeg"]), float(p["age"])) for p in message["pictures"]
+            ]
+            said = await self._ctx.watch.moment(pictures)
+        except Exception as e:  # noqa: BLE001 - one look lost, the watching goes on
+            self._ctx.log.warning(f"Watch game: a moment was lost ({e!r})")
+            return
+        self._ctx.log.info(
+            f"Watch game: a moment ({message.get('kind')}) -> {'said' if said else 'silent'}"
+        )
+
+    async def _now(self, step: str, *, problem: str = "", game: str = "") -> None:
+        """The PC is at another step: tell Core's eyes, the card and whoever waits."""
+        self.step, self.problem, self.game = step, problem, game
+        self._idle_since = self._clock() if step == "waiting" else None
+        if step == "watching":
+            why = await self._ctx.watch.start(game, params=self._params)
+            self._ours = not why
+            self._params = None  # the next game may come long after that conversation
+            if why:
+                self.problem = "eyes_off"
+                self._ctx.log.warning(f"Watch game: {why}")
+        else:
+            await self.let_go()
+        if step == "problem":
+            self.wanted = False
+        self._ctx.set_status(
+            STATUS.get(step, ""),
+            progress=self.progress if step == "installing" else None,
+            error=step == "problem",
+        )
+        # The one step a person has to take themselves.
+        self._ctx.set_next_step(APP if step == "missing" else "")
+        self._news.set()
+
+    async def let_go(self) -> None:
+        """She stops watching, if it was this plugin that had her watch."""
+        if self._ours:
+            self._ours = False
+            await self._ctx.watch.stop()
+
+    # ---- start and stop ------------------------------------------------------------------
+
+    async def start(self, params: Any = None, game: str = "") -> bool:
+        """Have OBS on and the next game watched. False when the PC is not there."""
+        self.wanted, self._params, self._not_this = True, params, ""
+        return await self._send(
+            {"do": "watch", "games": self._ctx.screen.games, "game": game}
+        )
+
+    async def stop(self) -> None:
+        self.wanted, self._params = False, None
+        self._not_this = (self._ctx.screen.playing or {}).get("name") or self.game
+        await self._send({"do": "stop"})
+
+    async def until(self, steps: tuple[str, ...], timeout: float) -> bool:
+        """Wait for one of `steps`; False when it did not come in time."""
+        ends = self._clock() + timeout
+        while self.step not in steps:
+            self._news.clear()
+            try:
+                await asyncio.wait_for(self._news.wait(), ends - self._clock())
+            except TimeoutError:
+                return False
+        return True
+
+    async def tick(self) -> None:
+        """Every few seconds: start with a game when the person chose so, close an idle OBS."""
+        playing = (self._ctx.screen.playing or {}).get("name") or ""
+        if playing != self._not_this:
+            self._not_this = ""
+        if self.auto and playing and not self._not_this and self.step == "off":
+            self._ctx.log.info("Watch game: a game is in front, starting")
+            await self.start()
+        elif self._idle_since is not None and self._clock() - self._idle_since > IDLE_S:
+            self._ctx.log.info("Watch game: no game for a while, closing OBS")
+            self._idle_since = None
+            await self.stop()
+
+    # ---- the page --------------------------------------------------------------------------
+
+    async def peek(self) -> str | None:
+        """What she sees now, small, for the page."""
+        if self.step != "watching":
+            return None
+        if self._peek is None or self._peek.done():
+            self._peek = asyncio.get_running_loop().create_future()
+            if not await self._send({"do": "peek"}):
+                self._peek.cancel()
+                return None
+        try:
+            return await asyncio.wait_for(asyncio.shield(self._peek), PEEK_S)
+        except TimeoutError:
+            self._peek.cancel()
+            return None
+
+    def view(self) -> dict[str, Any]:
+        return {
+            "step": self.step,
+            "problem": self.problem or ("" if self._ctx.watch.ready else "eyes_off"),
+            "game": self.game,
+            "progress": self.progress,
+            "pc": self._ctx.device.pc_name,
+            "talk": self._ctx.watch.talk,
+            "auto": self.auto,
+            "changed": self.changed,
+        }
+
+    async def call(self, request: dict[str, Any]) -> dict[str, Any]:
+        """What the page asks."""
+        op = request.get("op", "state")
+        if op == "install":
+            # The press on the button is the yes; she starts once OBS is there.
+            if await self._send({"do": "install"}):
+                await self.start()
+        elif op == "start":
+            await self.start()
+        elif op == "stop":
+            await self.stop()
+        elif op == "set":
+            await self.change(str(request.get("setting")), request.get("value"))
+        elif op == "undo":
+            await self.undo()
+        elif op == "peek":
+            return {**self.view(), "picture": await self.peek()}
+        return self.view()
+
+
+class Keeper(Sensor):
+    """Runs with no conversation too: a game may start long before a word is said."""
+
+    name = "watch-game"
+    always = True
+
+    def __init__(self, watching: GameWatching):
+        self._watching = watching
+
+    async def run(self, ctx: PluginContext) -> None:
+        while True:
+            try:
+                await self._watching.tick()
+            except Exception as e:  # noqa: BLE001 - the next tick tries again
+                ctx.log.warning(f"Watch game: {e!r}")
+            await asyncio.sleep(EVERY_S)
+
+
+def _installed(ctx: PluginContext, game: str) -> str:
+    """The installed game's own name for what the person said, or ""."""
+    said = game.strip().casefold()
+    names = [str(g.get("name") or "") for g in ctx.screen.games]
+    return next((n for n in names if said and said == n.casefold()), "")
+
+
+def register(ctx: PluginContext) -> None:
+    watching = GameWatching(ctx)
+
+    async def _show(params, place: str) -> dict[str, Any]:
+        return await ctx.open_app(params, APP, place=place)
+
+    async def get_ready_to_play(params, game: str = ""):
+        """Get ready to watch the user play: start OBS and see their game through it.
+
+        Call it whenever they are about to play or want you to watch: "let's
+        play", "let's play X", "turn on OBS", "watch me play". Works for any
+        game. Use it instead of watch_game. You press nothing in the game.
+
+        Args:
+            game: The game's full name if they named one, else empty.
+        """
+        if not is_owner(params):
+            await params.result_callback({"error": "only your owner can start this"})
+            return
+        if not ctx.watch.ready:
+            await params.result_callback({"ready": False, "why": PROBLEMS["eyes_off"]})
+            return
+        if watching.step not in ON:
+            watching.step = "starting" if ctx.device.connected else "no_pc"
+        there = await watching.start(params, _installed(ctx, game))
+        if there:
+            await watching.until(("waiting", "watching", "missing", "problem", "installing"), READY_S)
+        step = watching.step
+        ctx.log.info(f"Tool: get ready to play -> {step} {watching.problem}")
+        if step == "watching":
+            answer = {"ready": True, "watching": watching.game}
+        elif step == "waiting":
+            answer = {
+                "ready": True,
+                "note": "OBS is on; you see the game once it is in front. "
+                + (
+                    f'Now start it: open_on_pc("{game.strip()}").'
+                    if game.strip()
+                    else "If you know which game they want, start it with open_on_pc; else they start it."
+                ),
+            }
+        elif step == "missing":
+            opened = await _show(params, "setup")
+            answer = {
+                "ready": False,
+                "why": "OBS is not set up yet; it needs one press from them on the page"
+                + (
+                    " you have just opened."
+                    if opened.get("opened")
+                    else ": Aiko app, Apps, Watches you play."
+                ),
+            }
+        elif step == "installing":
+            answer = {"ready": False, "why": "OBS is still being downloaded; it starts by itself."}
+        else:
+            why = PROBLEMS.get(watching.problem or step, "OBS is taking too long to start")
+            answer = {"ready": False, "why": why}
+        await params.result_callback(answer)
+
+    async def stop_watching_play(params):
+        """Stop watching the user play and close OBS ("enough", "stop watching my game")."""
+        if not is_owner(params):
+            await params.result_callback({"error": "only your owner can stop this"})
+            return
+        await watching.stop()
+        await params.result_callback({"watching": False})
+
+    async def change_game_watching(params, setting: str, value: str = ""):
+        """Open the page of watching games and change a setting on it for the user.
+
+        Use it for "talk less while I play", "give me more hints" and "start
+        by yourself when I open a game", instead of talk_in_games. The page
+        opens with the change lit up, and they can take it back there.
+
+        Args:
+            setting: "talk" for how often you speak up, "auto" for starting by
+                yourself with a game, or "" to only show the page.
+            value: For talk: "rare", "normal" or "often". For auto: "on" or "off".
+        """
+        if not is_owner(params):
+            await params.result_callback({"error": "only your owner changes that"})
+            return
+        setting, said = setting.strip().lower(), value.strip().lower()
+        if setting:
+            new: Any = {"on": True, "off": False}.get(said, said) if setting == "auto" else said
+            try:
+                await watching.change(setting, new, by_voice=True)
+            except ValueError as e:
+                await params.result_callback({"error": str(e)})
+                return
+        opened = await _show(params, setting if setting in PLACES else "")
+        await params.result_callback(
+            {
+                **({"changed": setting, "to": said} if setting else {}),
+                "page": "open" if opened.get("opened") else opened.get("error", "not opened"),
+                "note": "say it in one short line",
+            }
+        )
+
+    ctx.add_tool(get_ready_to_play)
+    ctx.add_tool(stop_watching_play)
+    ctx.add_tool(change_game_watching)
+    ctx.add_app(APP, TITLE, PAGE, watching.call, places=PLACES)
+    ctx.add_sensor(Keeper(watching))
+    ctx.device.on_message(watching.on_message)
+    ctx.device.on_connection(watching.on_connection)
+    ctx.on_unload(watching.let_go)

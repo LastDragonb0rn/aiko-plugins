@@ -1,0 +1,309 @@
+"""«Watches you play», its part in Core: the voice, the page, the moments (cases WG*).
+
+The PC with the game and Core's eyes are made up here. Run with::
+
+    cd <aiko>/server && PYTHONPATH=. uv run pytest <aiko-plugins>/official/watch-game
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import importlib
+import json
+import re
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from aiko.sdk import DeviceUnavailable, PluginConfig, PluginContext
+from aiko.sdk.watching import GameWatch
+
+PLUGIN = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PLUGIN / "server"))
+plugin = importlib.import_module("watch_game")
+
+GAMES = [{"name": "Made-up Quest", "folder": "D:\\Games\\Quest"}]
+
+
+class Pc:
+    """The part on the gaming PC: answers `watch` with the steps it is given."""
+
+    def __init__(self, *steps):
+        self.connected, self.pc_name, self.got = True, "GAMING-PC", []
+        self.steps = list(steps)
+        self.listener = self.connection = None
+
+    def on_message(self, listener):
+        self.listener = listener
+
+    def on_connection(self, listener):
+        self.connection = listener
+
+    async def send(self, message):
+        if not self.connected:
+            raise DeviceUnavailable("not there")
+        self.got.append(message)
+        if message["do"] == "watch":
+            for step in self.steps:
+                await self.says(**step)
+        elif message["do"] == "stop":
+            await self.says(step="off")
+        elif message["do"] == "peek":
+            await self.listener({"event": "peek", "picture": "cGlj"})
+
+    async def says(self, step, **more):
+        await self.listener({"event": "state", "step": step, **more})
+
+
+class Eyes:
+    """Core's side of `ctx.watch`."""
+
+    def __init__(self):
+        self.ready, self.game, self.talk = True, "", "normal"
+        self.moments, self.params = [], []
+
+    async def set_talk(self, talk):
+        self.talk = talk
+        return talk
+
+    async def start(self, game, params):
+        self.game = game
+        self.params.append(params)
+        return "" if self.ready else "her eyes are off"
+
+    async def stop(self):
+        self.game = ""
+
+    async def moment(self, pictures):
+        self.moments.append(pictures)
+        return True
+
+
+@pytest.fixture
+def made(monkeypatch):
+    def make(*steps, owner=True):
+        pc, eyes = Pc(*steps), Eyes()
+        screen = SimpleNamespace(games=GAMES, playing=None)
+        opened = []
+
+        async def open_app(_plugin, _params, app, place, _words):
+            opened.append((app, place))
+            return {"opened": True}
+
+        services = SimpleNamespace(
+            device=lambda _id: pc,
+            screen=lambda _id: screen,
+            watch=lambda _id: GameWatch(eyes),
+            open_app=open_app,
+        )
+        ctx = PluginContext(
+            plugin_id="watch-game",
+            config=PluginConfig(),
+            permissions={"screen": ["look", "source", "watch"], "device": ["programs"]},
+            _services=services,
+        )
+        monkeypatch.setattr(plugin, "is_owner", lambda _params: owner)
+        plugin.register(ctx)
+        watching = ctx.sensors[0]._watching
+        return SimpleNamespace(
+            ctx=ctx, pc=pc, eyes=eyes, screen=screen, opened=opened, watching=watching
+        )
+
+    return make
+
+
+async def use(made_one, name, **arguments):
+    tool = next(t for t in made_one.ctx.tools if t.__name__ == name)
+    answers = []
+
+    async def result(answer):
+        answers.append(answer)
+
+    params = SimpleNamespace(result_callback=result)
+    await tool(params, **arguments)
+    return answers[0]
+
+
+# ---- «let's play» ---------------------------------------------------------------------
+
+
+async def test_lets_play_starts_obs_and_then_the_game_named(made):
+    it = made({"step": "starting"}, {"step": "waiting"})
+    answer = await use(it, "get_ready_to_play", game="made-up quest")
+    assert answer["ready"] and 'open_on_pc("made-up quest")' in answer["note"]
+    assert it.pc.got == [{"do": "watch", "games": GAMES, "game": "Made-up Quest"}]
+    await it.pc.says(step="watching", game="Made-up Quest")
+    assert it.eyes.game == "Made-up Quest" and it.eyes.params[0] is not None
+
+
+async def test_any_game_will_do(made):
+    """A name that is not on the list must not keep her from watching what is opened."""
+    it = made({"step": "waiting"})
+    assert (await use(it, "get_ready_to_play", game="Some Unknown Game"))["ready"]
+    assert it.pc.got[-1]["game"] == ""
+    assert (await use(it, "get_ready_to_play"))["ready"]
+
+
+async def test_the_first_time_waits_for_the_persons_press(made):
+    it = made({"step": "missing"})
+    answer = await use(it, "get_ready_to_play")
+    assert answer["ready"] is False and "press" in answer["why"]
+    assert it.opened == [("game", "setup")] and it.ctx.next_step == "game"
+    assert {"do": "install"} not in it.pc.got
+    await it.watching.call({"op": "install"})
+    assert it.pc.got[-2:] == [{"do": "install"}, {"do": "watch", "games": GAMES, "game": ""}]
+    await it.pc.says(step="off")
+    assert it.ctx.next_step == ""
+
+
+async def test_she_says_why_it_did_not_work(made, monkeypatch):
+    it = made({"step": "problem", "problem": "start"})
+    assert (await use(it, "get_ready_to_play"))["why"] == "OBS did not start"
+    assert it.ctx.status.error is True
+    it.pc.connected = False
+    assert "app is not open" in (await use(it, "get_ready_to_play"))["why"]
+    monkeypatch.setattr(plugin, "READY_S", 0.02)
+    slow = made()
+    assert "too long" in (await use(slow, "get_ready_to_play"))["why"]
+    slow.eyes.ready = False
+    assert "turned off" in (await use(slow, "get_ready_to_play"))["why"]
+
+
+async def test_nobody_but_the_owner(made):
+    it = made({"step": "waiting"}, owner=False)
+    for name, arguments in (
+        ("get_ready_to_play", {}),
+        ("stop_watching_play", {}),
+        ("change_game_watching", {"setting": "auto", "value": "on"}),
+    ):
+        assert "owner" in (await use(it, name, **arguments))["error"]
+    assert it.pc.got == [] and it.watching.auto is False
+
+
+# ---- moments ----------------------------------------------------------------------------
+
+
+def moment():
+    jpeg = base64.b64encode(b"picture").decode()
+    return {"event": "moment", "kind": "calm", "pictures": [{"age": 1.0, "jpeg": jpeg}]}
+
+
+async def test_a_moment_goes_to_her_eyes_only_while_she_watches(made):
+    it = made({"step": "waiting"})
+    await it.pc.listener(moment())
+    await it.pc.says(step="watching", game="Hades")
+    await it.pc.listener(moment())
+    await it.pc.listener(moment())  # she still looks at the one before
+    await asyncio.sleep(0.01)
+    assert it.eyes.moments == [[(b"picture", 1.0)]]
+    await it.pc.listener({"event": "moment", "pictures": [{"age": 0}]})  # broken: logged
+    await asyncio.sleep(0.01)
+    assert len(it.eyes.moments) == 1
+
+
+async def test_the_pc_gone_and_back(made):
+    it = made({"step": "watching", "game": "Hades"})
+    await use(it, "get_ready_to_play")
+    it.pc.connected = False
+    await it.pc.connection(False)
+    assert it.eyes.game == "" and it.watching.step == "no_pc"
+    it.pc.connected = True
+    await it.pc.connection(True)
+    assert it.eyes.game == "Hades"
+    assert (await use(it, "stop_watching_play")) == {"watching": False}
+    await it.pc.connection(True)  # nobody wants it now: it only asks how things are
+    assert it.pc.got[-1] == {"do": "state"}
+
+
+async def test_what_core_watches_by_itself_is_left_alone(made):
+    it = made()
+    it.eyes.game = "WARNO"
+    await it.pc.says(step="off")
+    assert it.eyes.game == "WARNO"
+
+
+# ---- by itself --------------------------------------------------------------------------
+
+
+async def test_it_starts_with_a_game_only_when_chosen_and_not_after_enough(made):
+    it = made({"step": "watching", "game": "Made-up Quest"})
+    await it.pc.says(step="off")
+    it.screen.playing = GAMES[0]
+    await it.watching.tick()
+    assert it.pc.got == []
+    await it.watching.call({"op": "set", "setting": "auto", "value": True})
+    await it.watching.tick()
+    assert it.watching.step == "watching"
+    await it.watching.call({"op": "stop"})
+    before = len(it.pc.got)
+    await it.watching.tick()
+    assert len(it.pc.got) == before  # «enough» holds for this game
+    it.screen.playing = None
+    await it.watching.tick()
+    it.screen.playing = GAMES[0]
+    await it.watching.tick()
+    assert it.watching.step == "watching"
+
+
+async def test_obs_with_no_game_for_long_is_closed(made):
+    it = made({"step": "waiting"})
+    now = [0.0]
+    it.watching._clock = lambda: now[0]
+    await it.watching.start()
+    now[0] = plugin.IDLE_S - 1
+    await it.watching.tick()
+    assert it.watching.step == "waiting"
+    now[0] = plugin.IDLE_S + 1
+    await it.watching.tick()
+    assert it.pc.got[-1] == {"do": "stop"} and it.watching.step == "off"
+
+
+# ---- settings, by voice and on the page -----------------------------------------------------
+
+
+async def test_a_change_by_voice_lights_up_and_can_be_taken_back(made):
+    it = made()
+    answer = await use(it, "change_game_watching", setting="talk", value="rare")
+    assert answer["changed"] == "talk" and it.opened == [("game", "talk")]
+    assert it.eyes.talk == "rare"
+    assert (await it.watching.call({"op": "state"}))["changed"] == {
+        "setting": "talk",
+        "from": "normal",
+        "to": "rare",
+    }
+    view = await it.watching.call({"op": "undo"})
+    assert view["talk"] == "normal" and view["changed"] is None
+    await use(it, "change_game_watching", setting="auto", value="on")
+    assert json.loads((it.ctx.data_dir / "settings.json").read_text()) == {"auto": True}
+    assert made().watching.auto is True  # after a restart too
+
+
+@pytest.mark.parametrize("setting, value", [("auto", "maybe"), ("talk", "never"), ("x", "on")])
+async def test_a_setting_that_does_not_exist_changes_nothing(made, setting, value):
+    it = made()
+    answer = await use(it, "change_game_watching", setting=setting, value=value)
+    assert "error" in answer and it.opened == []
+
+
+async def test_the_page_shows_what_she_sees(made):
+    it = made({"step": "watching", "game": "Hades"})
+    assert "picture" not in await it.watching.call({"op": "state"})
+    assert (await it.watching.call({"op": "peek"}))["picture"] is None
+    await it.watching.call({"op": "start"})
+    view = await it.watching.call({"op": "peek"})
+    assert (view["picture"], view["game"], view["pc"]) == ("cGlj", "Hades", "GAMING-PC")
+
+
+def test_the_page_has_every_word_in_five_languages_and_every_place():
+    blocks = re.findall(r"\n    (en|uk|ru|es|ja): \{(.*?)\n    \},", plugin.PAGE, re.DOTALL)
+    keys = {lang: set(re.findall(r"(\w+): '", body)) for lang, body in blocks}
+    assert set(keys) == {"en", "uk", "ru", "es", "ja"}
+    assert all(k == keys["en"] for k in keys.values())
+    problems = {"start_" if p == "start" else p for p in plugin.PROBLEMS}
+    assert problems <= keys["en"]
+    for place in plugin.PLACES:
+        assert f'data-aiko="{place}"' in plugin.PAGE
+    for words in (*plugin.STATUS.values(), *plugin.PLACES.values(), plugin.TITLE):
+        assert set(words) == {"en", "uk", "ru", "es", "ja"}

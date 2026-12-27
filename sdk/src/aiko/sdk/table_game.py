@@ -13,6 +13,8 @@ game, so the page side can share one lobby and one relay too:
   `{"name", "gender", "body"}` dict for a friend (read from their own Core
   with `hello`); `leave` gets them up; neither while a game is on;
 - `start`: a seated caller starts a game;
+- `end`: the owner ends a game nobody will finish (`can_end` in `state`), so
+  that somebody else can sit down; nobody wins, and everybody stays seated;
 - `act` (`seat` plus the move): a move for a seat the caller plays;
 - `hello`, `decide`, `news`: asked by a friend's page on the friend's own
   Core (`aiko.home(...)`): who the companion here is, the move she makes at
@@ -258,6 +260,8 @@ class TableGame:
             "mine": sorted(mine),
             "seats": self.table.view(),
             "playing": self.playing,
+            # A game left half-way held the table: a friend could not sit down (case M448).
+            "can_end": self.playing and caller_id(request) == OWNER,
             "view": self.view(mine) if self.on else {},
             "waiting": waiting,
             "legal": {s: legal for s in mine if s in waiting and (legal := self.legal(s))},
@@ -416,10 +420,7 @@ class TableGame:
         if self._left():
             # Everybody got up long ago: a clean table, and the score stays.
             self.table.clear()
-            self.plans = {}
-            self.engine_moved = False
-            self.on = False
-            self.changed()
+            self._stop()
         if op == "hello":
             return {"companion": companion_of(request)}
         if op == "decide":
@@ -442,6 +443,12 @@ class TableGame:
             self.changed()
         elif op == "start":
             return await self._start(request)
+        elif op == "end":
+            if caller_id(request) != OWNER:
+                return {**self.state(request), "error": "only the host ends a game"}
+            if self.playing:
+                self._stop()
+                self.tell(f"The host ended the game of {self.name} half-way: nobody won.", False)
         elif op == "act":
             seat = str(request.get("seat") or "")
             if not self.table.controls(request, seat):
@@ -463,6 +470,13 @@ class TableGame:
                 await self._play_her()
                 return answer
         return self.state(request)
+
+    def _stop(self) -> None:
+        """The game is over with no result: nothing is recorded, the seats stay."""
+        self.plans = {}
+        self.engine_moved = False
+        self.on = False
+        self.changed()
 
     async def _start(self, request: dict) -> dict:
         if caller_id(request) not in self.table.ids():

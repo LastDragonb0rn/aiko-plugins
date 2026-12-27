@@ -1,0 +1,23 @@
+# An official plugin of the Aiko plugin registry (LastDragonb0rn/aiko-plugins).
+
+[plugin]
+id = "watch-game"
+name = "Watches you play"
+version = "1.0.0"
+author = "aiko"
+description = "{She|He} sees your game as a stream through OBS and speaks up when it helps. Say «let's play»: OBS starts by itself, for any game. Nothing is pressed in the game."
+aiko_api = ">=1.30,<2.0"
+kind = "code"
+experimental = true
+
+[entry]
+server = "watch_game:register"
+# On the PC with the game: a copy of OBS of its own, and the game's picture.
+device = "watch_game_device:register"
+
+[permissions]
+screen = ["look", "source", "watch"]
+device = ["programs", "downloads"]
+# OBS Studio comes from the project's own releases; OBS itself asks obsproject.com
+# for its list of services when it starts.
+network = ["github.com", "release-assets.githubusercontent.com", "obsproject.com"]
