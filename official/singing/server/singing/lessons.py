@@ -70,6 +70,15 @@ STOPPED = {
 }
 
 
+def left(gone: float, spent: float, done: float) -> int | None:
+    """Seconds to the end: `gone` of the work took `spent`, since the first word of it.
+
+    Counted from that word: before it the models load for a minute or two, and a
+    song with 15 minutes to go was promised 45 (home PC, 2026-12-27, SG21).
+    """
+    return round(spent / gone * (1 - done)) if gone > 0.03 else None
+
+
 class Lessons:
     def __init__(self, ctx: PluginContext):
         self.ctx = ctx
@@ -400,6 +409,7 @@ class Lessons:
             "--threads", str(threads),
         ]  # fmt: skip
         began, first, problem = time.monotonic(), None, "failed"
+        first_at = began
         song["done"] = 0.0
         self.show()
         with (work / "studio.log").open("ab") as log:
@@ -422,11 +432,10 @@ class Lessons:
                     elif "done" in said:
                         song["done"] = float(said["done"])
                         # The first word already holds the steps kept from before a restart.
-                        first = song["done"] if first is None else first
-                        gone = song["done"] - first
-                        if gone > 0.03:
-                            spent = time.monotonic() - began
-                            song["left_s"] = round(spent / gone * (1 - song["done"]))
+                        if first is None:
+                            first, first_at = song["done"], time.monotonic()
+                        spent = time.monotonic() - first_at
+                        song["left_s"] = left(song["done"] - first, spent, song["done"])
                         self.show()
                     elif "device" in said:
                         self.ctx.log.info(

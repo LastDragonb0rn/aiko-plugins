@@ -134,15 +134,29 @@ def split(source, models: Path, device: str):
 
 
 class _Counter:
-    """Stands in for tqdm in the singing model: its loop over the pieces is the progress."""
+    """How far the singing is: stands in for tqdm in the model's loop over the pieces.
+
+    A piece is up to 30 seconds of the song and takes ten minutes on a processor, so
+    the steps inside it count too: `step` is a hook on the network each step runs
+    twice. A song shorter than that has one piece and no loop.
+    """
+
+    piece, pieces, runs = 0, 1, 0
 
     def __init__(self, items, **_):
         self.items = list(items)
+        _Counter.pieces = len(self.items)
 
     def __iter__(self):
         for number, item in enumerate(self.items):
+            _Counter.piece, _Counter.runs = number, 0
             yield item
             progress("sing", (number + 1) / len(self.items))
+
+    @classmethod
+    def step(cls, *_) -> None:
+        cls.runs += 1
+        progress("sing", (cls.piece + min(1.0, cls.runs / (2 * STEPS))) / cls.pieces)
 
 
 def sing(voices: Path, prompt: Path, models: Path, source: Path, device: str):
@@ -184,6 +198,7 @@ def sing(voices: Path, prompt: Path, models: Path, source: Path, device: str):
         model.whisper_encoder.model.float()
     model.eval().to(device)
     soulxsinger_svc.tqdm = _Counter
+    model.cfm_decoder.model.diff_estimator.register_forward_hook(_Counter.step)
     torch.manual_seed(1)
     with torch.inference_mode():
         out, _ = model.infer(
