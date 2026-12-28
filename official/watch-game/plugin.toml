@@ -3,7 +3,7 @@
 [plugin]
 id = "watch-game"
 name = "Watches you play"
-version = "1.0.2"
+version = "1.0.3"
 author = "aiko"
 description = "{She|He} sees your game as a stream through OBS and speaks up when it helps. Say «let's play»: OBS starts by itself, for any game. Nothing is pressed in the game."
 aiko_api = ">=1.30,<2.0"

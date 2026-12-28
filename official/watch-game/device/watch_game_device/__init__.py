@@ -156,7 +156,11 @@ class Watch:
         if do == "state":
             await self.ctx.send(self.state())
         elif do == "install":
-            self.install()
+            if obs_module.installed(self.ctx.data_dir):
+                # It may be running from that very folder: replacing it would break it.
+                await self.ctx.send(self.state())
+            else:
+                self.install()
         elif do == "watch":
             self.games = [g for g in message.get("games") or [] if isinstance(g, dict)]
             self.wanted = str(message.get("game") or "")

@@ -23,3 +23,4 @@ and, where code can check it, a failing test in `tests/` first.
 | WG13 | A game with no place in the taskbar | Open a borderless game that Alt+Tab does not list, in front | After about ten seconds she sees it, taken as its screen, and only while it is in front | Windows PC | safe |
 | WG14 | Not allowed to see | On a new Core (seeing the screen is off) open the page | It says so first and where to allow it; the button there is enough, no settings file | PC, phone | SANDBOX ONLY |
 | WG15 | Enough means enough | After «that is enough» use the computer for five minutes | She does not look at the screen or talk about it, unless she was asked to watch the screen before the game | Windows PC | safe |
+| WG16 | Install when OBS is there already | With OBS fetched and a game watched, ask for the install again (two devices with the page open) | Nothing is fetched, she goes on watching, no problem on the page | Windows PC | SANDBOX ONLY |
