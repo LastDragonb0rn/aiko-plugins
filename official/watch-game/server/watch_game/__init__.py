@@ -379,9 +379,12 @@ def register(ctx: PluginContext) -> None:
     async def get_ready_to_play(params, game: str = ""):
         """Get ready to watch the user play: start OBS and see their game through it.
 
-        Call it whenever they are about to play or want you to watch: "let's
-        play", "let's play X", "turn on OBS", "watch me play". Works for any
-        game. Use it instead of watch_game. You press nothing in the game.
+        Call it at once, before a word, whenever they are off to play or want
+        you to watch: "пойдём играть", "погнали играть", "пошли в X", "я сел
+        играть", "включи OBS", "смотри, как я играю", "let's play". They mean a
+        game on their computer, any game: do not ask which one, and neither
+        offer nor start games of your own (party_games, cities, cards). Use it
+        instead of watch_game. You press nothing in the game.
 
         Args:
             game: The game's full name if they named one, else empty.
@@ -441,7 +444,8 @@ def register(ctx: PluginContext) -> None:
         """Open the page of watching games and change a setting on it for the user.
 
         Use it for "talk less while I play", "give me more hints" and "start
-        by yourself when I open a game", instead of talk_in_games. The page
+        by yourself when I open a game" («подсказывай почаще», «пореже»), always
+        instead of talk_in_games. The page
         opens with the change lit up, and they can take it back there.
 
         Args:

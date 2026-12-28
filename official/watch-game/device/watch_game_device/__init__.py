@@ -50,6 +50,8 @@ PEEK_W = 480
 AGES_S = (6.0, 3.0, 1.0)
 # A window black for this long is not to be had as a window: its screen is taken.
 BLACK_S = 3.0
+# So is one that OBS does not list for this long.
+UNLISTED_S = 10.0
 BLACK = 6
 # A picture asked for by her own look must come within this.
 LOOK_S = 2.0
@@ -245,15 +247,24 @@ class Watch:
         await self.obs.start()
         await self.source.show()
         await self.say("waiting")
+        not_listed: tuple[int, float] | None = None
         while True:
             window, name = await self._next_game()
+            # OBS does not list a window that is only just opening, and never
+            # one that has no place in the taskbar: such a game's screen is taken.
+            if not_listed is None or not_listed[0] != window.handle:
+                not_listed = window.handle, time.monotonic()
+            by_screen = time.monotonic() - not_listed[1] > UNLISTED_S
             try:
-                await self._take(window, by_screen=False)
+                await self._take(window, by_screen=by_screen)
             except ObsError as e:
                 if e.code != "no_window":
                     raise
-                await asyncio.sleep(FIND_S)  # a window that is only just opening
+                await asyncio.sleep(FIND_S)
                 continue
+            not_listed = None
+            if by_screen:
+                self.ctx.log.info("Watch game: OBS does not list its window, taking its screen")
             self.game = name
             await self.say("watching")
             self.ctx.log.info(f"Watch game: watching {window.app}")
