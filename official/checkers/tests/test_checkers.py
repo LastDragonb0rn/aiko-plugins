@@ -654,3 +654,17 @@ def test_she_says_her_plan_with_her_move():
     assert checkers.news_delay(walk=True, planned=True) <= checkers.SHOW_S[True] - checkers.LEAD_S
     assert checkers.news_delay(walk=True, planned=False) == checkers.SHOW_S[True]
     assert checkers.news_delay(walk=False, planned=True) == 0.0
+
+
+def test_the_tile_speaks_the_apps_languages(monkeypatch):
+    """aisuka D311: the tile said «her move» in every language."""
+    monkeypatch.setattr(checkers, "_ctx", None)
+    start("white")
+    tile = asyncio.run(checkers.checkers_tile())
+    assert tile["value"] in ("your move", "opponent's move")
+    assert tile["words"]["uk"]["value"] in ("ваш хід", "хід суперника")
+    for result, key in (("she won (the person resigned)", "lost"), ("the person won", "won"), ("draw", "draw")):
+        checkers._state["result"] = result
+        tile = asyncio.run(checkers.checkers_tile())
+        assert tile["words"]["ru"]["value"] == checkers._TILE_WORDS["ru"][key]
+    checkers._state["result"] = None

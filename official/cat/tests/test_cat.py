@@ -50,3 +50,16 @@ def test_the_tools_say_it_is_her_own_cat_not_the_persons_pet():
     assert "never call it about a person's real pet" in " ".join(
         inspect.getdoc(cat.cat_status).lower().split()
     )
+
+
+def test_the_tile_speaks_the_apps_languages(tmp_path, monkeypatch):
+    """aisuka D311: the tile said «content · (no name yet)» in every language."""
+    import asyncio
+
+    monkeypatch.setenv("AIKO_HOME", str(tmp_path))
+    tile = asyncio.run(cat.cat_tile())
+    assert set(tile["words"]) == {"en", "uk", "ru", "es", "ja"}
+    assert tile["words"]["uk"]["caption"] == "голод 20 · нудьга 20"
+    assert tile["value"] == tile["words"]["en"]["value"] and "no name" not in tile["caption"]
+    keys = [set(said) for said in cat._TILE_WORDS.values()]
+    assert all(k == keys[0] for k in keys)
