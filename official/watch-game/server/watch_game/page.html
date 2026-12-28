@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
+  html { scrollbar-color: var(--line) transparent; scrollbar-width: thin; }
   body { margin: 0 auto; padding: 16px; font: 15px/1.45 system-ui, sans-serif; background: var(--ground); color: var(--text); max-width: 640px; box-sizing: border-box; }
   h2 { font-size: 16px; margin: 0 0 6px; }
   p { margin: 6px 0; }
@@ -73,6 +74,7 @@
       windows_only: 'This works on Windows only for now.',
       no_pc: 'No computer with the game', no_pcText: 'Open the Aiko app on the computer you play on.',
       eyes_off: 'Seeing the screen is turned off in the settings, so there will be no hints.',
+      eyes_offTitle: 'Seeing the screen is off', eyes_offText: 'Open Settings → Games and videos in Aiko and press “Allow seeing the screen”. Then come back here.',
       talkTitle: 'How often hints come', rare: 'Rarely', normal: 'Normally', often: 'Often',
       rareHint: 'Only the most important, at most once in three minutes.', normalHint: 'What helps, at most once a minute.', oftenHint: 'More hints, at most twice a minute.', commentaryHint: 'Now: comments on the game. Choose a level to get hints instead.',
       auto: 'Start by itself when a game opens', on: 'on', off_: 'off',
@@ -96,6 +98,7 @@
       windows_only: 'Поки що працює лише у Windows.',
       no_pc: 'Немає комп’ютера з грою', no_pcText: 'Відкрийте застосунок Aiko на комп’ютері, на якому граєте.',
       eyes_off: 'Перегляд екрана вимкнено в налаштуваннях, тому підказок не буде.',
+      eyes_offTitle: 'Перегляд екрана вимкнено', eyes_offText: 'Відкрийте в Aiko «Налаштування → Ігри та відео» й натисніть «Дозволити бачити екран». Потім поверніться сюди.',
       talkTitle: 'Як часто звучать підказки', rare: 'Рідко', normal: 'Звичайно', often: 'Часто',
       rareHint: 'Лише найважливіше, не частіше ніж раз на три хвилини.', normalHint: 'Те, що допоможе, не частіше ніж раз на хвилину.', oftenHint: 'Більше підказок, до двох на хвилину.', commentaryHint: 'Зараз: коментарі до гри. Виберіть рівень, щоб отримувати підказки.',
       auto: 'Починати, коли відкривається гра', on: 'увімкнено', off_: 'вимкнено',
@@ -119,6 +122,7 @@
       windows_only: 'Пока работает только в Windows.',
       no_pc: 'Нет компьютера с игрой', no_pcText: 'Откройте приложение Aiko на компьютере, на котором играете.',
       eyes_off: 'Просмотр экрана выключен в настройках, поэтому подсказок не будет.',
+      eyes_offTitle: 'Просмотр экрана выключен', eyes_offText: 'Откройте в Aiko «Настройки → Игры и видео» и нажмите «Разрешить видеть экран». Потом вернитесь сюда.',
       talkTitle: 'Как часто звучат подсказки', rare: 'Редко', normal: 'Обычно', often: 'Часто',
       rareHint: 'Только самое важное, не чаще раза в три минуты.', normalHint: 'То, что поможет, не чаще раза в минуту.', oftenHint: 'Больше подсказок, до двух в минуту.', commentaryHint: 'Сейчас: комментарии к игре. Выберите уровень, чтобы получать подсказки.',
       auto: 'Начинать, когда открывается игра', on: 'включено', off_: 'выключено',
@@ -142,6 +146,7 @@
       windows_only: 'Por ahora solo funciona en Windows.',
       no_pc: 'No hay ordenador con el juego', no_pcText: 'Abra la app de Aiko en el ordenador en el que juega.',
       eyes_off: 'Ver la pantalla está desactivado en los ajustes, así que no habrá consejos.',
+      eyes_offTitle: 'Ver la pantalla está desactivado', eyes_offText: 'Abra «Ajustes → Juegos y vídeos» en Aiko y pulse «Permitir ver la pantalla». Después vuelva aquí.',
       talkTitle: 'Con qué frecuencia hay consejos', rare: 'Rara vez', normal: 'Normal', often: 'A menudo',
       rareHint: 'Solo lo más importante, como mucho una vez cada tres minutos.', normalHint: 'Lo que ayuda, como mucho una vez por minuto.', oftenHint: 'Más consejos, hasta dos por minuto.', commentaryHint: 'Ahora: comentarios sobre el juego. Elija un nivel para recibir consejos.',
       auto: 'Empezar al abrir un juego', on: 'activado', off_: 'desactivado',
@@ -165,6 +170,7 @@
       windows_only: '今のところ Windows でのみ使えます。',
       no_pc: 'ゲームをするパソコンがありません', no_pcText: 'ゲームをするパソコンで Aiko アプリを開いてください。',
       eyes_off: '設定で画面を見る機能がオフのため、ヒントは出ません。',
+      eyes_offTitle: '画面を見る機能がオフです', eyes_offText: 'Aiko の「設定 → ゲームと動画」を開き、「画面を見ることを許可」を押してから、ここに戻ってください。',
       talkTitle: 'ヒントの頻度', rare: '少なめ', normal: 'ふつう', often: '多め',
       rareHint: '本当に大事なことだけ、3分に1回までです。', normalHint: '役立つことを、1分に1回までです。', oftenHint: 'ヒントを増やし、1分に2回までです。', commentaryHint: '今はゲームの実況です。頻度を選ぶとヒントに切り替わります。',
       auto: 'ゲームを開いたら自動で始める', on: 'オン', off_: 'オフ',
@@ -222,6 +228,8 @@
 
   // [title, text, button's words, what it does]
   function words(s) {
+    // Nothing else helps while she may not see the screen at all.
+    if (s.problem === 'eyes_off' && s.step !== 'watching') return [t.eyes_offTitle, t.eyes_offText];
     switch (s.step) {
       case 'missing': return [t.setup, t.setupText, t.install, 'install'];
       case 'installing': return [t.installing, t.installingText];
@@ -264,14 +272,14 @@
       show('blank', !s.picture);
     }
     const black = watching && blankSince && Date.now() - blankSince > 5000;
-    const hint = s.problem === 'eyes_off' ? t.eyes_off : s.step === 'missing' ? t.setupHint : black ? t.black : '';
+    const hint = s.problem === 'eyes_off' && watching ? t.eyes_off : s.step === 'missing' ? t.setupHint : black ? t.black : '';
     $('hint').textContent = hint;
     show('hint', !!hint);
 
     for (const b of $('talk').children) b.setAttribute('aria-checked', String(b.dataset.level === s.talk));
     $('talkHint').textContent = t[s.talk + 'Hint'] || '';
     $('auto').setAttribute('aria-checked', String(!!s.auto));
-    show('settings', s.step !== 'missing');
+    show('settings', s.step !== 'missing' && s.problem !== 'eyes_off');
     show('undo', !!s.changed);
     if (s.changed) {
       $('undoTitle').textContent = say(t.changedTo, named(s.changed.setting, s.changed.to));

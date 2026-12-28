@@ -20,3 +20,6 @@ and, where code can check it, a failing test in `tests/` first.
 | WG10 | The cost | Run `testcases/e2e/watch_game/measure.py` (aisuka) | At most 5 % fewer frames a second in window, borderless and full screen | Windows PC | safe |
 | WG11 | From a phone | Open the page on a phone while the PC with the game is on, then off | The same page and buttons; with the PC off it says to open the app there | phone | safe |
 | WG12 | Nobody else | A friend says «let's play» in Discord | She does not start anything on the owner's PC | cloud tests | safe |
+| WG13 | A game with no place in the taskbar | Open a borderless game that Alt+Tab does not list, in front | After about ten seconds she sees it, taken as its screen, and only while it is in front | Windows PC | safe |
+| WG14 | Not allowed to see | On a new Core (seeing the screen is off) open the page | It says so first and where to allow it; the button there is enough, no settings file | PC, phone | SANDBOX ONLY |
+| WG15 | Enough means enough | After «that is enough» use the computer for five minutes | She does not look at the screen or talk about it, unless she was asked to watch the screen before the game | Windows PC | safe |

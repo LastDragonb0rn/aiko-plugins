@@ -396,6 +396,16 @@ async def test_a_black_window_is_taken_as_its_screen_only_while_it_is_in_front(b
         await bench.watch.picture(640)
 
 
+async def test_a_window_obs_does_not_list_is_taken_as_its_screen(bench, monkeypatch):
+    """WG13: such a game was waited for without end, and nobody was told."""
+    monkeypatch.setattr(part, "UNLISTED_S", 0.2)
+    tell(bench.root, windows=["Chat:C:chat.exe"], level=90)
+    await bench.watch.handle({"do": "watch", "games": GAMES})
+    bench.desktop.show(window())
+    await bench.step("watching")
+    assert bench.watch._by_screen and await bench.watch.picture(640)
+
+
 async def test_a_black_picture_is_never_passed_for_the_game(bench):
     tell(bench.root, windows=["Quest:C:quest.exe"], level=0)
     await bench.watch.handle({"do": "watch", "games": GAMES})
