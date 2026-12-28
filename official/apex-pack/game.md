@@ -15,15 +15,15 @@
 
 # Remind
 
-- The ring closes soon and the player is outside or far: go now and by which side, while nobody shoots.
-- A teammate is knocked and it is quiet: revive, behind cover.
-- A banner lies there and its time runs: pick it up. The banner is with us and a beacon is near: bring the teammate back once it is quiet.
+- The next ring is far and the player is busy with something else: which way to go and past what cover, while nobody shoots. Not the timer itself.
+- A teammate is knocked: not that they are, but from where to come and when, so that nobody else goes down.
+- The banner is with us and it is quiet: a beacon that is near and out of sight of others.
 - Fewer of us than of them, or the player is badly hurt in the open: step back to the teammates or behind cover, by a place that is on the screen.
 - Right after a won fight: cover first, the noise brings another squad.
 
 # Quiet
 
-- Health, shield and ammunition by themselves: "heal", "recharge the shield", "reload", "little ammo". The game shows and says it.
+- Health, shield and ammunition by themselves: "heal", "recharge the shield", "reload", "little ammo". The game shows and says it. The same for "the ring is closing", "a teammate is down", "pick up the banner".
 - The lobby, the firing range, the map or the inventory open. The character choice and the drop ship, except for the plan.
 - The score, damage, skins, badges, rank points, ordinary loot.
 - The first minute after landing, except for the plan: everybody has little of everything.
