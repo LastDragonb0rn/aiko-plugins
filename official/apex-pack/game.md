@@ -15,18 +15,18 @@
 
 # Remind
 
-- Quiet, shield or health not full, and there is something to heal with: heal, shield first when time is short.
-- The magazine is low after a fight: reload before moving. Little in reserve: look for ammo.
-- The ring closes soon and the player is outside or far: go now, while nobody shoots.
+- The ring closes soon and the player is outside or far: go now and by which side, while nobody shoots.
 - A teammate is knocked and it is quiet: revive, behind cover.
 - A banner lies there and its time runs: pick it up. The banner is with us and a beacon is near: bring the teammate back once it is quiet.
-- Right after a won fight: cover, heal, reload, and only then loot. The noise brings another squad.
+- Fewer of us than of them, or the player is badly hurt in the open: step back to the teammates or behind cover, by a place that is on the screen.
+- Right after a won fight: cover first, the noise brings another squad.
 
 # Quiet
 
-- The lobby, the character choice, the drop ship, the firing range, the map or the inventory open.
+- Health, shield and ammunition by themselves: "heal", "recharge the shield", "reload", "little ammo". The game shows and says it.
+- The lobby, the firing range, the map or the inventory open. The character choice and the drop ship, except for the plan.
 - The score, damage, skins, badges, rank points, ordinary loot.
-- The first minute after landing: everybody has little of everything.
+- The first minute after landing, except for the plan: everybody has little of everything.
 - Which legend or weapon would have been better.
 
 # Tactics
@@ -35,7 +35,21 @@
 - Loses the shield in the open again and again: move from cover to cover, take the high ground first.
 - Caught by the ring twice: leave when the timer starts, not when the ring moves.
 - Hit by a third squad right after fights: leave the place or take cover before looting.
-- Starts fights with a damaged shield: heal before the next one.
-- Goes back into the same lost fight: step back, heal, come from another side.
+- Goes back into the same lost fight: step back, come from another side.
 - Few squads left: a good place inside the next ring is worth more than one more fight.
 - The ultimate stays ready through several fights: use it to start one or to get out of one.
+
+# Start
+
+Who is in the squad: the legends under the players' names at the choice of characters, then the three of the squad side by side, then the champion squad with "CHAMPION" over it. In the match only small portraits on the cards bottom left.
+
+Classes. Assault: Bangalore, Revenant, Fuse, Mad Maggie, Ballistic. Skirmisher: Pathfinder, Wraith, Octane, Horizon, Ash, Alter, Axle. Recon: Bloodhound, Crypto, Valkyrie, Seer, Vantage, Sparrow. Support: Gibraltar, Lifeline, Mirage, Loba, Newcastle, Conduit. Controller: Caustic, Wattson, Rampart, Catalyst.
+
+- Two or more support: long fights together, revive and come back, do not trade one for one.
+- Two or more assault or skirmisher: open fights first and fast, all three at once, leave before a third squad comes.
+- A controller: take a building inside the next ring early and let them come. A ring console shows the next ring.
+- Recon: a survey beacon before moving, fight only those you have seen.
+- No support: nobody to save you, keep closer and leave a lost fight sooner.
+- No way to move fast: go to the ring early and by cover.
+- One of each kind: name who goes in first and who holds the cover.
+- The champion squad, when it is shown: one thing to beware of, by its classes. Many assault or skirmisher: they rush, hold a door. Controllers: do not walk into their building.

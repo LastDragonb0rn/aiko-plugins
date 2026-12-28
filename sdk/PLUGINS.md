@@ -72,8 +72,8 @@ names = ["Hades"]               # the games it is about, as their store writes t
 
 **Game pack.** A plugin with a `[game]` table brings `game.md`, a text about one
 game for her hints while the person plays it (`companion/game_packs.py`): up to
-four headings, `# Screen`, `# Remind`, `# Quiet`, `# Tactics`, 6,000 characters
-in all. Most packs need no code: `kind = "declarative"`. A text that cannot be
+five headings, `# Screen`, `# Remind`, `# Quiet`, `# Tactics` and, since SDK 1.32,
+`# Start` (how to play by who is in the squad), 6,000 characters in all. Most packs need no code: `kind = "declarative"`. A text that cannot be
 used fails the plugin with the reason on its card. The manual, written for people
 who do not program, is `docs/GAME_PACKS.md` of the aiko-plugins repository.
 
@@ -392,7 +392,14 @@ SDK 1.8 lets a plugin bring an app of its own into the Aiko app:
   `finished()` turns true, when its `outcome()` returns `{seat: outcome}`
   (the default None keeps nothing). The hub shows a person's record at
   `GET /api/hub/games/score?person=<id>` (hers with `?her=1`) and the last
-  games at `/api/hub/games/recent`.
+  games at `/api/hub/games/recent`; the app's Rating tab reads
+  `/api/hub/games/rating` (every side with its score, and the last 300 games).
+- **On which tab of Apps an app stands** follows from what its plugin does:
+  one that friends can join (`guests=True`), that keeps results
+  (`memory = ["games"]`) or that adds a voice game is a game; one that sees the
+  PC's screen (`screen = ["source"]` or `["watch"]`) is a help in games on the
+  PC, on the same Games tab; any other is on the Apps tab. A game added with
+  `ctx.add_game` and no app is listed among the games by voice.
 - **A table survives a Core restart**: a `TableGame` keeps its table (the
   seats, the game, her plans) in `data_dir/table-<game>.pickle` (one file per game) after every change
   and takes it back on its first call after Core starts again, then plays
