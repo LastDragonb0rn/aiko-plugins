@@ -635,16 +635,32 @@ async def checkers_resign(params: FunctionCallParams):
     await params.result_callback(_summary(board))
 
 
+# The tile in the app's languages; an older Core shows the English (D311).
+_TILE_WORDS = {
+    "en": {"hers": "opponent's move", "yours": "your move", "won": "you won", "lost": "you lost", "draw": "draw"},
+    "uk": {"hers": "хід суперника", "yours": "ваш хід", "won": "ви перемогли", "lost": "ви програли", "draw": "нічия"},
+    "ru": {"hers": "ход соперника", "yours": "ваш ход", "won": "вы победили", "lost": "вы проиграли", "draw": "ничья"},
+    "es": {"hers": "mueve el rival", "yours": "le toca a usted", "won": "ha ganado usted", "lost": "ha perdido usted", "draw": "tablas"},
+    "ja": {"hers": "相手の番", "yours": "あなたの番", "won": "あなたの勝ち", "lost": "あなたの負け", "draw": "引き分け"},
+}
+
+
+def _tile_key(board) -> str:
+    """Where the game stands, as a key of `_TILE_WORDS`."""
+    result = _state["result"]
+    if result:
+        return "lost" if result.startswith("she won") else "draw" if result == "draw" else "won"
+    return "hers" if board.white_to_move == _state["her_white"] else "yours"
+
+
 async def checkers_tile() -> dict:
     """The "Checkers" tile: whose move, and the last moves."""
     board = _state["board"]
     if board is None:
         return {"value": "—", "caption": ""}
-    if _state["result"]:
-        value = _state["result"]
-    else:
-        value = "her move" if board.white_to_move == _state["her_white"] else "your move"
-    return {"value": value, "caption": " ".join(board.history[-6:])}
+    key, moves = _tile_key(board), " ".join(board.history[-6:])
+    words = {language: {"value": said[key]} for language, said in _TILE_WORDS.items()}
+    return {**words["en"], "caption": moves, "words": words}
 
 
 TITLE = {"en": "Checkers", "uk": "Шашки", "ru": "Шашки", "es": "Damas", "ja": "チェッカー"}

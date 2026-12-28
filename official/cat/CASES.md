@@ -11,3 +11,4 @@ and, where code can check it, a failing test in `tests/` first.
 | CT1 | Feed and pet | Open the cat, feed, pet | It reacts; hunger and mood bars move | phone | writes the cat's state: sandbox or test then restore |
 | CT2 | Gets hungry | Wait (or fake time in tests) | Hunger grows while away; she may mention it | phone | safe to observe |
 | CT3 | Languages | uk, ru, es, ja | All texts translated | phone | safe |
+| CT4 | The tile in the app's language | App in Ukrainian: "Today" → customize → add "Cat" | «спокійний», «голод 20 · нудьга 20»; no "(no name yet)"; the same in ru, es, ja (aisuka D311, needs a Core that knows `words`) | PC | safe |

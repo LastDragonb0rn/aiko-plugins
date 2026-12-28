@@ -146,14 +146,30 @@ async def name_cat(params: FunctionCallParams, name: str):
     await params.result_callback(view(cat))
 
 
+# The tile in the app's languages; an older Core shows the English (D311).
+_TILE_WORDS = {
+    "en": {"hungry": "hungry", "bored": "bored", "sleepy": "sleepy", "happy": "happy", "content": "content",
+           "hunger": "hunger", "boredom": "boredom"},
+    "uk": {"hungry": "голодний", "bored": "нудьгує", "sleepy": "сонний", "happy": "щасливий", "content": "спокійний",
+           "hunger": "голод", "boredom": "нудьга"},
+    "ru": {"hungry": "голодный", "bored": "скучает", "sleepy": "сонный", "happy": "счастливый", "content": "спокойный",
+           "hunger": "голод", "boredom": "скука"},
+    "es": {"hungry": "con hambre", "bored": "aburrido", "sleepy": "con sueño", "happy": "feliz", "content": "tranquilo",
+           "hunger": "hambre", "boredom": "aburrimiento"},
+    "ja": {"hungry": "おなかすいた", "bored": "たいくつ", "sleepy": "ねむい", "happy": "ごきげん", "content": "のんびり",
+           "hunger": "空腹", "boredom": "退屈"},
+}  # fmt: skip
+
+
 async def cat_tile() -> dict:
-    """The "Cat" tile: its mood big, the numbers under it."""
+    """The "Cat" tile: its mood big, its name and the numbers under it."""
     cat = load()
     shown = view(cat)
-    return {
-        "value": shown["mood"],
-        "caption": f"{shown['name']} · hunger {shown['hunger']} · boredom {shown['boredom']}",
-    }
+    words = {}
+    for language, said in _TILE_WORDS.items():
+        parts = [cat["name"], f"{said['hunger']} {shown['hunger']}", f"{said['boredom']} {shown['boredom']}"]
+        words[language] = {"value": said[shown["mood"]], "caption": " · ".join(p for p in parts if p)}
+    return {**words["en"], "words": words}
 
 
 def feed_step(value: str) -> str:

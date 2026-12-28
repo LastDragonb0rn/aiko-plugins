@@ -1079,3 +1079,16 @@ def test_she_says_her_plan_with_her_move():
     assert chess.news_delay(walk=True, planned=True) <= chess.SHOW_S[True] - chess.LEAD_S
     assert chess.news_delay(walk=True, planned=False) == chess.SHOW_S[True]
     assert chess.news_delay(walk=False, planned=True) == 0.0
+
+
+def test_the_tile_speaks_the_apps_languages():
+    """aisuka D311: the tile said «her move» in every language."""
+    start("white")
+    tile = asyncio.run(chess.chess_tile())
+    assert tile["value"] in ("your move", "opponent's move")
+    assert tile["words"]["uk"]["value"] in ("ваш хід", "хід суперника")
+    for result, key in (("she won (the person resigned)", "lost"), ("the person won", "won"), ("draw", "draw")):
+        chess._state["result"] = result
+        tile = asyncio.run(chess.chess_tile())
+        assert tile["words"]["ru"]["value"] == chess._TILE_WORDS["ru"][key]
+    chess._state["result"] = None
