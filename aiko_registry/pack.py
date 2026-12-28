@@ -12,7 +12,7 @@ from pathlib import Path
 from .manifest import MANIFEST_NAME, read_manifest
 
 # Top-level entries of a plugin directory that go into its package.
-INCLUDED = {MANIFEST_NAME, "server", "device", "client", "assets", "locales", "README.md"}
+INCLUDED = {MANIFEST_NAME, "game.md", "server", "device", "client", "assets", "locales", "README.md"}
 INCLUDED_PREFIXES = ("LICENSE", "icon.")
 
 _SKIPPED_DIRS = {"__pycache__", ".git", "node_modules", ".venv"}

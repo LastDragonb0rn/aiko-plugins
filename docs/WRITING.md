@@ -88,6 +88,7 @@ What else a plugin can add, and where it is in the reference:
 | Ask her brain to think about text | `ctx.think(...)` (permission `brain = ["think"]`) | The code |
 | Files that stay between runs | `ctx.data_dir` | The code |
 | A part on the PC with the app | `[entry] device`, `aiko.device` | The part on the app's PC |
+| What she should know about one game | no code at all: `game.md` | [Teach Aiko your game](GAME_PACKS.md) |
 
 Rules the store checks (it scans the code and refuses or flags it):
 

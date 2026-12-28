@@ -45,6 +45,7 @@ The manifest names an entry point, a function that receives a
         await ctx.watch.start("Hades")                   # 1.30, screen = ["watch"]: she helps
         # 1.30, in the device part, screen = ["source"]: a picture for «What she sees»
         ctx.add_picture_source("obs", "OBS", read)
+        # 1.31: `[game]` in plugin.toml, a game pack: a text about one game, no code
 
 See `docs/PLUGINS.md` for the manifest format and a worked example.
 """
@@ -71,7 +72,7 @@ from .watching import GameWatch
 
 # Bumped on any change a plugin could notice. A plugin states the range it
 # was written against in its manifest (`aiko_api = ">=1.0,<2.0"`).
-API_VERSION = "1.30"
+API_VERSION = "1.31"
 
 __all__ = [
     "API_VERSION",

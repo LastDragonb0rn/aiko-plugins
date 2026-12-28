@@ -32,6 +32,12 @@ def test_pack_is_reproducible_and_leaves_sources_out(tmp_path):
     assert manifest_of_package(first).version == "1.2.0"
 
 
+def test_the_text_of_a_game_pack_goes_along(tmp_path):
+    _write_plugin(tmp_path, '[game]\nnames = ["My Game"]\n')
+    (tmp_path / "game.md").write_text("# Screen\n\nHealth is bottom left.\n")
+    assert "game.md" in zipfile.ZipFile(io.BytesIO(pack(tmp_path))).namelist()
+
+
 def test_manifest_flags_reach_the_listing(tmp_path):
     _write_plugin(tmp_path, '[permissions]\nscreen = ["look"]\n')
     m = manifest_of_package(pack(tmp_path))

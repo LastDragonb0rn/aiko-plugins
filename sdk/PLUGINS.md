@@ -65,7 +65,17 @@ python = ["humanize==4.11.0"]   # Python packages from PyPI, each pinned, the wh
 personal = ["library"]          # the person's own files: may stay when the plugin is removed
 cache = ["models"]              # can be downloaded or made again: in no backup
 later_gb = 8                    # what it offers to download after the install (SDK 1.29)
+
+[game]                          # a game pack (SDK 1.31): `game.md` beside this file
+names = ["Hades"]               # the games it is about, as their store writes them
 ```
+
+**Game pack.** A plugin with a `[game]` table brings `game.md`, a text about one
+game for her hints while the person plays it (`companion/game_packs.py`): up to
+four headings, `# Screen`, `# Remind`, `# Quiet`, `# Tactics`, 6,000 characters
+in all. Most packs need no code: `kind = "declarative"`. A text that cannot be
+used fails the plugin with the reason on its card. The manual, written for people
+who do not program, is `docs/GAME_PACKS.md` of the aiko-plugins repository.
 
 **Sandbox.** With `sandbox: true` in the plugin's settings (`aiko.yaml` /
 `~/.aiko`), the plugin runs in a Python process of its own
@@ -235,7 +245,10 @@ What `register` can add:
 - **`add_widget(id, title, read, size="s")`**: a tile for the app's "Today"
   board (SDK 1.5). `await read()` returns any of `value` (big text),
   `caption` and `lines` (up to 8); the app polls it about once a minute and
-  draws it in the board's own look. `title` is a string or
+  draws it in the board's own look. Words the person reads go in the app's
+  languages too: `words = {"uk": {"value", "caption", "lines"}, "ru": ...}`
+  beside the English ones, and the app shows its own language (a Core that
+  does not know `words` shows the English). `title` is a string or
   `{"en", "uk", "ru"}`. The person adds it from "Add a widget"; Core cuts
   what a tile cannot hold.
 - **`add_command_step(name, label, run, hint="")`**: a kind of step for the

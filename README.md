@@ -39,6 +39,7 @@ official/<id>/                       sources of Aiko's own plugins, each with CA
 sdk/                                 the plugin API as a pip package (aiko-sdk on PyPI), generated from Aiko's source
 template/                            a starter plugin to copy
 docs/WRITING.md                      the guide: write a plugin, test it, put it in the store
+docs/GAME_PACKS.md                   teach Aiko one game with a text and no code
 policy/                              reserved ids, licences, size limit, official publishers
 keys/index-keys.json                 public keys that sign the index
 aiko_registry/                       the tools: pack, validate, ingest, verify, index
