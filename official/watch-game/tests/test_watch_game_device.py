@@ -475,10 +475,21 @@ async def test_a_failed_download_is_said_with_its_reason(bench, monkeypatch):
     def install(data, say):
         raise ObsError("disk")
 
+    (obs_module.folder(bench.ctx.data_dir) / ".complete").unlink()
     monkeypatch.setattr(obs_module, "install", install)
     await bench.watch.handle({"do": "install"})
     await bench.step("problem")
     assert bench.sent[-1]["problem"] == "disk"
+
+
+async def test_install_leaves_a_copy_that_is_there_alone(bench, monkeypatch):
+    """WG16: a second «install» replaced the folder OBS was running from."""
+    monkeypatch.setattr(obs_module, "install", lambda *_: pytest.fail("fetched again"))
+    await bench.watch.handle({"do": "watch", "games": GAMES})
+    await bench.step("waiting")
+    await bench.watch.handle({"do": "install"})
+    assert bench.watch.step == "waiting" and bench.sent[-1]["step"] == "waiting"
+    assert bench.watch._installing is None
 
 
 async def test_a_blink_of_the_network_does_not_end_the_watching(bench, monkeypatch):
