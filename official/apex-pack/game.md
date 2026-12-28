@@ -43,7 +43,7 @@
 
 # Start
 
-Who is in the squad: only the choice of characters gives the names. The legend being picked stands large, with its NAME IN LARGE LETTERS top right, one player after another; the strip of three at the bottom fills with the names already picked, in small letters. Take the names from there, look by look. "YOUR SQUAD" and "CHAMPION SQUAD" come after it for about four seconds each: three figures with the names of the players, not of the legends. Name a legend by the figure only when it is certain. In the match there are only small portraits on the cards bottom left.
+Who is in the squad: only the choice of characters gives the names. The legend being picked stands large, with its NAME IN LARGE LETTERS top right, one player after another; the strip of three at the bottom fills with the names already picked, in small letters. Take the names from there, look by look. "YOUR SQUAD" and "CHAMPION SQUAD" come after it for about four seconds each: three figures with the names of the players, not of the legends. Both belong to the start of the match, "CHAMPION SQUAD" is not its result. Name a legend by the figure only when it is certain. In the match there are only small portraits on the cards bottom left.
 
 Classes. Assault: Bangalore, Revenant, Fuse, Mad Maggie, Ballistic. Skirmisher: Pathfinder, Wraith, Octane, Horizon, Ash, Alter, Axle. Recon: Bloodhound, Crypto, Valkyrie, Seer, Vantage, Sparrow. Support: Gibraltar, Lifeline, Mirage, Loba, Newcastle, Conduit. Controller: Caustic, Wattson, Rampart, Catalyst.
 
