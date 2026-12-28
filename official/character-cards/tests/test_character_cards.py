@@ -3,6 +3,7 @@
 import base64
 import importlib
 import json
+import re
 import struct
 import sys
 import zlib
@@ -263,3 +264,33 @@ def test_import_and_upload_need_the_18_plus_agreement(tmp_path, monkeypatch):
         assert "error" in answer and "added" not in answer
     assert core.characters == {} and core.notes == {}
     assert not (plugin.folder() / "bob.json").exists()
+
+
+def test_the_page_has_words_of_its_own_for_every_reason(tmp_path, monkeypatch):
+    """CC3: a wrong file was explained in English in every language."""
+    _setup(tmp_path, monkeypatch)
+    signs = [
+        re.compile(sign.replace("\\+", "[+]"))
+        for sign in re.findall(r"\[/(.+?)/, '\w+'\]", plugin.PAGE)
+    ]
+    assert len(signs) == 5
+    empty_png = b"\x89PNG\r\n\x1a\n"
+    reasons = [
+        plugin.handle({"action": "import"})["error"],
+        plugin.handle({"action": "import", "file": "x", "agreed": True})["error"],
+    ]
+    for blob in (b"nope", b"[]", b"{}", empty_png, b" " * (cards.MAX_FILE + 1)):
+        with pytest.raises(cards.CardError) as refused:
+            cards.parse(blob)
+        reasons.append(str(refused.value))
+    for reason in reasons:
+        assert any(sign.search(reason) for sign in signs), reason
+    for lang in ("en", "uk", "ru", "es", "ja"):
+        assert f"    {lang}: {{ h:" in plugin.PAGE
+
+
+def test_a_packed_card_unpacks_no_further_than_a_card_may_be():
+    assert (
+        len(cards._inflate(zlib.compress(b"0" * (cards.MAX_FILE + 999))))
+        == cards.MAX_FILE
+    )

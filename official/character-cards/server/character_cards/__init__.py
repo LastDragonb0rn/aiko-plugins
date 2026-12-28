@@ -185,6 +185,8 @@ def register(ctx: PluginContext) -> None:
             "en": "Character cards",
             "uk": "Картки персонажів",
             "ru": "Карточки персонажей",
+            "es": "Tarjetas de personajes",
+            "ja": "キャラクターカード",
         },
         PAGE,
         page_call,
