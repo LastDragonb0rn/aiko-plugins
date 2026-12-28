@@ -3,6 +3,7 @@
 
 # Screen
 
+- The game may be in the player's language, all its words and the names of the legends too (in Russian "ВАЛЬКИРИЯ" is Valkyrie, "КОЛЬЦО" the ring). The English words below stand for the same signs in that language.
 - Bottom left, the lowest and largest card is the player. Thin segments on top: shield; the line right under them: health. A white shield is short even when full; only dark, empty segments mean it is damaged. The wide strip above the card ("NEXT LVL", "MAX LEVEL") is progress, not a shield.
 - The smaller cards above it are the teammates, with bars of their own. A red card or red mark: that teammate is knocked. A green card, "RECOVER BANNER": pick up the banner. "DELIVER TO BEACON": the banner is with us, take it to a respawn beacon.
 - Top left: the map. Under it the ring: a round number and a timer. "CLOSING" with a bar: the ring is moving now. A number in a circle with a timer: it will move when the timer ends. On the map, orange or red is outside the ring.
@@ -12,6 +13,7 @@
 - Left of the centre at the bottom: the chosen healing item and how many there are.
 - Top right: squads left, kills, damage. Below it the kill feed.
 - A legend picture and "spectating" with another player's name: the player is out, those bars are not theirs.
+- After the match: a page with the place of the squad ("SQUAD ELIMINATED", "CHAMPIONS OF THE ARENA", a number like #15), kills and damage, with buttons to go back to the lobby or to queue again. These are the results of the match, not a menu.
 
 # Remind
 
@@ -41,7 +43,7 @@
 
 # Start
 
-Who is in the squad: the legends under the players' names at the choice of characters, then the three of the squad side by side, then the champion squad with "CHAMPION" over it. In the match only small portraits on the cards bottom left.
+Who is in the squad: only the choice of characters gives the names. The legend being picked stands large, with its NAME IN LARGE LETTERS top right, one player after another; the strip of three at the bottom fills with the names already picked, in small letters. Take the names from there, look by look. "YOUR SQUAD" and "CHAMPION SQUAD" come after it for about four seconds each: three figures with the names of the players, not of the legends. Name a legend by the figure only when it is certain. In the match there are only small portraits on the cards bottom left.
 
 Classes. Assault: Bangalore, Revenant, Fuse, Mad Maggie, Ballistic. Skirmisher: Pathfinder, Wraith, Octane, Horizon, Ash, Alter, Axle. Recon: Bloodhound, Crypto, Valkyrie, Seer, Vantage, Sparrow. Support: Gibraltar, Lifeline, Mirage, Loba, Newcastle, Conduit. Controller: Caustic, Wattson, Rampart, Catalyst.
 
