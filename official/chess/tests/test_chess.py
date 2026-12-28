@@ -1101,3 +1101,39 @@ def test_the_tile_speaks_the_apps_languages():
         tile = asyncio.run(chess.chess_tile())
         assert tile["words"]["ru"]["value"] == chess._TILE_WORDS["ru"][key]
     chess._state["result"] = None
+
+
+def test_the_person_can_resign_on_the_board(tmp_path, monkeypatch):
+    """Owner, 2026-12-28: only her voice tool could end a game; the board had no such button."""
+    told, games = [], []
+
+    class Core:
+        data_dir = tmp_path
+
+        async def publish(self, text, **kwargs):
+            told.append(text)
+
+        async def choose_move(self, game, position, moves, **kwargs):
+            # The person gives up while she is still thinking.
+            state = await chess.app_call({"op": "resign"})
+            assert state["result"] == chess.RESIGNED and state["legal"] == []
+            return {"move": moves[0], "plan": "Win."}
+
+        async def record_game(self, game, players):
+            games.append({p["role"]: p["outcome"] for p in players})
+
+    monkeypatch.setattr(chess, "_ctx", Core())
+    monkeypatch.setattr(chess, "SHOW_S", {True: 0, False: 0})
+
+    async def run():
+        await chess.app_call({"op": "new", "person_plays": "white"})
+        await chess.settled()
+        told.clear()
+        await chess.app_call({"op": "move", "uci": "e2e4"})
+        await chess.settled()
+        return await chess.app_call({"op": "resign"})  # a second tap changes nothing
+
+    state = asyncio.run(run())
+    assert state["result"] == chess.RESIGNED and len(state["moves"]) == 1
+    assert len(told) == 1 and "The person resigned" in told[0]
+    assert games == [{"owner": "loss", "her": "win"}]

@@ -553,7 +553,7 @@ def _her_name(request: dict) -> str:
 
 
 async def app_call(request: dict) -> dict:
-    """The board's requests: {"op": "state" | "move" | "new" | "settings", ...}."""
+    """The board's requests: {"op": "state" | "move" | "new" | "resign" | "settings", ...}."""
     return {**await _answer(request), "her_name": _her_name(request)}
 
 
@@ -576,6 +576,16 @@ async def _answer(request: dict) -> dict:
         )
         # She thinks over her first move while the board waits (a poll picks it up).
         _later(_answer_on_board(board, 0))
+        return board_state()
+    if op == "resign":
+        if resign():
+            _later(
+                _tell_her(
+                    "On the 3D draughts board: The person resigned, so you won the game."
+                    " React the way you would at a real board, in your own character, in one short line,"
+                    " without gloating." + NO_GENDER
+                )
+            )
         return board_state()
     if op == "move":
         uci = str(request.get("uci") or "")
@@ -642,8 +652,8 @@ async def _answer_on_board(board: Board, before: int) -> None:
     """Her move on the board, then the news of both moves, once the board has shown them."""
     await _her_turn(board)
     moves = _state["moves"][before:]
-    if _state["board"] is not board or not moves:
-        return
+    if _state["board"] is not board or not moves or _state["result"] == RESIGNED:
+        return  # another game, or one resigned while she thought: she knows of that already
     hers = any(m["by"] == "her" and not m.get("engine") for m in moves)
     _state["silent"] += sum(m["by"] == "you" for m in moves)
     text, speak = board_news(
@@ -707,16 +717,25 @@ async def checkers_situation(params: FunctionCallParams):
     await params.result_callback({"situation": situation()})
 
 
+RESIGNED = "she won (the person resigned)"
+
+
+def resign() -> bool:
+    """The person gives up the game, by voice or on the board; False when there is none to give up."""
+    if _state["board"] is None or _state["result"]:
+        return False
+    _state["result"] = RESIGNED
+    _save_game()
+    _record_result("Checkers")
+    return True
+
+
 async def checkers_resign(params: FunctionCallParams):
     """The person resigns the draughts game."""
-    board = _state["board"]
-    if board is None or _state["result"]:
+    if not resign():
         await params.result_callback({"error": "no game in progress"})
         return
-    _state["result"] = "she won (the person resigned)"
-    _record_result("Checkers")
-    _save_game()
-    await params.result_callback(_summary(board))
+    await params.result_callback(_summary(_state["board"]))
 
 
 # The tile in the app's languages; an older Core shows the English (D311).
@@ -753,6 +772,7 @@ TITLE = {"en": "Checkers", "uk": "Шашки", "ru": "Шашки", "es": "Damas"
 PLACES = {
     "new_white": {"en": "New game as white", "uk": "Нова партія білими", "ru": "Новая партия белыми", "es": "Nueva partida con blancas", "ja": "白で新しいゲーム"},
     "new_black": {"en": "New game as black", "uk": "Нова партія чорними", "ru": "Новая партия чёрными", "es": "Nueva partida con negras", "ja": "黒で新しいゲーム"},
+    "resign": {"en": "Resign", "uk": "Здатися", "ru": "Сдаться", "es": "Rendirse", "ja": "投了"},
     "sound": {"en": "Sound", "uk": "Звук", "ru": "Звук", "es": "Sonido", "ja": "サウンド"},
     "animations": {"en": "Animations", "uk": "Анімації", "ru": "Анимации", "es": "Animaciones", "ja": "アニメーション"},
 }

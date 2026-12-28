@@ -742,6 +742,16 @@ async def _answer(request: dict) -> dict:
         # She thinks over her first move while the board shows "Thinking…" (a poll picks it up).
         _later(_answer_on_board(board, 0, None))
         return board_state()
+    if op == "resign":
+        if resign():
+            _later(
+                _tell_her(
+                    "On the 3D chess board: The person resigned, so you won the game."
+                    " React the way you would at a real board, in your own character, in one short line,"
+                    " without gloating." + NO_GENDER
+                )
+            )
+        return board_state()
     if op == "move":
         uci = str(request.get("uci") or "")
         before = len(_state["moves"])
@@ -808,8 +818,8 @@ def _record_result(name: str) -> None:
 async def _answer_on_board(board: Board, before: int, was: int | None) -> None:
     """Her move on the board, then the news of both moves, once the board has shown them."""
     await _her_turn(board)
-    if _state["board"] is not board:
-        return
+    if _state["board"] is not board or _state["result"] == RESIGNED:
+        return  # another game, or one resigned while she thought: she knows of that already
     now = await asyncio.to_thread(_her_share, board)
     before_now = _state["told"] if _state["told"] is not None else was
     swing = (before_now, now) if before_now is not None else None
@@ -909,16 +919,25 @@ async def chess_situation(params: FunctionCallParams):
     await params.result_callback({"situation": await asyncio.to_thread(situation)})
 
 
-async def chess_resign(params: FunctionCallParams):
-    """The person resigns the chess game."""
-    board = _state["board"]
-    if board is None or _state["result"]:
-        await params.result_callback({"error": "no game in progress"})
-        return
-    _state["result"] = "she won (the person resigned)"
+RESIGNED = "she won (the person resigned)"
+
+
+def resign() -> bool:
+    """The person gives up the game, by voice or on the board; False when there is none to give up."""
+    if _state["board"] is None or _state["result"]:
+        return False
+    _state["result"] = RESIGNED
     _save_game()
     _record_result("Chess")
-    await params.result_callback(_summary(board))
+    return True
+
+
+async def chess_resign(params: FunctionCallParams):
+    """The person resigns the chess game."""
+    if not resign():
+        await params.result_callback({"error": "no game in progress"})
+        return
+    await params.result_callback(_summary(_state["board"]))
 
 
 # The tile in the app's languages; an older Core shows the English (D311).
@@ -965,6 +984,7 @@ PLACES = {
         "es": "Nueva partida con negras",
         "ja": "黒で新しいゲーム",
     },
+    "resign": {"en": "Resign", "uk": "Здатися", "ru": "Сдаться", "es": "Rendirse", "ja": "投了"},
     "sound": {"en": "Sound", "uk": "Звук", "ru": "Звук", "es": "Sonido", "ja": "サウンド"},
     "animations": {"en": "Animations", "uk": "Анімації", "ru": "Анимации", "es": "Animaciones", "ja": "アニメーション"},
     "win_bar": {"en": "Who is winning", "uk": "Хто виграє", "ru": "Кто выигрывает", "es": "Quién va ganando", "ja": "形勢表示"},

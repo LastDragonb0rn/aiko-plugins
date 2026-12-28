@@ -57,3 +57,10 @@ test('the page has the chess 2.0 parts: players, move list, one row of buttons, 
   assert.match(main, /state\.her_name/);
   assert.doesNotMatch(html, /class="hud"|class="tools"/);
 });
+
+// Owner, 2026-12-28: the person could not resign on the board.
+test('the person can resign, and is asked first', () => {
+  for (const part of ['id="resign"', 'data-aiko="resign"', 'id="quit"', 'data-stay', 'data-resign']) assert.ok(html.includes(part), part);
+  assert.match(main, /op: 'resign'/);
+  for (const key of ['Resign', 'Resign this game?', 'It will count as your loss', 'Keep playing']) assert.ok(KEYS.includes(key), key);
+});
