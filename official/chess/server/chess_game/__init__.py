@@ -614,8 +614,8 @@ RESULT_FOR_HER = {
 NO_GENDER = (
     " Unless you know whether the person is a man or a woman, never use a past tense verb or an"
     " adjective about them that shows it. In Russian and Ukrainian speak of the move or the piece,"
-    " not of what the person did: «хороший ход», «твой конь съел моего», «интересно, что у тебя"
-    " на уме»; never «ты двинула», «ты снял», «что ты задумала». «Ферзь» is masculine: «твой ферзь»."
+    " not of what the person did: «хороший ход», «твой конь съел моего»"
+    "; never «ты двинула», «ты снял», «что ты задумала». «Ферзь» is masculine: «твой ферзь»."
 )
 
 
@@ -746,7 +746,8 @@ async def _answer(request: dict) -> dict:
         if resign():
             _later(
                 _tell_her(
-                    "On the 3D chess board: The person resigned, so you won the game."
+                    "On the 3D chess board: " + resigned_words()
+                    +
                     " React the way you would at a real board, in your own character, in one short line,"
                     " without gloating." + NO_GENDER
                 )
@@ -922,6 +923,12 @@ async def chess_situation(params: FunctionCallParams):
 RESIGNED = "she won (the person resigned)"
 
 
+def resigned_words() -> str:
+    """Who gave up, told so that she cannot take her own colour for the person's."""
+    hers, theirs = ("white", "black") if _state["her_white"] else ("black", "white")
+    return f"The person, who played {theirs}, resigned. You played {hers} and won."
+
+
 def resign() -> bool:
     """The person gives up the game, by voice or on the board; False when there is none to give up."""
     if _state["board"] is None or _state["result"]:
@@ -937,7 +944,8 @@ async def chess_resign(params: FunctionCallParams):
     if not resign():
         await params.result_callback({"error": "no game in progress"})
         return
-    await params.result_callback(_summary(_state["board"]))
+    note = resigned_words() + " Say one short line about it and leave it at that."
+    await params.result_callback({**_summary(_state["board"]), "result": "you won, the person resigned", "note": note})
 
 
 # The tile in the app's languages; an older Core shows the English (D311).

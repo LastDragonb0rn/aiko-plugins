@@ -44,6 +44,7 @@ _state: dict = {
     "result": "",
     "moves": [],
     "plan": "",
+    "plan_fits": False,  # whether her last move was chosen by the plan, not the only one there was
     "score": 0,  # how she stands by the search after her last move, a man being 100
     "told": 0,  # that score when she last said something about the game
     "silent": 0,  # the person's moves since then
@@ -219,6 +220,7 @@ async def _choose(board: Board):
     if len(by_name) == 1:
         # Nothing to think over: she plays the only sound move at once.
         name = next(iter(by_name))
+        _state["plan_fits"] = False
         return by_name[name], False, scores[name]
     if ask is not None:
         try:
@@ -234,6 +236,7 @@ async def _choose(board: Board):
         name = str(answer.get("move", "")) if answer else ""
         if name in by_name:
             _state["plan"] = str(answer.get("plan") or _state["plan"])[:300]
+            _state["plan_fits"] = True
             return by_name[name], False, scores[name]
     chosen = await asyncio.to_thread(best_move, board, _state["level"], _rng)
     return chosen, True, scores.get(chosen.text, _state["score"])
@@ -266,7 +269,7 @@ def _start(board: Board, person_plays: str, level: str) -> None:
 def _mine() -> dict:
     """Her plan and whether the engine had to move for her, for her own reply."""
     last = next((m for m in reversed(_state["moves"]) if m["by"] == "her"), None)
-    out = {"your_plan": _state["plan"]} if _state["plan"] else {}
+    out = {"your_plan": _state["plan"]} if _state["plan"] and _state["plan_fits"] else {}
     if last and last.get("engine"):
         out["engine_moved"] = "your brain did not answer in time, so the engine moved for you"
     return out
@@ -482,8 +485,8 @@ async def _tell_her(text: str, *, speak: bool = True, delay_s: float = 0.0) -> N
 NO_GENDER = (
     " Unless you know whether the person is a man or a woman, never use a past tense verb or an"
     " adjective about them that shows it. In Russian and Ukrainian speak of the move or the piece,"
-    " not of what the person did: «хороший ход», «твоя шашка съела мою», «интересно, что у тебя"
-    " на уме»; never «ты двинула», «ты снял», «что ты задумала»."
+    " not of what the person did: «хороший ход», «твоя шашка съела мою»"
+    "; never «ты двинула», «ты снял», «что ты задумала»."
 )
 
 
@@ -521,10 +524,13 @@ def board_news(
     lines = []
     for m in moves:
         who = "The person" if m["by"] == "you" else "You"
-        line = f"{who} played {m['san']}"
         took = m.get("took") or []
+        # No squares: she read them out, and took the one a man left for the one it took.
         if took:
-            line += ", taking " + ("a piece" if len(took) == 1 else f"{len(took)} pieces in one go")
+            whose = "your" if m["by"] == "you" else "the person's"
+            line = f"{who} took " + (f"one of {whose} pieces" if len(took) == 1 else f"{len(took)} of {whose} pieces in one go")
+        else:
+            line = f"{who} moved a piece"
         if m.get("crowned"):
             line += ", and the piece became a king"
         lines.append(line + ".")
@@ -581,7 +587,8 @@ async def _answer(request: dict) -> dict:
         if resign():
             _later(
                 _tell_her(
-                    "On the 3D draughts board: The person resigned, so you won the game."
+                    "On the 3D draughts board: " + resigned_words()
+                    +
                     " React the way you would at a real board, in your own character, in one short line,"
                     " without gloating." + NO_GENDER
                 )
@@ -659,7 +666,7 @@ async def _answer_on_board(board: Board, before: int) -> None:
     text, speak = board_news(
         moves,
         _state["result"],
-        plan=_state["plan"] if hers else "",
+        plan=_state["plan"] if hers and _state["plan_fits"] else "",
         now=situation(board),
         turn=_standing() - _state["told"],
         silent=_state["silent"],
@@ -720,6 +727,12 @@ async def checkers_situation(params: FunctionCallParams):
 RESIGNED = "she won (the person resigned)"
 
 
+def resigned_words() -> str:
+    """Who gave up, told so that she cannot take her own colour for the person's."""
+    hers, theirs = ("white", "black") if _state["her_white"] else ("black", "white")
+    return f"The person, who played {theirs}, resigned. You played {hers} and won."
+
+
 def resign() -> bool:
     """The person gives up the game, by voice or on the board; False when there is none to give up."""
     if _state["board"] is None or _state["result"]:
@@ -735,7 +748,8 @@ async def checkers_resign(params: FunctionCallParams):
     if not resign():
         await params.result_callback({"error": "no game in progress"})
         return
-    await params.result_callback(_summary(_state["board"]))
+    note = resigned_words() + " Say one short line about it and leave it at that."
+    await params.result_callback({**_summary(_state["board"]), "result": "you won, the person resigned", "note": note})
 
 
 # The tile in the app's languages; an older Core shows the English (D311).

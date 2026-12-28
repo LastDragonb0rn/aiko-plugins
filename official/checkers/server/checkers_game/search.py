@@ -312,7 +312,7 @@ class Level:
 
 # No margin reaches a man: whatever the level, nothing is given away for free.
 LEVELS = {
-    "easy": Level(60, 8, 4, 0.0, 40),
+    "easy": Level(60, 8, 6, 0.0, 40),
     "normal": Level(30, 6, 6, 1.5, 12),
     "hard": Level(15, 4, 6, 3.0, 0),
 }

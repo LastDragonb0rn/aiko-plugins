@@ -32,6 +32,7 @@ def _load():
 checkers = _load()
 engine = sys.modules["checkers_game.engine"]
 search = sys.modules["checkers_game.search"]
+REAL_LEVELS = dict(search.LEVELS)
 
 
 @pytest.fixture(autouse=True)
@@ -253,11 +254,11 @@ def test_she_always_reacts_to_a_capture_or_a_new_king():
     text, speak = checkers.board_news(
         [{"uci": "c3:e5:g3", "san": "c3:e5:g3", "by": "you", "took": ["d4", "f4"]}], "", quiet
     )
-    assert speak and "taking 2 pieces in one go" in text
+    assert speak and "The person took 2 of your pieces in one go" in text
     text, speak = checkers.board_news(
         [{"uci": "c7-d8", "san": "c7-d8", "by": "her", "crowned": True}], "", quiet
     )
-    assert speak and text.startswith("On the 3D draughts board: You played c7-d8, and the piece became a king.")
+    assert speak and text.startswith("On the 3D draughts board: You moved a piece, and the piece became a king.")
     _, speak = checkers.board_news([], "the person won", quiet)
     assert speak
 
@@ -762,6 +763,27 @@ def test_a_move_that_gives_a_piece_away_is_not_offered(level):
     assert offered and not {"f6-e5", "f6-g5"} & set(offered)
 
 
+# The owner's game, 2026-12-28, level normal, her model choosing from every legal move:
+# a man and two pieces ahead after four moves, she lost 0:4.
+OWNER_GAME = (
+    "c3-d4 d6-c5 e3-f4 c5:e3:g5 d2-e3 g5-h4 a3-b4 h6-g5 b4-a5 c7-d6 a5:c7:e5 f6:d4 e3:c5 b8-c7 "
+    "g3-f4 g5:e3 f2:d4 a7-b6 c5:a7 c7-b6 a7:c5 d8-c7"
+).split()
+
+
+@pytest.mark.parametrize("level", ["easy", "normal", "hard"])
+def test_the_blunders_of_the_owners_game_are_not_offered_again(level, monkeypatch):
+    # As deep as the plugin always looks, whatever the time.
+    monkeypatch.setattr(search, "LEVELS", {k: dataclasses.replace(v, seconds=0.0) for k, v in REAL_LEVELS.items()})
+    board = engine.Board.start()
+    lost = {9: "c7-d6", 17: "a7-b6"}
+    for i, text in enumerate(OWNER_GAME):
+        if i in lost:
+            offered = [m.text for m, _ in search.sound_moves(board, level)]
+            assert text == lost[i] and offered and text not in offered
+        board.play(board.parse(text))
+
+
 def test_a_sacrifice_that_wins_more_is_found():
     # White gives a man on c7 and gets more back.
     pieces = {"b4": "w", "b6": "w", "a7": "w", "g5": "w", "f2": "b", "e3": "b", "h4": "b", "g7": "b"}
@@ -858,5 +880,33 @@ def test_the_person_can_resign_on_the_board(tmp_path, monkeypatch):
 
     state = asyncio.run(run())
     assert state["result"] == checkers.RESIGNED and len(state["moves"]) == 1
-    assert len(told) == 1 and "The person resigned" in told[0]
+    assert len(told) == 1 and "resigned. You played black and won." in told[0]
     assert games == [{"owner": "loss", "her": "win"}]
+
+
+def test_she_hears_of_the_moves_without_squares():
+    """The owner's game, 2026-12-28: «Беру f6 на d4» named the square her own man had left."""
+    moves = [
+        {"uci": "a5:c7:e5", "san": "a5:c7:e5", "by": "you", "took": ["b6", "d6"]},
+        {"uci": "f6:d4", "san": "f6:d4", "by": "her", "took": ["e5"]},
+    ]
+    text, _ = checkers.board_news(moves, "", _coin(0.99), now=checkers.situation(engine.Board.start()))
+    assert not engine.re.search(r"[a-h][1-8]", text)
+    assert "The person took 2 of your pieces in one go. You took one of the person's pieces." in text
+
+
+def test_a_forced_move_carries_no_old_plan(tmp_path, monkeypatch):
+    """The same game: she explained a compulsory capture by the plan of the move before."""
+    brain = Brain(tmp_path, [])
+    monkeypatch.setattr(checkers, "_ctx", brain)
+    monkeypatch.setattr(checkers, "SHOW_S", {True: 0, False: 0})
+    start("white")
+    board = checkers._state["board"] = _board({"d4": "w", "a1": "w", "c5": "b", "h8": "b"}, False)
+    checkers._state.update(plan="Hold the back row.", plan_fits=True)
+    asyncio.run(checkers._answer_on_board(board, 0))
+    assert "Hold the back row." not in brain.told[-1] and "your_plan" not in checkers._mine()
+
+
+def test_no_ready_line_is_put_into_her_mouth():
+    """The same game: «интересно, что у тебя на уме», an example in the ask, was said six times."""
+    assert "на уме" not in checkers.NO_GENDER

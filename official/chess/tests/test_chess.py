@@ -1135,5 +1135,28 @@ def test_the_person_can_resign_on_the_board(tmp_path, monkeypatch):
 
     state = asyncio.run(run())
     assert state["result"] == chess.RESIGNED and len(state["moves"]) == 1
-    assert len(told) == 1 and "The person resigned" in told[0]
+    assert len(told) == 1 and "resigned. You played black and won." in told[0]
     assert games == [{"owner": "loss", "her": "win"}]
+
+
+def test_no_ready_line_is_put_into_her_mouth():
+    """Owner's games, 2026-12-28: «интересно, что у тебя на уме», an example in the ask, was said again and again."""
+    assert "на уме" not in chess.NO_GENDER
+
+
+def test_she_knows_who_resigned(monkeypatch):
+    """Owner's game, 2026-12-28: she played white, won, and said «белые сдались»."""
+    monkeypatch.setattr(chess, "_ctx", None)
+    got = []
+
+    class Params:
+        async def result_callback(self, value):
+            got.append(value)
+
+    async def run():
+        await chess.new_game("black")
+        await chess.chess_resign(Params())
+
+    asyncio.run(run())
+    assert "The person, who played black, resigned. You played white and won." in got[0]["note"]
+    assert got[0]["result"] == "you won, the person resigned"
