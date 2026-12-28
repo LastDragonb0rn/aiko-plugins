@@ -1,0 +1,15 @@
+# An official plugin of the Aiko plugin registry (LastDragonb0rn/aiko-plugins).
+# A game pack: no code, only game.md. How to make one: docs/GAME_PACKS.md.
+
+[plugin]
+id = "apex-pack"
+name = "Knows Apex Legends"
+version = "1.0.0"
+author = "aiko"
+description = "What matters in Apex Legends, for {her|his} hints while you play: where things are on the screen, what to remind you of, mistakes that come back. Text only. Not made by EA."
+aiko_api = ">=1.31,<2.0"
+kind = "declarative"
+experimental = true
+
+[game]
+names = ["Apex Legends"]
