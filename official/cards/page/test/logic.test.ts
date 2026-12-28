@@ -4,6 +4,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  BoutKeeper,
+  HOLD_MS,
   aroundMe,
   cardFace,
   companionToMove,
@@ -99,4 +101,142 @@ test('what lies on the flat table shrinks to fit a short phone (M446)', () => {
   assert.equal(tableZoom(150, 300), 1);
   assert.ok(300 * tableZoom(300, 218) <= 218 - 24);
   assert.equal(tableZoom(3000, 218), 0.45);
+});
+
+// ---- the bout that has just ended (CD18) ----------------------------------------------
+// Owner, 2026-12-28: the second card thrown in was beaten and everything was
+// swept off in the same second, so nobody could see what had beaten it.
+
+const PAIRS = [
+  { attack: '7c', defend: '8c' },
+  { attack: '7s', defend: '8s' },
+];
+
+function durak(view: Record<string, any> = {}, over: Partial<TableState> = {}): TableState {
+  return state({
+    game: 'durak',
+    me: 'owner',
+    mine: ['owner'],
+    seats: [seat('owner'), seat('her', 'companion')],
+    waiting: ['owner'],
+    legal: { owner: { attack: ['Kd'] } },
+    view: {
+      table: [],
+      taking: false,
+      over: false,
+      durak: '',
+      last_bout: null,
+      players: [
+        { seat: 'owner', count: 1, cards: ['Kd'] },
+        { seat: 'her', count: 5, cards: [] },
+      ],
+      ...view,
+    },
+    ...over,
+  });
+}
+
+/** A `BoutKeeper` with a clock of its own: what it painted, and `pass(ms)`. */
+function keeper() {
+  let now = 0;
+  let due: { at: number; run: () => void } | null = null;
+  const painted: TableState[] = [];
+  const keep = new BoutKeeper((s) => painted.push(s), {
+    now: () => now,
+    wait: (run, ms) => {
+      due = { at: now + ms, run };
+    },
+  });
+  const pass = (ms: number) => {
+    now += ms;
+    if (due && now >= due.at) {
+      const run = due.run;
+      due = null;
+      run();
+    }
+  };
+  return { keep, painted, pass, last: () => painted[painted.length - 1] };
+}
+
+test('the last beat stays on the table before it is swept off', () => {
+  const k = keeper();
+  k.keep.show(durak({ table: [PAIRS[0], { attack: '7s', defend: '' }] }));
+  // Her beat ended the bout, and she has already attacked: one poll brings both.
+  k.keep.show(durak({ table: [{ attack: '6d', defend: '' }], last_bout: { n: 1, by: 'her', how: 'beaten', table: PAIRS } }));
+  assert.deepEqual(k.last().view.table, PAIRS);
+  assert.equal(k.last().view.ended, 'beaten');
+  assert.deepEqual(k.last().legal, {}); // no tap on a table that is no longer there
+  assert.equal(k.keep.held, true);
+  k.pass(HOLD_MS - 1);
+  assert.deepEqual(k.last().view.table, PAIRS);
+  k.pass(1);
+  assert.deepEqual(k.last().view.table, [{ attack: '6d', defend: '' }]);
+  assert.equal(k.keep.held, false);
+  assert.ok(HOLD_MS >= 2000);
+});
+
+test('what came during the hold is shown after it, and a second bout is held too', () => {
+  const k = keeper();
+  k.keep.show(durak());
+  k.keep.show(durak({ last_bout: { n: 1, by: 'her', how: 'beaten', table: PAIRS } }));
+  const next = [{ attack: '9d', defend: 'Td' }];
+  k.keep.show(durak({ last_bout: { n: 2, by: 'owner', how: 'beaten', table: next } }));
+  assert.deepEqual(k.last().view.table, PAIRS);
+  k.pass(HOLD_MS);
+  assert.deepEqual(k.last().view.table, next);
+  k.pass(HOLD_MS);
+  assert.deepEqual(k.last().view.table, []);
+});
+
+test('a table everyone has already looked at is not held again', () => {
+  const k = keeper();
+  k.keep.show(durak({ table: PAIRS }));
+  k.pass(HOLD_MS);
+  k.keep.show(durak({ last_bout: { n: 1, by: 'her', how: 'beaten', table: PAIRS } })); // «Beaten» pressed
+  assert.deepEqual(k.last().view.table, []);
+});
+
+test('taken cards are seen on the table first, and not twice in the hand', () => {
+  const k = keeper();
+  k.keep.show(durak({ table: [{ attack: '7s', defend: '' }] }));
+  k.pass(HOLD_MS);
+  const players = [
+    { seat: 'owner', count: 2, cards: ['7s', 'Kd'] },
+    { seat: 'her', count: 6, cards: [] },
+  ];
+  k.keep.show(durak({ players, last_bout: { n: 1, by: 'owner', how: 'taken', table: [{ attack: '7s', defend: '' }] } }));
+  assert.equal(k.last().view.ended, 'taken');
+  assert.equal(k.last().view.taker, 'owner');
+  assert.deepEqual(k.last().view.players[0], { seat: 'owner', count: 1, cards: ['Kd'] });
+  k.pass(HOLD_MS);
+  assert.deepEqual(k.last().view.players[0].cards, ['7s', 'Kd']);
+});
+
+test('the last bout of a game is seen before the durak is named', () => {
+  const k = keeper();
+  k.keep.show(durak());
+  k.keep.show(durak({ over: true, durak: 'owner', last_bout: { n: 9, by: 'her', how: 'beaten', table: PAIRS } }, { playing: false }));
+  assert.equal(k.last().view.over, false);
+  assert.equal(k.last().playing, true);
+  k.pass(HOLD_MS);
+  assert.equal(k.last().view.over, true);
+});
+
+test('opening the page mid-game, a new game and an older plugin hold nothing', () => {
+  const k = keeper();
+  k.keep.show(durak({ last_bout: { n: 4, by: 'her', how: 'beaten', table: PAIRS } }));
+  assert.equal(k.keep.held, false);
+  k.keep.show(durak({ last_bout: null }));
+  k.keep.show(durak({ last_bout: undefined }));
+  assert.equal(k.keep.held, false);
+  assert.equal(k.painted.length, 3);
+});
+
+test('the same table drawn again (2D / 3D) keeps the hold', () => {
+  const k = keeper();
+  k.keep.show(durak());
+  k.keep.show(durak({ last_bout: { n: 1, by: 'her', how: 'beaten', table: PAIRS } }));
+  k.keep.again();
+  assert.deepEqual(k.last().view.table, PAIRS);
+  assert.equal(k.painted.length, 3);
 });

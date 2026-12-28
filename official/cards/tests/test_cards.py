@@ -175,6 +175,83 @@ def test_taking_gives_the_defender_every_card_and_skips_their_turn():
     assert game.attacker == game._next_in(defender)
 
 
+def _last_beat(seed=7):
+    """A bout in which the thrown-in card is beaten and nobody can add another; (game, attacker, defender)."""
+    game = Durak(["owner", "her"], random.Random(seed))
+    game.attacker, game.defender, game.trump = "owner", "her", "h"
+    game.player("owner").hand = ["7c", "7s", "Kd", "Qd", "Ad", "9d"]
+    game.player("her").hand = ["8c", "8s", "6d", "Td", "Jd", "6h"]
+    game._start_bout()
+    game.act("owner", "attack", "7c")
+    game.act("her", "defend", "8c", 0)
+    game.act("owner", "attack", "7s")
+    return game
+
+
+def test_a_bout_that_ends_with_the_beat_still_says_what_beat_the_last_card():  # case CD18
+    """Owner, 2026-12-28: the second card he threw in was beaten and swept off at once; he never saw with what."""
+    game = _last_beat()
+    assert game.view({"owner"})["last_bout"] is None
+    game.act("her", "defend", "8s", 1)
+    view = game.view({"owner"})
+    assert view["table"] == []  # nothing left to throw in, so the bout ends with the beat
+    assert view["last_bout"] == {
+        "n": 1,
+        "by": "her",
+        "how": "beaten",
+        "table": [{"attack": "7c", "defend": "8c"}, {"attack": "7s", "defend": "8s"}],
+    }
+
+
+def test_a_taken_bout_says_which_cards_were_taken():  # case CD18
+    game = _last_beat()
+    game.act("her", "take")
+    last = game.view({"owner"})["last_bout"]
+    assert (last["n"], last["by"], last["how"]) == (1, "her", "taken")
+    assert last["table"][1] == {"attack": "7s", "defend": ""}
+
+
+def test_her_brain_is_shown_only_the_table_as_it_is():  # case CD18
+    room = cards.Room("durak", random.Random(3))
+    seen = room.position({"table": [], "last_bout": {"n": 1, "table": [{"attack": "7c", "defend": "8c"}]}}, "her")
+    assert "last_bout" not in seen and "8c" not in seen
+
+
+def test_she_hears_which_card_she_beat_and_that_the_bout_ended():  # case CD19
+    """Owner's game, 2026-12-28: «You beat a card with Js. You put 6d on the table» read as one bout."""
+    room = cards.Room("durak", random.Random(3))
+    room.engine = _last_beat()
+    move = {"action": "defend", "card": "8s", "target": 1}
+    room.play("her", move)
+    said = room.describe(move)
+    assert said == "beat the seven of spades with the eight of spades, and that ended the bout"
+    room.engine = _last_beat()
+    room.engine.player("owner").hand += ["8h"]  # the owner can still throw one in
+    room.play("her", move := {"action": "defend", "card": "8s", "target": 1})
+    assert room.describe(move) == "beat the seven of spades with the eight of spades"
+
+
+def test_every_beat_in_whole_games_follows_the_rules():  # case CD18
+    """A lower card, or another suit that is no trump, never beats, and no bout ends unseen."""
+    for seed in range(20):
+        rng = random.Random(seed)
+        game = Durak(["a", "b"], rng)
+        ended = 0
+        for _ in range(2000):
+            if game.over:
+                break
+            seat = game.waiting_for()[0]
+            move = durak_move(game.view({seat}), seat, game.legal(seat), rng)
+            game.act(seat, move["action"], move.get("card", ""), move.get("target", -1))
+            last = game.view({seat})["last_bout"]
+            if last and last["n"] != ended:
+                assert last["n"] == ended + 1
+                ended = last["n"]
+                beats = [game.beats(p["attack"], p["defend"]) for p in last["table"] if p["defend"]]
+                assert all(beats) and (last["how"] == "taken" or len(beats) == len(last["table"]))
+        assert game.over and ended == sum("bout" in x for x in game.log)
+
+
 # ---- the table ------------------------------------------------------------------
 
 
