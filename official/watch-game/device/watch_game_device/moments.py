@@ -30,7 +30,7 @@ LEARN_S = 10.0
 STORM_SPREADS = 4.0
 STORM_LEAST = 4.0
 STORM_S = 3.0
-CALM_S = 1.5
+CALM_S = 1.0
 # A new screen: most of the picture changed at once and stays so.
 CUT = 28.0
 STAYS_S = 1.5
