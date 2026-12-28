@@ -47,6 +47,11 @@ class Card:
     spec: str = "v1"
 
 
+def _inflate(data: bytes) -> bytes:
+    """Unpacked text, no more of it than a card may hold: a small file can unpack to gigabytes."""
+    return zlib.decompressobj().decompress(data, MAX_FILE)
+
+
 def _png_chunks(blob: bytes) -> dict[str, bytes]:
     """The text chunks of a PNG, by keyword (tEXt, zTXt and iTXt)."""
     if not blob.startswith(PNG_SIGNATURE):
@@ -64,7 +69,7 @@ def _png_chunks(blob: bytes) -> dict[str, bytes]:
         elif kind == b"zTXt" and b"\0" in data:
             key, rest = data.split(b"\0", 1)
             try:
-                found[key.decode("latin-1").lower()] = zlib.decompress(rest[1:])
+                found[key.decode("latin-1").lower()] = _inflate(rest[1:])
             except zlib.error:
                 continue
         elif kind == b"iTXt" and b"\0" in data:
@@ -75,7 +80,7 @@ def _png_chunks(blob: bytes) -> dict[str, bytes]:
                 text = parts[2]
                 try:
                     found[key.decode("latin-1").lower()] = (
-                        zlib.decompress(text) if compressed else text
+                        _inflate(text) if compressed else text
                     )
                 except zlib.error:
                     continue
