@@ -91,7 +91,12 @@ def play(*parts, seed=1):
 
 
 def test_the_quiet_after_a_storm_is_a_moment():
-    assert play((30, 2, 100), (8, 25, 100), (10, 2, 100)) == [("calm", 40)]
+    assert play((30, 2, 100), (8, 25, 100), (10, 2, 100)) == [("calm", 39)]
+
+
+def test_a_breath_in_the_middle_of_a_storm_is_none():
+    storm = play((30, 2, 100), (5, 25, 100), (0.7, 2, 100), (5, 25, 100), (10, 2, 100))
+    assert [at for _, at in storm] == [42]
 
 
 def test_a_steady_game_has_none_however_much_it_moves():
