@@ -13,6 +13,10 @@ const WORDS: Words = {
   'All in {n}': { uk: 'Ва-банк {n}', ru: 'Ва-банк {n}', es: 'Apostar todo {n}', ja: 'オールイン {n}' },
   Take: { uk: 'Беру', ru: 'Беру', es: 'Recoger', ja: '引き取る' },
   Beaten: { uk: 'Бито', ru: 'Бито', es: 'Cubiertas', ja: '防ぎ切った' },
+  // While the cards of an ended bout are still in sight (CD18).
+  'Beaten: the cards leave the table': { uk: 'Бито: карти йдуть зі столу', ru: 'Бито: карты уходят со стола', es: 'Cubiertas: las cartas salen de la mesa', ja: '防ぎ切り：カードは場から流れます' },
+  'You take the cards': { uk: 'Ви берете карти', ru: 'Вы берёте карты', es: 'Usted recoge las cartas', ja: 'カードを引き取ります' },
+  '{name} takes the cards': { uk: '{name} бере карти', ru: '{name} берёт карты', es: '{name} recoge las cartas', ja: '{name}がカードを引き取ります' },
   Done: { uk: 'Все', ru: 'Всё', es: 'Hecho', ja: '完了' },
   'Pot {n}': { uk: 'Банк {n}', ru: 'Банк {n}', es: 'Bote {n}', ja: 'ポット {n}' },
   'Trump': { uk: 'Козир', ru: 'Козырь', es: 'Triunfo', ja: '切り札' },

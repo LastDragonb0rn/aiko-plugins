@@ -6,6 +6,10 @@
 <style>
   html, body { margin: 0; height: 100%; background: var(--ground, #0e0f11); color: var(--text, #e9e9ec);
     font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+  /* A finger held on a button must not select its words and open the system's «Copy» menu (aisuka M462).
+     The app turns that off for itself, but this page is a document of its own. */
+  body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  input, textarea { user-select: text; -webkit-user-select: text; -webkit-touch-callout: default; }
   #stage { position: fixed; inset: 0; }
   #board { width: 100%; height: 100%; display: block; touch-action: none; }
   /* Everything around the board, in one column as wide as the board (the chess 2.0 look, roadmap 6.3.24). */
@@ -64,8 +68,10 @@
     display: flex; align-items: center; gap: 10px; color: var(--text, #e9e9ec);
     background: color-mix(in srgb, var(--text, #e9e9ec) 10%, var(--panel, #16171a)); }
   .actions > button:active { transform: scale(0.97); }
-  #more { width: 48px; padding: 0; justify-content: center; }
-  #more svg { width: 22px; height: 22px; fill: currentColor; }
+  #more, #resign { width: 48px; padding: 0; justify-content: center; }
+  /* There is something to resign only while a game goes on. */
+  body:not(.playing) #resign { display: none; }
+  #more svg, #resign svg { width: 22px; height: 22px; fill: currentColor; }
   /* The 3D board is pinned; this lets it turn, and pins it again. */
   body[data-view="flat"] #pin { display: none; }
   #pin::before { content: ""; width: 20px; height: 20px; background: currentColor;
@@ -84,12 +90,14 @@
     background: radial-gradient(circle at 13px 50%, var(--muted, #8c8d94) 8px, transparent 8.5px); box-shadow: inset 0 0 0 2px var(--muted, #8c8d94); }
   #menu button[aria-checked="true"]::after { box-shadow: none;
     background: radial-gradient(circle at 31px 50%, var(--ground, #0e0f11) 9px, transparent 9.5px), var(--accent, #d6d7dc); }
-  #start h2 { margin: 8px 12px 4px; font-size: 16px; }
-  #start p { margin: 0 12px 4px; color: var(--muted, #8c8d94); font-size: 14px; }
-  #start div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-  #start button { padding: 10px 16px 14px; display: grid; justify-items: center; gap: 4px; font-weight: 600;
+  #start h2, #quit h2 { margin: 8px 12px 4px; font-size: 16px; }
+  #start p, #quit p { margin: 0 12px 4px; color: var(--muted, #8c8d94); font-size: 14px; }
+  #start div, #quit div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  #start button, #quit button { padding: 10px 16px 14px; display: grid; justify-items: center; gap: 4px; font-weight: 600;
     background: color-mix(in srgb, var(--text, #e9e9ec) 8%, var(--panel, #16171a)); }
   #start i { width: 44px; height: 44px; border-radius: 50%; margin: 4px 0; }
+  #quit button { place-content: center; min-height: 48px; padding: 8px 14px; }
+  #quit [data-resign] { background: var(--accent, #d6d7dc); color: var(--ground, #0e0f11); }
   /* The flat board: seen from above, the person's side at the bottom, every square a button. */
   #flat { grid-area: flat; display: flex; justify-content: center; align-items: center; min-width: 0; }
   body[data-view="flat"] #flat { padding: 8px 0; }
@@ -97,6 +105,7 @@
   /* A phone: the hint has the screen's width, not the board's, or a long hint makes the board smaller and itself longer (M446). */
   @media (max-width: 520px) {
     .top { width: calc(100vw - 32px); justify-self: center; }
+    body.playing #pin { width: 48px; padding: 0; justify-content: center; font-size: 0; }
   }
   /* A wide screen: the board on the left, the panels beside it (the same query is in main.ts). */
   @media (min-width: 900px) and (orientation: landscape) {
@@ -110,7 +119,8 @@
     #moves li:first-child { margin-left: 0; padding-left: 0; }
     #moves i { margin-left: 0; width: 3ch; }
     .actions { gap: 8px; }
-    .actions > button:not(#more) { padding: 0 16px; }
+    .actions > button:not(#more, #resign) { padding: 0 16px; }
+    body.playing .actions > #pin { width: 48px; padding: 0; justify-content: center; font-size: 0; }
   }
   .grid { display: grid; border-radius: 10px; overflow: hidden; pointer-events: auto; box-shadow: 0 0 0 8px #3a2016, 0 14px 40px rgba(0, 0, 0, 0.5); }
   /* The 3D board's wood, seen from above. */
@@ -154,6 +164,7 @@
   <div class="actions">
     <button type="button" id="new" aria-haspopup="dialog" aria-expanded="false"></button>
     <button type="button" id="pin"></button>
+    <button type="button" id="resign" data-aiko="resign" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2.5a1 1 0 0 1 1 1V4h12.2a.8.8 0 0 1 .66 1.25L16.4 9l2.46 3.75a.8.8 0 0 1-.66 1.25H6v7a1 1 0 1 1-2 0V3.5a1 1 0 0 1 1-1z"/></svg></button>
     <button type="button" id="more" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
     <div class="popup" id="menu" role="menu">
       <button type="button" role="menuitemcheckbox" data-bar><span></span></button>
@@ -164,6 +175,11 @@
       <h2></h2>
       <p hidden></p>
       <div><button type="button" data-new="white" data-aiko="new_white"></button><button type="button" data-new="black" data-aiko="new_black"></button></div>
+    </div>
+    <div class="popup" id="quit" role="dialog">
+      <h2></h2>
+      <p></p>
+      <div><button type="button" data-stay></button><button type="button" data-resign></button></div>
     </div>
   </div>
 </div>

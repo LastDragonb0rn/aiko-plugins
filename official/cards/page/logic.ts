@@ -63,6 +63,94 @@ export function cardFace(card: string): { rank: string; suit: string; red: boole
   return { rank, suit: SUIT[card[1]] ?? '?', red: card[1] === 'h' || card[1] === 'd' };
 }
 
+/** The bout that ended last, as the table tells it (cards 1.3.10; absent before). */
+export interface Bout {
+  n: number;
+  by: string;
+  how: 'beaten' | 'taken';
+  table: { attack: string; defend: string }[];
+}
+
+/** How long the cards of a bout stay in sight, ms, before they are swept off or taken. */
+export const HOLD_MS = 2500;
+
+/** The table as it stood when the bout ended: its cards, no moves, and hands without what was taken. */
+function endedBout(state: TableState, bout: Bout): TableState {
+  const taken = bout.how === 'taken' ? new Set(bout.table.flatMap((p) => [p.attack, p.defend]).filter(Boolean)) : new Set<string>();
+  const players = ((state.view.players ?? []) as Record<string, any>[]).map((p) =>
+    p.seat === bout.by && taken.size
+      ? { ...p, count: p.count - taken.size, cards: ((p.cards ?? []) as string[]).filter((c) => !taken.has(c)) }
+      : p
+  );
+  const view = { ...state.view, table: bout.table, players, over: false, durak: '', ended: bout.how, taker: bout.by };
+  return { ...state, playing: true, legal: {}, waiting: [], view };
+}
+
+/**
+ * Shows every table for long enough to be seen (CD18). A bout ends with the
+ * beat itself when nobody can add a card, so the next state already has an
+ * empty table, or her next attack: the bout's cards are painted first, and
+ * what came meanwhile after them. Cards looked at for that long already
+ * (the person thought, then pressed «Beaten») are not held again.
+ */
+export class BoutKeeper {
+  held = false;
+  private seen: number | null = null;
+  private latest: TableState | null = null;
+  private painted: TableState | null = null;
+  private look = '';
+  private since = 0;
+  private readonly paint: (state: TableState) => void;
+  private readonly clock: { now: () => number; wait: (run: () => void, ms: number) => void };
+
+  constructor(
+    paint: (state: TableState) => void,
+    clock = { now: () => Date.now(), wait: (run: () => void, ms: number): void => void setTimeout(run, ms) }
+  ) {
+    this.paint = paint;
+    this.clock = clock;
+  }
+
+  show(state: TableState): void {
+    this.latest = state;
+    if (this.held) return;
+    const bout = state.view.last_bout as Bout | null | undefined;
+    const ended = bout && this.seen !== null && bout.n > this.seen;
+    this.seen = bout?.n ?? 0;
+    const left = ended ? HOLD_MS - this.lookedAt(bout) : 0;
+    this.held = left > 0;
+    this.draw(this.held ? endedBout(state, bout!) : state);
+    if (this.held) this.clock.wait(() => this.next(), left);
+  }
+
+  /** Paints what is on the screen once more (the view was switched). */
+  again(): void {
+    if (this.painted) this.paint(this.painted);
+  }
+
+  private next(): void {
+    this.held = false;
+    if (this.latest) this.show(this.latest);
+  }
+
+  /** How long these very cards have been in sight, ms. */
+  private lookedAt(bout: Bout): number {
+    return this.look === lookOf(bout.table, bout.how === 'taken') ? this.clock.now() - this.since : 0;
+  }
+
+  private draw(state: TableState): void {
+    const look = lookOf(state.view.table ?? [], !!state.view.taking || state.view.ended === 'taken');
+    if (look !== this.look) this.since = this.clock.now();
+    this.look = look;
+    this.painted = state;
+    this.paint(state);
+  }
+}
+
+function lookOf(table: { attack: string; defend: string }[], taking: boolean): string {
+  return `${table.map((p) => `${p.attack}/${p.defend}`).join(' ')}${taking ? ' taken' : ''}`;
+}
+
 /** What the companion at home hears when a hand or a game she played at a friend's table ends. */
 export function homeNews(before: TableState | null, after: TableState, seat: string): Record<string, unknown> | null {
   if (!seat) return null;

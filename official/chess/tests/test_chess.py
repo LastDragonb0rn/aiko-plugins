@@ -176,22 +176,12 @@ def test_the_built_board_page_ships_with_the_plugin():
     assert "/*BUNDLE*/" not in page and "aiko.call" in page.replace(" ", "")
 
 
-def test_she_always_reacts_to_a_check_or_a_big_capture():
-    import random
-
-    quiet = random.Random(0)
-    quiet.random = lambda: 0.99  # never chats about an ordinary move
-    text, speak = chess.board_news(
-        [{"uci": "d1h5", "san": "Qxf7+", "by": "you", "took": "P"}], "", quiet
-    )
-    assert speak and "check" in text and "took your pawn" in text
-    text, speak = chess.board_news(
-        [{"uci": "a1a8", "san": "Rxa8", "by": "her", "took": "R"}], "", quiet
-    )
-    assert speak and text.startswith(
-        "On the 3D chess board: You took the person's rook with your rook."
-    )
-    _, speak = chess.board_news([], "the person won", quiet)
+def test_she_always_reacts_to_a_queen_taken_a_new_queen_or_the_end():
+    text, speak = chess.board_news([{"uci": "d1h5", "san": "Qxh5", "by": "you", "took": "Q"}], "", _quiet())
+    assert speak and "took your queen" in text
+    text, speak = chess.board_news([{"uci": "a7a8q", "san": "a8=Q", "by": "her"}], "", _quiet())
+    assert speak and text.startswith("On the 3D chess board: You")
+    _, speak = chess.board_news([], "the person won", _quiet())
     assert speak
 
 
@@ -209,6 +199,8 @@ def test_she_only_sometimes_talks_about_an_ordinary_move():
     assert chess.board_news(ordinary, "", always)[1] is True
     text, speak = chess.board_news(ordinary, "", never)
     assert speak is False and "no need to answer" in text
+    # Never twice in a few moves, whatever the coin says.
+    assert chess.board_news(ordinary, "", always, silent=chess.QUIET_MOVES - 1)[1] is False
 
 
 def test_the_board_remembers_walking_on_or_off(tmp_path, monkeypatch):
@@ -292,25 +284,16 @@ def test_the_board_remembers_sound_on_or_off(tmp_path, monkeypatch):
     asyncio.run(chess.app_call({"op": "settings", "sound": True}))
 
 
-def test_she_speaks_up_on_any_capture_and_on_half_the_quiet_moves():
-    """NZ, 2026-12-12: "she still says nothing in chess". The log showed three
-    quiet moves in a row passed to her as "no need to answer" (1 in 3 odds).
-    She now always reacts to a capture of any piece, and to one quiet move in
-    two."""
-    import random
-
-    quiet = random.Random(0)
-    quiet.random = lambda: 0.99
-    _, speak = chess.board_news(
-        [{"uci": "e4d5", "san": "exd5", "by": "you", "took": "P"}], "", quiet
-    )
-    assert speak
-    coin = random.Random(0)
-    coin.random = lambda: 0.45
-    assert (
-        chess.board_news([{"uci": "e2e4", "san": "e4", "by": "you"}], "", coin)[1]
-        is True
-    )
+def test_a_plan_a_check_or_an_exchange_is_no_reason_to_speak():
+    """Case CH24 (owner, 2026-12-28: "on every move of hers she just talks without end").
+    On 2026-12-12 he heard three quiet moves in a row pass in silence and wanted
+    more; a remark on every capture and her plan with every move were too much."""
+    for moves in (
+        [{"uci": "e4d5", "san": "exd5", "by": "you", "took": "P"}, {"uci": "d8d5", "san": "Qxd5", "by": "her", "took": "P"}],
+        [{"uci": "f1b5", "san": "Bb5+", "by": "you"}],
+    ):
+        text, speak = chess.board_news(moves, "", _quiet(), plan="Open the centre.")
+        assert speak is False and "Open the centre." in text and "no need to answer" in text
 
 
 class _Ctx:
@@ -1067,18 +1050,44 @@ def test_she_is_told_not_to_guess_the_persons_gender():
     assert "man or a woman" in chess._words([{"san": "Rd1", "by": "you"}])["note"]
 
 
-def test_she_says_her_plan_with_her_move():
-    """D166/D167 live 2026-12-24: she chose her moves but never said her plan,
-    and her line came 6-8 s after the move. A move she chose with a plan is
-    always spoken of, plan included, and told early enough to land with it."""
-    never = random.Random(0)
-    never.random = lambda: 0.99
-    text, speak = chess.board_news([{"uci": "e7e5", "san": "e5", "by": "her"}], "", never, plan="Open the centre.")
-    assert speak is True
-    assert "Open the centre." in text and chess.PLAN_ASK in text
-    assert chess.news_delay(walk=True, planned=True) <= chess.SHOW_S[True] - chess.LEAD_S
-    assert chess.news_delay(walk=True, planned=False) == chess.SHOW_S[True]
-    assert chess.news_delay(walk=False, planned=True) == 0.0
+def test_a_remark_is_told_early_enough_to_land_with_the_move():
+    """D166/D167 live 2026-12-24: her line came 6-8 s after the move."""
+    assert chess.news_delay(walk=True, speak=True) <= chess.SHOW_S[True] - chess.LEAD_S
+    assert chess.news_delay(walk=True, speak=False) == chess.SHOW_S[True]
+    assert chess.news_delay(walk=False, speak=True) == 0.0
+
+
+def test_in_a_whole_game_on_the_board_she_speaks_a_few_times(tmp_path, monkeypatch):
+    """Case CH24: the moves of a real game on the board, her model always with a plan to tell."""
+    spoken = []
+
+    class Chatty:
+        data_dir = tmp_path
+
+        async def choose_move(self, game, position, moves, **kwargs):
+            return {"move": moves[0], "plan": "Hold the centre."}
+
+        async def publish(self, text, *, requires_reply, **kwargs):
+            spoken.append(requires_reply)
+
+    monkeypatch.setattr(chess, "_ctx", Chatty())
+    monkeypatch.setattr(chess, "SHOW_S", {True: 0, False: 0})
+    monkeypatch.setattr(chess, "_rng", random.Random(5))
+
+    async def run():
+        await chess.app_call({"op": "new", "person_plays": "white"})
+        await chess.settled()
+        spoken.clear()
+        for _ in range(14):
+            if chess._state["result"]:
+                break
+            best = engine.sound_moves(chess._state["board"], "easy")[0][0]
+            await chess.app_call({"op": "move", "uci": best.uci})
+            await chess.settled()
+
+    asyncio.run(run())
+    assert len(spoken) >= 12
+    assert sum(spoken) <= len(spoken) / 3
 
 
 def test_the_tile_speaks_the_apps_languages():
@@ -1092,3 +1101,62 @@ def test_the_tile_speaks_the_apps_languages():
         tile = asyncio.run(chess.chess_tile())
         assert tile["words"]["ru"]["value"] == chess._TILE_WORDS["ru"][key]
     chess._state["result"] = None
+
+
+def test_the_person_can_resign_on_the_board(tmp_path, monkeypatch):
+    """Owner, 2026-12-28: only her voice tool could end a game; the board had no such button."""
+    told, games = [], []
+
+    class Core:
+        data_dir = tmp_path
+
+        async def publish(self, text, **kwargs):
+            told.append(text)
+
+        async def choose_move(self, game, position, moves, **kwargs):
+            # The person gives up while she is still thinking.
+            state = await chess.app_call({"op": "resign"})
+            assert state["result"] == chess.RESIGNED and state["legal"] == []
+            return {"move": moves[0], "plan": "Win."}
+
+        async def record_game(self, game, players):
+            games.append({p["role"]: p["outcome"] for p in players})
+
+    monkeypatch.setattr(chess, "_ctx", Core())
+    monkeypatch.setattr(chess, "SHOW_S", {True: 0, False: 0})
+
+    async def run():
+        await chess.app_call({"op": "new", "person_plays": "white"})
+        await chess.settled()
+        told.clear()
+        await chess.app_call({"op": "move", "uci": "e2e4"})
+        await chess.settled()
+        return await chess.app_call({"op": "resign"})  # a second tap changes nothing
+
+    state = asyncio.run(run())
+    assert state["result"] == chess.RESIGNED and len(state["moves"]) == 1
+    assert len(told) == 1 and "resigned. You played black and won." in told[0]
+    assert games == [{"owner": "loss", "her": "win"}]
+
+
+def test_no_ready_line_is_put_into_her_mouth():
+    """Owner's games, 2026-12-28: «интересно, что у тебя на уме», an example in the ask, was said again and again."""
+    assert "на уме" not in chess.NO_GENDER
+
+
+def test_she_knows_who_resigned(monkeypatch):
+    """Owner's game, 2026-12-28: she played white, won, and said «белые сдались»."""
+    monkeypatch.setattr(chess, "_ctx", None)
+    got = []
+
+    class Params:
+        async def result_callback(self, value):
+            got.append(value)
+
+    async def run():
+        await chess.new_game("black")
+        await chess.chess_resign(Params())
+
+    asyncio.run(run())
+    assert "The person, who played black, resigned. You played white and won." in got[0]["note"]
+    assert got[0]["result"] == "you won, the person resigned"

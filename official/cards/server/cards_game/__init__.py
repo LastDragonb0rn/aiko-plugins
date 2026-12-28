@@ -71,7 +71,10 @@ def describe_move(game: str, move: dict) -> str:
         # "put X on the table" read as the other side's attack: she said
         # «ну ты и давишь» about her own card (CD15).
         "attack": f"attacked with {card_words(move.get('card', ''))}",
-        "defend": f"beat a card with {card_words(move.get('card', ''))}",
+        # Which card it beat, and that the table is empty now: one piece of news
+        # tells the beat and her next attack together (CD19).
+        "defend": f"beat {card_words(move['beat']) if move.get('beat') else 'a card'} with {card_words(move.get('card', ''))}"
+        + (", and that ended the bout" if move.get("ended") else ""),
         "take": "took the cards",
         "pass": "said «бито» (passed)",
     }.get(action, action)
@@ -276,7 +279,18 @@ class DurakGame(SeesTheTable, TableGame):
 
     def play(self, seat, move):
         assert self.engine is not None
-        self.engine.act(seat, str(move.get("action", "")), str(move.get("card") or ""), int(move.get("target", -1)))
+        card = str(move.get("card") or "")
+        bout = (self.engine.last_bout or {}).get("n", 0)
+        self.engine.act(seat, str(move.get("action", "")), card, int(move.get("target", -1)))
+        if move.get("action") == "defend":
+            last = self.engine.last_bout or {}
+            move["ended"] = last.get("n", 0) != bout
+            pairs = last["table"] if move["ended"] else self.engine.view(set())["table"]
+            move["beat"] = next(p["attack"] for p in pairs if p["defend"] == card)
+
+    def position(self, view, seat):
+        """The table as it is: the bout already swept off is for the page to show, not for her to play."""
+        return super().position({k: v for k, v in view.items() if k != "last_bout"}, seat)
 
     def view(self, mine):
         return self.engine.view(mine) if self.engine else {}

@@ -65,3 +65,17 @@ test('the new words are in uk, ru, es and ja', () => {
     }
   }
 });
+
+// CD18: every table goes through the keeper, so no path paints past an ended bout.
+test('an ended bout is painted first, over the lobby too, and says how it ended', () => {
+  assert.match(main, /show: \(state\) => bouts\.show\(state\)/);
+  assert.match(html, /body\.bout-ended #lobby \{ display: none; \}/);
+  assert.equal(say('ru', 'Beaten: the cards leave the table'), 'Бито: карты уходят со стола');
+  assert.equal(say('uk', '{name} takes the cards', { name: 'Джарвіс' }), 'Джарвіс бере карти');
+});
+
+// CD18: the card on top covered the suit of the card it beat, in both views.
+test('a beaten card keeps its rank and suit in sight', () => {
+  assert.match(html, /\.felt \.pair \.card \+ \.card \{ position: absolute; left: 10px; top: 56px;/); // rank and suit take 54px
+  assert.match(main, /new THREE\.Vector3\(0\.05, 0, 0\.25\)/); // and 0.23 of the 0.5 in 3D
+});

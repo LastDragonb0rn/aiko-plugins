@@ -26,6 +26,7 @@ import { TableClient, type Aiko } from '../../_table/client.ts';
 import { figureFor } from '../../_table/figures.ts';
 import { chosenView, drawLead, drawViewButton, switchView, type ViewMode } from '../../_table/view.ts';
 import {
+  BoutKeeper,
   aroundMe,
   cardFace,
   durakButtons,
@@ -52,9 +53,17 @@ const GAME = (document.body.dataset.game === 'durak' ? 'durak' : 'poker') as 'po
 const FLY_MS = 380;
 const aiko = window.aiko;
 const sounds = new Sounds();
-const client = new TableClient(aiko, { key: 'cards', text, show: (state, before) => show(state, before), news: homeNews });
+const client = new TableClient(aiko, { key: 'cards', text, show: (state) => bouts.show(state), news: homeNews });
 let mode: ViewMode = chosenView(GAME, window.innerWidth, window.innerHeight);
 document.body.dataset.view = mode;
+/** What the page shows: the client's state, but a bout that has just ended first. */
+let shown: TableState | null = null;
+const bouts = new BoutKeeper((state) => {
+  // The lobby's «New game» waits for the last bout too.
+  document.body.classList.toggle('bout-ended', !!state.view.ended);
+  show(state, shown);
+  shown = state;
+});
 const send = (request: Record<string, unknown>) => client.send(request);
 let soundOn = recall('aiko.cards.sound') !== 'off';
 
@@ -450,9 +459,9 @@ function drawTable(state: TableState, before: TableState | null): void {
   }
   if (GAME === 'durak' && v.table) {
     (v.table as { attack: string; defend: string }[]).forEach((pair, k) => {
-      const at = new THREE.Vector3((k - ((v.table.length as number) - 1) / 2) * (CARD_W + 0.12), 0, 0);
+      const at = new THREE.Vector3((k - ((v.table.length as number) - 1) / 2) * (CARD_W + 0.12), 0, 0.14);
       put(`att:${pair.attack}`, pair.attack, at);
-      if (pair.defend) put(`def:${pair.defend}`, pair.defend, at.clone().add(new THREE.Vector3(0.07, 0, 0.1)), 0.18, 0.004);
+      if (pair.defend) put(`def:${pair.defend}`, pair.defend, at.clone().add(new THREE.Vector3(0.05, 0, 0.25)), -0.07, 0.004);
     });
     if (v.deck) {
       for (let i = 0; i < Math.min(6, Math.ceil(v.deck / 6)); i++) {
@@ -508,6 +517,10 @@ function statusLine(state: TableState): string {
   const v = state.view;
   if (GAME === 'poker' && v.winner) {
     return v.winner === state.me ? text('You won the game') : text('{name} won the game', { name: names[v.winner] ?? '' });
+  }
+  if (v.ended === 'beaten') return text('Beaten: the cards leave the table');
+  if (v.ended === 'taken') {
+    return v.taker === state.me ? text('You take the cards') : text('{name} takes the cards', { name: names[v.taker] ?? '' });
   }
   if (GAME === 'durak' && v.over) {
     return v.durak === state.me ? text('You are the durak') : text('{name} is the durak', { name: names[v.durak] ?? '' });
@@ -574,7 +587,7 @@ viewButton.addEventListener('click', () => {
   mode = switchView(GAME, mode);
   document.body.dataset.view = mode;
   drawViewButton(viewButton, mode, text);
-  if (client.current) show(client.current, client.current);
+  bouts.again();
 });
 resize();
 if (typeof ResizeObserver !== 'undefined') {

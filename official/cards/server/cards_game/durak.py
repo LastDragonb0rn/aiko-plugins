@@ -55,6 +55,9 @@ class Durak:
         self.durak = ""
         self.over = False
         self.log: list[dict] = []
+        # The bout that ended last, with its cards: a bout may end with the very
+        # beat nobody can add to, and the page shows that beat before it goes.
+        self.last_bout: dict | None = None
         for _ in range(HAND):
             for p in self.players:
                 p.hand.append(self.deck.pop())
@@ -206,6 +209,12 @@ class Durak:
 
     def _end_bout(self, taken: bool) -> None:
         cards = [c for pair in self.table for c in (pair.attack, pair.defend) if c]
+        self.last_bout = {
+            "n": (self.last_bout or {}).get("n", 0) + 1,
+            "by": self.defender,
+            "how": "taken" if taken else "beaten",
+            "table": self._pairs(),
+        }
         defender = self.player(self.defender)
         assert defender is not None
         if taken:
@@ -227,6 +236,9 @@ class Durak:
             self.attacker = old_defender if not self.player(old_defender).out else self._next_in(old_defender)  # type: ignore[union-attr]
         self.defender = self._next_in(self.attacker)
         self._start_bout()
+
+    def _pairs(self) -> list[dict]:
+        return [{"attack": p.attack, "defend": p.defend} for p in self.table]
 
     def _refill(self) -> None:
         order = [self.attacker] + [s for s in self._throwers() if s != self.attacker] + [self.defender]
@@ -263,7 +275,8 @@ class Durak:
             "attacker": self.attacker,
             "defender": self.defender,
             "taking": self.taking,
-            "table": [{"attack": p.attack, "defend": p.defend} for p in self.table],
+            "table": self._pairs(),
+            "last_bout": self.last_bout,
             "limit": self.bout_limit,
             "waiting": self.waiting_for(),
             "passed": sorted(self.passed),

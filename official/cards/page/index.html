@@ -6,6 +6,10 @@
 <style>
   html, body { margin: 0; height: 100%; background: var(--ground, #0e0f11); color: var(--text, #e9e9ec);
     font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+  /* A finger held on a button must not select its words and open the system's «Copy» menu (aisuka M462).
+     The app turns that off for itself, but this page is a document of its own. */
+  body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  input, textarea { user-select: text; -webkit-user-select: text; -webkit-touch-callout: default; }
   #stage { position: fixed; inset: 0; }
   #table { width: 100%; height: 100%; display: block; touch-action: none; }
   .hud { position: fixed; left: 16px; right: 140px; top: 14px; display: flex; align-items: center; gap: 12px;
@@ -52,8 +56,9 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
   .felt .laid { flex: none; max-width: 100%; display: flex; flex-direction: column; align-items: center; gap: 14px; }
   .felt .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 100%; padding: 0 12px; box-sizing: border-box; }
-  .felt .pair { position: relative; width: 62px; height: 92px; }
-  .felt .pair .card + .card { position: absolute; left: 12px; top: 16px; transform: rotate(10deg); }
+  /* The beaten card keeps its rank and suit in sight above the card that beat it (CD18). */
+  .felt .pair { position: relative; width: 64px; height: 132px; }
+  .felt .pair .card + .card { position: absolute; left: 10px; top: 56px; transform: rotate(4deg); }
   .felt .card { cursor: default; }
   .felt .back { background: repeating-linear-gradient(45deg, #2a3e6b 0 6px, #23365e 6px 12px); box-shadow: 0 2px 6px rgba(0,0,0,0.35); }
   .felt .note { font-size: 13px; color: rgba(255,255,255,0.8); font-variant-numeric: tabular-nums; }
@@ -79,6 +84,7 @@
     gap: 10px; align-items: stretch; min-width: 240px; padding: 18px; border-radius: 20px;
     background: color-mix(in srgb, var(--panel, #16171a) 92%, transparent); }
   #lobby[hidden], #lobby [hidden] { display: none !important; }
+  body.bout-ended #lobby { display: none; }
   #lobby-form { display: flex; flex-direction: column; gap: 10px; }
   #name { border: 0; border-radius: 12px; padding: 10px 12px; font: inherit; color: var(--text, #e9e9ec);
     background: color-mix(in srgb, var(--text, #e9e9ec) 8%, var(--panel, #16171a)); }

@@ -701,6 +701,9 @@ function yourMoveWords(mustTake: boolean | undefined): string {
 
 function showStatus(): void {
   if (!state) return;
+  const playing = state.moves.length > 0 && !state.result;
+  document.body.classList.toggle('playing', playing);
+  if (!playing) quit.open(false);
   const yourTurn = state.white_to_move !== state.her_white;
   status.textContent = state.result
     ? text(state.result)
@@ -1003,6 +1006,7 @@ viewButton.addEventListener('click', () => {
 
 const menu = popup('#more', '#menu');
 const start = popup('#new', '#start');
+const quit = popup('#resign', '#quit');
 
 /** A button and the small panel it opens; a tap elsewhere or Escape closes it. */
 function popup(buttonId: string, panelId: string): { open(on: boolean): void } {
@@ -1083,6 +1087,27 @@ ending.textContent = text('The game on the board will end');
 newButton.addEventListener('click', () => {
   // Said only when there is a game to lose.
   ending.hidden = !state?.moves.length || !!state.result;
+});
+// Resigning ends the game at once, so it asks first (owner, 2026-12-28).
+const resignButton = document.querySelector<HTMLButtonElement>('#resign')!;
+resignButton.title = text('Resign');
+resignButton.setAttribute('aria-label', resignButton.title);
+document.querySelector('#quit h2')!.textContent = text('Resign this game?');
+document.querySelector('#quit p')!.textContent = text('It will count as your loss');
+const stayButton = document.querySelector<HTMLButtonElement>('[data-stay]')!;
+stayButton.textContent = text('Keep playing');
+stayButton.addEventListener('click', () => quit.open(false));
+const resignNow = document.querySelector<HTMLButtonElement>('[data-resign]')!;
+resignNow.textContent = text('Resign');
+resignNow.addEventListener('click', () => {
+  quit.open(false);
+  clearMarks();
+  selected = null;
+  const ticket = replay.ticket();
+  void window.aiko
+    .call({ op: 'resign' })
+    .then((next) => apply(next as unknown as GameState, ticket))
+    .catch(() => refresh());
 });
 const moreButton = document.querySelector<HTMLButtonElement>('#more')!;
 moreButton.title = text('Settings');
