@@ -1,11 +1,14 @@
 """The checkers plugin: Russian draughts rules, her replies, the 3D board's state."""
 
 import asyncio
+import dataclasses
 import importlib.util
 import json
 import random
 import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1] / "server"
 
@@ -28,6 +31,14 @@ def _load():
 
 checkers = _load()
 engine = sys.modules["checkers_game.engine"]
+search = sys.modules["checkers_game.search"]
+
+
+@pytest.fixture(autouse=True)
+def _no_long_thinking(monkeypatch):
+    """A short full look at every move: the tests do not wait for the deeper ones."""
+    short = {k: dataclasses.replace(v, seconds=0.0, depth=4) for k, v in search.LEVELS.items()}
+    monkeypatch.setattr(search, "LEVELS", short)
 
 
 def play(text):
@@ -185,7 +196,7 @@ def test_her_engine_takes_the_longer_line_when_it_is_better():
     # Black's c5 can take d4 alone, or b4 and then b2 (two pieces).
     board = _board({"d4": "w", "b4": "w", "b2": "w", "c5": "b", "h8": "b"}, False)
     assert sorted(m.text for m in board.legal_moves()) == ["c5:a3:c1", "c5:e3"]
-    move = engine.best_move(board, "normal", random.Random(0))
+    move = search.best_move(board, "normal", random.Random(0))
     assert len(move.taken) == 2
 
 
@@ -251,15 +262,76 @@ def test_she_always_reacts_to_a_capture_or_a_new_king():
     assert speak
 
 
+def _coin(value):
+    rng = random.Random(0)
+    rng.random = lambda: value
+    return rng
+
+
+ORDINARY = [{"uci": "c3-d4", "san": "c3-d4", "by": "you"}, {"uci": "f6-g5", "san": "f6-g5", "by": "her"}]
+
+
 def test_she_only_sometimes_talks_about_an_ordinary_move():
-    ordinary = [{"uci": "c3-d4", "san": "c3-d4", "by": "you"}, {"uci": "f6-g5", "san": "f6-g5", "by": "her"}]
-    always = random.Random(0)
-    always.random = lambda: 0.0
-    never = random.Random(0)
-    never.random = lambda: 0.99
-    assert checkers.board_news(ordinary, "", always)[1] is True
-    text, speak = checkers.board_news(ordinary, "", never)
+    assert checkers.board_news(ORDINARY, "", _coin(0.0))[1] is True
+    text, speak = checkers.board_news(ORDINARY, "", _coin(0.99))
     assert speak is False and "no need to answer" in text
+    # Never twice in a few moves, whatever the coin says.
+    assert checkers.board_news(ORDINARY, "", _coin(0.0), silent=checkers.QUIET_MOVES - 1)[1] is False
+
+
+def test_a_plan_or_an_exchange_is_no_reason_to_speak():
+    """Case CK20 (owner, 2026-12-28: "on every move of hers she just talks without end"):
+    1.5.2 made her recite her plan with every move, and speak of every capture."""
+    exchange = [
+        {"uci": "e5:g7", "san": "e5:g7", "by": "you", "took": ["f6"]},
+        {"uci": "h8:f6", "san": "h8:f6", "by": "her", "took": ["g7"]},
+    ]
+    for moves in (ORDINARY, exchange):
+        text, speak = checkers.board_news(moves, "", _coin(0.99), plan="Open the centre.")
+        assert speak is False and "Open the centre." in text and "no need to answer" in text
+
+
+def test_a_game_that_turned_is_worth_a_word_once():
+    text, speak = checkers.board_news(ORDINARY, "", _coin(0.99), turn=-checkers.SWING, silent=checkers.REST_MOVES)
+    assert speak and "turned their way" in text
+    for turn, silent in ((checkers.SWING - 1, checkers.REST_MOVES), (checkers.SWING, checkers.REST_MOVES - 1)):
+        assert checkers.board_news(ORDINARY, "", _coin(0.99), turn=turn, silent=silent)[1] is False
+    # Winning by even more is no news.
+    checkers._state["score"] = 900
+    assert checkers._standing() == checkers.DECIDED
+
+
+def test_in_a_whole_game_on_the_board_she_speaks_a_few_times(tmp_path, monkeypatch):
+    """Case CK20: the moves of a real game on the board, her model always with a plan to tell."""
+    spoken = []
+
+    class Chatty:
+        data_dir = tmp_path
+
+        async def choose_move(self, game, position, moves, **kwargs):
+            return {"move": moves[0], "plan": "Hold the centre."}
+
+        async def publish(self, text, *, requires_reply, **kwargs):
+            spoken.append(requires_reply)
+
+    monkeypatch.setattr(checkers, "_ctx", Chatty())
+    monkeypatch.setattr(checkers, "SHOW_S", {True: 0, False: 0})
+    monkeypatch.setattr(checkers, "_rng", random.Random(5))
+
+    async def run():
+        await checkers.app_call({"op": "new", "person_plays": "white"})
+        await checkers.settled()
+        spoken.clear()
+        for _ in range(16):
+            if checkers._state["result"]:
+                break
+            best = search.sound_moves(checkers._state["board"], "hard")[0][0]
+            await checkers.app_call({"op": "move", "uci": best.text})
+            await checkers.settled()
+
+    asyncio.run(run())
+    assert len(spoken) >= 12
+    assert sum(spoken) <= len(spoken) / 3
 
 
 def test_the_board_remembers_animations_and_sound(tmp_path, monkeypatch):
@@ -380,17 +452,19 @@ class Brain:
 
 
 def test_her_own_model_chooses_her_move_and_keeps_a_plan(tmp_path, monkeypatch):
-    brain = Brain(tmp_path, [{"move": "h6-g5", "plan": "Hold the long diagonal."}, {"move": "g7-h6", "plan": "Keep the flank."}])
+    brain = Brain(tmp_path, [{"move": "d6-c5", "plan": "Hold the long diagonal."}, {"move": "f8-e7", "plan": "Keep the flank."}])
     monkeypatch.setattr(checkers, "_ctx", brain)
     start("white", "hard")
     reply = play("c3-d4")
-    assert reply["your_move"] == "h6-g5" and reply["your_plan"] == "Hold the long diagonal."
+    assert reply["your_move"] == "d6-c5" and reply["your_plan"] == "Hold the long diagonal."
     assert "engine_moved" not in reply and "engine" not in checkers._state["moves"][-1]
     asked = brain.asked[0]
-    assert asked["game"] == "draughts" and "h6-g5" in asked["moves"] and asked["level"].startswith("hard")
+    assert asked["game"] == "draughts" and "d6-c5" in asked["moves"] and asked["level"].startswith("hard")
     assert "You play black" in asked["position"] and "Moves so far: c3-d4" in asked["position"]
+    # The next move with a real choice: her plan comes back to her with it.
+    board = checkers._state["board"] = engine.Board.start()
     play("g3-h4")
-    assert brain.asked[1]["plan"] == "Hold the long diagonal."
+    assert board.history and brain.asked[1]["plan"] == "Hold the long diagonal."
 
 
 def test_the_engine_moves_for_her_only_when_her_brain_is_out(tmp_path, monkeypatch):
@@ -398,6 +472,7 @@ def test_the_engine_moves_for_her_only_when_her_brain_is_out(tmp_path, monkeypat
     monkeypatch.setattr(checkers, "_ctx", brain)
     start("white")
     for said in ("c3-d4", "g3-h4"):
+        checkers._start(engine.Board.start(), "white", "normal")
         reply = play(said)
         assert reply["your_move"] and "your brain" in reply["engine_moved"]
         assert checkers._state["moves"][-1]["engine"] is True
@@ -642,18 +717,99 @@ def test_she_is_told_not_to_guess_the_persons_gender():
     assert "man or a woman" in text and "«хороший ход»" in text
 
 
-def test_she_says_her_plan_with_her_move():
-    """D166/D167 live 2026-12-24: she chose her moves but never said her plan,
-    and her line came 6-8 s after the move. A move she chose with a plan is
-    always spoken of, plan included, and told early enough to land with it."""
-    never = random.Random(0)
-    never.random = lambda: 0.99
-    text, speak = checkers.board_news([{"uci": "c5-d4", "san": "c5-d4", "by": "her"}], "", never, plan="Open the centre.")
-    assert speak is True
-    assert "Open the centre." in text and checkers.PLAN_ASK in text
-    assert checkers.news_delay(walk=True, planned=True) <= checkers.SHOW_S[True] - checkers.LEAD_S
-    assert checkers.news_delay(walk=True, planned=False) == checkers.SHOW_S[True]
-    assert checkers.news_delay(walk=False, planned=True) == 0.0
+def test_a_remark_is_told_early_enough_to_land_with_the_move():
+    """D166/D167 live 2026-12-24: her line came 6-8 s after the move."""
+    assert checkers.news_delay(walk=True, speak=True) <= checkers.SHOW_S[True] - checkers.LEAD_S
+    assert checkers.news_delay(walk=True, speak=False) == checkers.SHOW_S[True]
+    assert checkers.news_delay(walk=False, speak=True) == 0.0
+
+
+# -- she gives nothing away (owner, 2026-12-28: "so that she does not throw her pieces away"), case CK19 --
+
+
+def _random_position(rng):
+    board = engine.Board()
+    dark = [s for s in range(64) if engine.is_dark(s)]
+    for s in rng.sample(dark, rng.randint(3, 14)):
+        piece = rng.choice("wwbbWB")
+        board.squares[s] = piece.upper() if (piece == "w" and s > 55) or (piece == "b" and s < 8) else piece
+    board.white_to_move = rng.random() < 0.5
+    return board
+
+
+def test_the_search_plays_by_the_same_rules_as_the_board():
+    """Two move generators: the fast one on masks must agree with the readable one."""
+    rng = random.Random(7)
+    for i in range(150):
+        board = _random_position(rng) if i % 2 else engine.Board.start()
+        for _ in range(12):
+            legal = board.legal_moves()
+            assert set(search.moves_of(search.position_of(board))) == {search._step_of(m) for m in legal}
+            if not legal:
+                break
+            move = rng.choice(legal)
+            then = search.after(search.position_of(board), search._step_of(move))
+            board.apply(move)
+            assert then == search.position_of(board)
+
+
+@pytest.mark.parametrize("level", ["easy", "normal", "hard"])
+def test_a_move_that_gives_a_piece_away_is_not_offered(level):
+    # Black's f6-e5 and f6-g5 both walk into a man that takes for nothing; h8-g7 is sound.
+    board = _board({"d4": "w", "h4": "w", "c1": "w", "g1": "w", "f6": "b", "h8": "b", "a7": "b", "b8": "b"}, False)
+    legal, offered = _texts(board), [m.text for m, _ in search.sound_moves(board, level)]
+    assert {"f6-e5", "f6-g5"} <= set(legal)
+    assert offered and not {"f6-e5", "f6-g5"} & set(offered)
+
+
+def test_a_sacrifice_that_wins_more_is_found():
+    # White gives a man on c7 and gets more back.
+    pieces = {"b4": "w", "b6": "w", "a7": "w", "g5": "w", "f2": "b", "e3": "b", "h4": "b", "g7": "b"}
+    move, score = search.sound_moves(_board(pieces), "hard")[0]
+    assert move.text == "b6-c7" and score > search.MAN
+
+
+def test_she_chooses_among_several_sound_moves_not_one():
+    """Owner, 2026-12-19: she plays herself. The search only drops the blunders."""
+    board = engine.Board.start()
+    board.play(board.parse("c3-d4"))
+    for level, least in (("easy", 4), ("normal", 4), ("hard", 3)):
+        assert len(search.sound_moves(board, level)) >= least
+
+
+def test_a_blunder_she_names_anyway_is_not_played(tmp_path, monkeypatch):
+    brain = Brain(tmp_path, [{"move": "f6-e5", "plan": "Attack."}])
+    monkeypatch.setattr(checkers, "_ctx", brain)
+    start("white")
+    board = checkers._state["board"] = _board(
+        {"d4": "w", "h4": "w", "c1": "w", "g1": "w", "f6": "b", "h8": "b", "a7": "b", "b8": "b"}, False
+    )
+    asyncio.run(checkers._her_turn(board))
+    assert checkers._state["moves"][-1]["san"] not in ("f6-e5", "f6-g5")
+
+
+def test_her_only_sound_move_is_played_without_asking(tmp_path, monkeypatch):
+    brain = Brain(tmp_path, [])
+    monkeypatch.setattr(checkers, "_ctx", brain)
+    start("white")
+    board = checkers._state["board"] = _board({"d4": "w", "a1": "w", "c5": "b", "h8": "b"}, False)
+    asyncio.run(checkers._her_turn(board))
+    assert checkers._state["moves"][-1]["san"] == "c5:e3" and brain.asked == []
+
+
+def test_picking_any_offered_move_never_loses_to_a_greedy_player():
+    """A model that cannot count is as good as chance; chance among sound moves must do."""
+    rng = random.Random(3)
+    board = engine.Board.start()
+    for _ in range(120):
+        if board.outcome():
+            break
+        if board.white_to_move:  # the person: takes the most, else anything
+            board.play(max(board.legal_moves(), key=lambda m: (len(m.taken), rng.random())))
+        else:
+            board.play(rng.choice(search.sound_moves(board, "easy"))[0])
+    left = board.count()
+    assert left["b"] + 3 * left["B"] > left["w"] + 3 * left["W"]
 
 
 def test_the_tile_speaks_the_apps_languages(monkeypatch):

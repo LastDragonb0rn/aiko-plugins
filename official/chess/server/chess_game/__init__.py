@@ -42,6 +42,8 @@ _state: dict = {
     "result": "",
     "moves": [],
     "plan": "",
+    "told": None,  # her chance to win, in percent, when she last said something about the game
+    "silent": 0,  # the person's moves since then
 }
 # The bar's last answer: (position, white's share), so a poll does not search again.
 _share: dict = {"key": None, "value": 50}
@@ -300,6 +302,8 @@ def _start(board: Board, person_plays: str, level: str) -> None:
         result="",
         moves=[],
         plan="",
+        told=None,
+        silent=0,
     )
     _state["level"] = level if level in ("easy", "normal", "hard") else "normal"
     _save_game()
@@ -466,27 +470,31 @@ def board_state() -> dict:
     }
 
 
-# How often she says something about an ordinary move: a person playing
-# chess talks now and then, not after every move.
-CHAT_CHANCE = 0.5
-# Pieces whose loss is worth a word.
+# She does not comment on every move (owner, 2026-12-28): after a remark she
+# lets this many of the person's moves pass, then speaks of an ordinary one
+# this often. What matters (`_worth_a_word`) needs only a move of rest, and the
+# end of the game none.
+QUIET_MOVES = 4
+REST_MOVES = 2
+CHAT_CHANCE = 0.35
 # Seconds the board takes to show the moves with walking on, so she speaks
 # about a move once it has been seen.
 SHOW_S = {True: 5.0, False: 1.5}
-# How long her reply takes to be heard: news of a move she chose is told this
+# How long her reply takes to be heard: news she speaks of is told this
 # much earlier, so her line lands with the move, not 6-8 s after it (D166/D167).
 LEAD_S = 3.0
-# Asked of her after a move she chose herself: the move and the idea behind it.
-PLAN_ASK = (
-    " Say it now, with the move: in one short line, what you did and the idea of your plan,"
-    " in your own character."
+# The remark itself. Her plan is hers to know; reciting it with every move is not a talk.
+REMARK_ASK = (
+    " React the way you would at a real board, in your own character, in one short line."
+    " Do not retell the move and do not explain your plan."
 )
 
 
-def news_delay(*, walk: bool, planned: bool) -> float:
+def news_delay(*, walk: bool, speak: bool) -> float:
     """How long to wait before telling her of the moves: the board shows them first."""
     show = SHOW_S[walk]
-    return max(0.0, show - LEAD_S) if planned else show
+    return max(0.0, show - LEAD_S) if speak else show
+
 
 _settings: dict = {"walk": True, "sound": True, "bar": True}
 # A swing of the bar this big (points of white's share) in one exchange is worth a word.
@@ -642,6 +650,17 @@ def move_words(m: dict) -> str:
     return line + "."
 
 
+def _worth_a_word(moves: list[dict], swing: tuple[int, int] | None) -> bool:
+    """A new queen, a queen taken, or a game that has turned.
+
+    A pawn or a piece exchanged, or a check, is an ordinary move.
+    """
+    return (
+        bool(swing and abs(swing[1] - swing[0]) >= SWING)
+        or any((m.get("took") or "").upper() == "Q" or "=" in m["san"] for m in moves)
+    )
+
+
 def board_news(
     moves: list[dict],
     result: str,
@@ -650,16 +669,14 @@ def board_news(
     plan: str = "",
     now: str = "",
     why: str = "",
+    silent: int = QUIET_MOVES,
 ) -> tuple[str, bool]:
     """What she is told about the latest moves, and whether to answer out loud.
 
-    She always reacts to a check, a mate, the end of the game, any piece
-    taken or a big swing of the "who is winning" bar (`swing` is her chance
-    before and after, in percent); about a quiet move she says something one
-    time in two, like a person at the board.
+    `swing` is her chance on the "who is winning" bar when she last spoke and
+    now, in percent; `silent` how many of the person's moves passed since then.
     """
     lines = [move_words(m) for m in moves]
-    worth = bool(result) or any(m.get("took") or m["san"][-1:] in "+#" for m in moves)
     if swing and not result:
         before, after = swing
         if abs(after - before) >= SWING:
@@ -667,7 +684,6 @@ def board_news(
             lines.append(
                 f"The game turned {turn}: your chances went from {before}% to {after}%."
             )
-            worth = True
     if result:
         lines.append(f"The game is over: {why or RESULT_FOR_HER.get(result, result)}.")
     if plan and not result:
@@ -675,14 +691,12 @@ def board_news(
     if now:
         # Every line she hears carries where the game stands, so she never guesses the material.
         lines.append(f"Now: {now}")
-    planned = bool(plan and not result)
-    speak = worth or planned or rng.random() < CHAT_CHANCE
-    if planned:
-        ask = PLAN_ASK
-    elif speak:
-        ask = " React the way you would at a real board, in your own character, in one short line."
-    else:
-        ask = " Just keep it in mind; no need to answer."
+    speak = (
+        bool(result)
+        or (silent >= REST_MOVES and _worth_a_word(moves, swing))
+        or (silent >= QUIET_MOVES and rng.random() < CHAT_CHANCE)
+    )
+    ask = REMARK_ASK if speak else " Just keep it in mind; no need to answer."
     return "On the 3D chess board: " + " ".join(lines) + ask + " " + NO_SQUARES + NO_GENDER, speak
 
 
@@ -797,10 +811,12 @@ async def _answer_on_board(board: Board, before: int, was: int | None) -> None:
     if _state["board"] is not board:
         return
     now = await asyncio.to_thread(_her_share, board)
-    swing = (was, now) if was is not None else None
+    before_now = _state["told"] if _state["told"] is not None else was
+    swing = (before_now, now) if before_now is not None else None
     moves = _state["moves"][before:]
     if not moves:
         return
+    _state["silent"] += sum(m["by"] == "you" for m in moves)
     hers = any(m["by"] == "her" and not m.get("engine") for m in moves)
     now_words = await asyncio.to_thread(situation, board)
     text, speak = board_news(
@@ -810,11 +826,14 @@ async def _answer_on_board(board: Board, before: int, was: int | None) -> None:
         plan=_state["plan"] if hers else "",
         now=now_words,
         why=result_for_her() if _state["result"] else "",
+        silent=_state["silent"],
     )
-    planned = bool(hers and _state["plan"] and not _state["result"])
-    await _tell_her(
-        text, speak=speak, delay_s=news_delay(walk=bool(_settings["walk"]), planned=planned)
-    )
+    if speak or _state["told"] is None:
+        _state["told"] = now
+    if speak:
+        _state["silent"] = 0
+    _save_game()
+    await _tell_her(text, speak=speak, delay_s=news_delay(walk=bool(_settings["walk"]), speak=speak))
 
 
 def _her_share(board: Board) -> int:
@@ -862,8 +881,8 @@ async def chess_move(params: FunctionCallParams, move_text: str):
     `person_move_words` the person's. Say what happened in pieces, in the
     first person ("I took your knight with my bishop"); never name a square
     or use chess notation out loud. You chose your move yourself:
-    `your_plan` is the plan you chose it by, so talk about the game in its
-    spirit. Call it every time the person names a move, before you say
+    `your_plan` is the plan you chose it by: keep it to yourself unless
+    asked, and say your move in a few words. Call it every time the person names a move, before you say
     anything about that move; your own move is only the one it returns.
 
     Args:

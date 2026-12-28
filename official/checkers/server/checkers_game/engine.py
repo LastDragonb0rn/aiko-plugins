@@ -15,8 +15,7 @@ A side with no move left has lost. A game is drawn when the same position
 comes up a third time, or after 30 moves in a row with only kings moving
 and nothing taken.
 
-A short alpha-beta search plays a fair casual game: meant for talking over
-a game with a person, not for beating anyone strong.
+How strong a move is lives in `search.py`.
 
 Squares are numbered as on a chess board, a1 = 0 ... h8 = 63; a1 is dark.
 A square holds "" (empty), "w" / "b" (a white or black man) or "W" / "B"
@@ -25,14 +24,11 @@ A square holds "" (empty), "w" / "b" (a white or black man) or "W" / "B"
 
 from __future__ import annotations
 
-import random
 import re
 from dataclasses import dataclass, field
 
 FILES = "abcdefgh"
 DIRECTIONS = ((1, 1), (-1, 1), (1, -1), (-1, -1))  # (file step, rank step)
-MAN, KING = 100, 300
-WIN = 100_000
 # Kings-only moves in a row, with nothing taken, after which the game is a draw.
 QUIET_LIMIT = 30
 
@@ -263,26 +259,6 @@ class Board:
         rows.append(f"  {letters}")
         return "\n".join(rows)
 
-    # ---- search ---------------------------------------------------------------
-
-    def evaluate(self) -> int:
-        """From white's side: material, men closer to crowning, the centre."""
-        score = 0
-        for sq, piece in enumerate(self.squares):
-            if not piece:
-                continue
-            rank, file = sq // 8, sq % 8
-            if king(piece):
-                value = KING
-            else:
-                ahead = rank if white(piece) else 7 - rank
-                value = MAN + ahead * 6 + (4 if 2 <= file <= 5 else 0)
-                # A man on its own back row guards it from enemy kings.
-                if ahead == 0:
-                    value += 5
-            score += value if white(piece) else -value
-        return score
-
 
 def _in_order(wanted: list[int], path: list[int]) -> bool:
     i = 0
@@ -290,48 +266,3 @@ def _in_order(wanted: list[int], path: list[int]) -> bool:
         if i < len(wanted) and sq == wanted[i]:
             i += 1
     return i == len(wanted)
-
-
-def _search(board: Board, depth: int, alpha: int, beta: int, ply: int) -> int:
-    moves = board.legal_moves()
-    if not moves:
-        return -WIN + ply
-    if depth <= 0 and not moves[0].taken:
-        value = board.evaluate()
-        return value if board.white_to_move else -value
-    if depth <= -4:  # captures are followed a little past the horizon, not forever
-        value = board.evaluate()
-        return value if board.white_to_move else -value
-    moves.sort(key=lambda m: (-len(m.taken), -m.crowned))
-    for move in moves:
-        child = board.copy()
-        child.apply(move)
-        score = -_search(child, depth - 1, -beta, -alpha, ply + 1)
-        if score > alpha:
-            alpha = score
-            if alpha >= beta:
-                break
-    return alpha
-
-
-DEPTH = {"easy": 1, "normal": 4, "hard": 6}
-
-
-def best_move(board: Board, level: str = "normal", rng: random.Random | None = None) -> Move:
-    """Her move. Easy plays loosely; normal and hard look further ahead."""
-    rng = rng or random.Random()
-    moves = board.legal_moves()
-    if len(moves) == 1:
-        return moves[0]
-    depth = DEPTH.get(level, 4)
-    scored = []
-    for move in moves:
-        child = board.copy()
-        child.apply(move)
-        scored.append((-_search(child, depth - 1, -WIN * 2, WIN * 2, 1), move))
-    best = max(s for s, _ in scored)
-    # Among moves about as good as the best one, pick at random so games differ;
-    # easy also allows clearly weaker ones.
-    slack = 120 if level == "easy" else 8
-    near = [m for s, m in scored if s >= best - slack]
-    return rng.choice(near)
