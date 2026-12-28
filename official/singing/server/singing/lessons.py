@@ -306,6 +306,7 @@ class Lessons:
 
     async def want_studio(self, disk: str = "") -> None:
         """The person said yes to the download, onto this disk (empty: where it is)."""
+        before = self.studio
         if not self.setup["wanted"] and not self._busy.locked() and disk:
             try:
                 await asyncio.to_thread(self.ctx.place_cache, "studio", disk)
@@ -313,15 +314,17 @@ class Lessons:
                 self.ctx.log.warning(f"Singing: the models cannot go to {disk} ({e})")
                 self._set_up(problem="disk")
                 return
-        self._set_up(wanted=True)
+        self._set_up(wanted=True, go_on=self.studio == before)
 
-    def _set_up(self, *, wanted: bool = False, problem: str = "") -> None:
-        self.setup = {"wanted": wanted, "step": 1, "done": None, "problem": problem}
+    def _set_up(self, *, wanted: bool = False, problem: str = "", go_on: bool = False) -> None:
+        """`go_on`: a try cut short goes on, so its step and percent stay in sight."""
+        at = (self.setup["step"], self.setup["done"]) if go_on else (1, None)
+        self.setup = {"wanted": wanted, "step": at[0], "done": at[1], "problem": problem}
         self._write("setup.json", self.setup)
         self.tell_app()
 
     async def cancel_studio(self) -> None:
-        self._set_up()
+        self._set_up(go_on=True)
         if self._installing is not None:
             self._installing.cancel()
 
@@ -348,7 +351,7 @@ class Lessons:
         finally:
             self._installing.cancel()
             self._installing = None
-        self._set_up(problem=problem)
+        self._set_up(problem=problem, go_on=bool(problem))
 
     async def remove_studio(self) -> bool:
         """The models off the disk; not while they are being used."""

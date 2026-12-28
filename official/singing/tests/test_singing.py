@@ -630,6 +630,35 @@ async def test_a_download_cut_short_goes_on_where_it_was(ctx, monkeypatch):
     assert room["disk"] == "/" and room["disks"][0]["fits"]
 
 
+@pytest.mark.asyncio
+async def test_after_a_stop_the_step_and_percent_are_there_from_the_first_second_sg20(
+    ctx, monkeypatch
+):
+    """Up to 4 s of «step 1» with no percent, until the installer had looked around."""
+    page = _no_models(ctx, monkeypatch)
+
+    async def install(studio, progress):
+        progress(2, 0.54)
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(setup, "install", install)
+    await page({"op": "install", "disk": "/big"})
+    job = asyncio.ensure_future(ctx.jobs["learn"]({}))
+    while ctx.status.get("progress") != 0.54:
+        await asyncio.sleep(0.01)
+    await page({"op": "stop_install"})
+    await job
+    assert not (await page({}))["setup"]["wanted"]
+
+    view = await page({"op": "install", "disk": "/big"})
+    assert (view["setup"]["step"], view["setup"]["done"]) == (2, 0.54)
+    assert ctx.status["text"]["en"].startswith("Step 2 of 2") and ctx.status["progress"] == 0.54
+
+    await page({"op": "stop_install"})
+    view = await page({"op": "install", "disk": "/other"})  # nothing is there yet
+    assert (view["setup"]["step"], view["setup"]["done"]) == (1, None)
+
+
 class Net:
     def __init__(self, **_): ...
     async def __aenter__(self):
