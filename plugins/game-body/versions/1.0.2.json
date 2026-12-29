@@ -1,0 +1,43 @@
+{
+  "schema": "aiko.registry.version/1",
+  "id": "game-body",
+  "version": "1.0.2",
+  "published_at": "2026-12-29T08:52:50Z",
+  "review": "reviewed",
+  "release": {
+    "repo": "LastDragonb0rn/aiko-plugins",
+    "tag": "game-body-v1.0.2",
+    "commit": "b9705c8787e7a90897145c598c3082cc16826bf2"
+  },
+  "artifact": {
+    "url": "https://github.com/LastDragonb0rn/aiko-plugins/releases/download/game-body-v1.0.2/game-body-1.0.2.aiko",
+    "sha256": "f1c734429fe1804978562ea1019212d58245141cd8e4dd4621c56b69bde5e87f",
+    "size": 24993
+  },
+  "aiko_api": ">=1.7,<2.0",
+  "kind": "code",
+  "experimental": true,
+  "device": true,
+  "permissions": {
+    "gpu": [
+      "runpod"
+    ],
+    "device": [
+      "keyboard",
+      "mouse",
+      "programs",
+      "downloads"
+    ],
+    "network": [
+      "github.com",
+      "codeload.github.com",
+      "huggingface.co",
+      "runpod.io",
+      "astral.sh"
+    ]
+  },
+  "findings": [
+    "native-code",
+    "runs-programs"
+  ]
+}
