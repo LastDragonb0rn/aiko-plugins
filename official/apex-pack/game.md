@@ -17,10 +17,12 @@
 
 # Remind
 
+- Where to stand (topic "place"): it is quiet, the ring has not closed yet and the player stands low, in the open or at the edge. Name one house, rock or height that is on the screen, or on the map inside the next ring, and why it is better. Silent when they are well placed or already on the way.
+- Time to leave (topic "leave"): fewer of us than of them, a teammate just fell with enemies near, or a second squad joins the fight. Say it at once, also in a fight: leave, and which way, by a cover or a door on the screen. Not when the last enemy is nearly down.
 - The next ring is far and the player is busy with something else: which way to go and past what cover, while nobody shoots. Not the timer itself.
 - A teammate is knocked: not that they are, but from where to come and when, so that nobody else goes down.
 - The banner is with us and it is quiet: a beacon that is near and out of sight of others.
-- Fewer of us than of them, or the player is badly hurt in the open: step back to the teammates or behind cover, by a place that is on the screen.
+- The player is badly hurt in the open: step back to the teammates or behind cover, by a place that is on the screen.
 - Right after a won fight: cover first, the noise brings another squad.
 
 # Quiet
