@@ -9,11 +9,11 @@
 - Top left: the map. Under it the ring: a round number and a timer. "CLOSING" with a bar: the ring is moving now. A number in a circle with a timer: it will move when the timer ends. On the map, orange or red is outside the ring.
 - "GET BACK IN THE RING" or everything tinted red-orange: the player is outside.
 - Bottom right: the weapon. The large number is the magazine, the small one below it is what is left in reserve. No number: hands or a knife are out.
-- The name of the place the player has just entered stands large and white right of the small map, top left, for four seconds. Small labels over the land are other places.
+- The name of the place the player has just entered stands large and white right of the small map, top left, for four seconds. Small labels over the land are not it.
 - Bottom centre: the ultimate; a glowing icon without a percent: it is ready.
 - Top right: squads left, kills, damage. Below it the kill feed.
 - A legend picture and "spectating" with another player's name: the player is out, those bars are not theirs.
-- After the match: a page with the place of the squad ("SQUAD ELIMINATED", "CHAMPIONS OF THE ARENA", "#15"). Under the name of each of the three stand kills / assists / knocks in a row, 1/0/1: only the first is the kills; then the damage. The kills of the squad together stand there too. No menu.
+- After the match: a page with the place of the squad ("SQUAD ELIMINATED", "CHAMPIONS OF THE ARENA", "#15"). Under the name of each of the three stand kills / assists / knocks in a row, 1/0/1: only the first is the kills; then the damage. The kills of the whole squad stand there too. No menu.
 
 # Remind
 
@@ -51,7 +51,7 @@ Classes. Assault: Bangalore, Revenant, Fuse, Mad Maggie, Ballistic. Skirmisher: 
 - Two or more support: long fights together, revive and come back, do not trade one for one.
 - Two or more assault or skirmisher: open fights first and fast, all three at once, leave before a third squad comes.
 - A controller: take a building inside the next ring early and let them come. A ring console shows the next ring.
-- Recon: go up to a survey beacon that stands on the map and scan with it before moving (they use it, they do not place it), fight only those you have seen.
+- Recon: go up to a survey beacon that stands on the map and scan with it before moving fight only those you have seen.
 - No support: nobody to save you, keep closer and leave a lost fight sooner.
 - No way to move fast: go to the ring early and by cover.
 - One of each kind: name who goes in first and who holds the cover.
