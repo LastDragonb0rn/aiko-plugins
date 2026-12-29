@@ -212,7 +212,7 @@ async def test_the_pc_gone_and_back(made):
     it.pc.connected = True
     await it.pc.connection(True)
     assert it.eyes.game == "Hades"
-    assert (await use(it, "stop_watching_play")) == {"watching": False}
+    assert (await use(it, "stop_watching_play"))["watching"] is False
     await it.pc.connection(True)  # nobody wants it now: it only asks how things are
     assert it.pc.got[-1] == {"do": "state"}
 
@@ -398,3 +398,37 @@ async def test_the_journal_is_for_the_owner_only(made):
     assert "error" in await use(it, "look_in_match_journal")
     assert "error" in await use(it, "correct_match_journal", field="", forget=True)
     assert len(it.watching.journal.last()) == 1
+
+
+async def test_stop_watching_over_her_orb_closes_obs_too(made):
+    """Core's own switch ends her looks only; on 2026-12-29 OBS went on (WG23)."""
+    it = made({"step": "watching", "game": "Made-up Quest"})
+    await it.pc.says(step="off")
+    await it.watching.call({"op": "set", "setting": "auto", "value": True})
+    it.screen.playing = {"name": "Made-up Quest"}
+    await it.watching.tick()
+    assert it.watching.step == "watching"
+    await it.eyes.stop()
+    await it.watching.tick()
+    assert it.pc.got[-1]["do"] == "watch"  # it may be a blink of her eyes
+    await it.watching.tick()
+    assert it.pc.got[-1] == {"do": "stop"} and it.watching.step == "off"
+    before = len(it.pc.got)
+    for _ in range(4):
+        await it.watching.tick()
+    assert len(it.pc.got) == before
+
+
+async def test_she_says_obs_is_off_only_once_the_pc_says_so(made, monkeypatch):
+    """WG24."""
+    it = made({"step": "watching", "game": "Hades"})
+    await use(it, "get_ready_to_play")
+    assert (await use(it, "stop_watching_play"))["obs"] == "closed"
+    monkeypatch.setattr(plugin, "CLOSE_S", 0.05)
+    await it.pc.says(step="watching", game="Hades")
+
+    async def deaf(message):
+        it.pc.got.append(message)
+
+    monkeypatch.setattr(it.watching._ctx.device, "send", deaf)
+    assert "not known" in (await use(it, "stop_watching_play"))["obs"]
