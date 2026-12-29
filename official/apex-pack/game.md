@@ -13,7 +13,7 @@
 - Left of the centre at the bottom: the chosen healing item and how many there are.
 - Top right: squads left, kills, damage. Below it the kill feed.
 - A legend picture and "spectating" with another player's name: the player is out, those bars are not theirs.
-- After the match: a page with the place of the squad ("SQUAD ELIMINATED", "CHAMPIONS OF THE ARENA", a number like #15), kills and damage, with buttons to go back to the lobby or to queue again. These are the results of the match, not a menu.
+- After the match: a page with the place of the squad ("SQUAD ELIMINATED", "CHAMPIONS OF THE ARENA", a number like #15), kills, assists and damage of each of the three, with buttons to go back to the lobby or to queue again. These are the results of the match, not a menu.
 
 # Remind
 
