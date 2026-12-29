@@ -1,8 +1,9 @@
-"""«Russian» here is the name of a language, never of a game or its rules.
+"""«Russian» here is the name of a language; the country is named nowhere.
 
-Owner, 2026-12-29: the checkers README called its rules by that country; they
-are «Eastern European draughts». The country itself is named only by the
-cities game, whose rule is that she never says a city there.
+Owner, 2026-12-29: the checkers README called its rules by that country (they
+are «Eastern European draughts»), and the country must not be in the project at
+all. Languages, speech models and voices are not touched. `server/tests/
+test_wording.py` in aisuka is the same check.
 """
 
 import re
@@ -17,7 +18,11 @@ GAMES = re.compile(
     r"|\bdamas\s+rusas\b|ロシア(?:式|ン)?・?(?:チェッカー|ドラフツ)",
     re.IGNORECASE,
 )
-COUNTRY = re.compile(r"\bRussia\b|\bРосси[яиюей]\b|\bРосі[яїюєй]\b|\bRusia\b")
+COUNTRY = re.compile(
+    r"\bRussia\b|\bРосси[яиюей]\w*|\bроссийск\w*|\bРосі[яїюєй]\w*|\bRusia\b|ロシア(?!語)"
+    r"|\b(?:post-)?Soviet\b|\bUSSR\b|\bСССР\b|\bMoscow\b|\bМоскв\w*|🇷🇺"
+    r"|\bRussian (?:sites?|cit(?:y|ies)|compan(?:y|ies)|engines?|market|users?)\b"
+)
 
 
 def files():
@@ -28,19 +33,16 @@ def files():
             yield name, path.read_text("utf-8", errors="replace")
 
 
-def test_no_game_and_no_rules_are_named_after_russia():
+def test_the_country_is_named_nowhere():
     found = [f"{name}: {m.group(0)!r}" for name, text in files() for m in GAMES.finditer(text)]
-    found += [
-        f"{name}: {m.group(0)!r}"
-        for name, text in files()
-        if not re.match(r"(official|plugins)/cities/", name)
-        for m in COUNTRY.finditer(text)
-    ]
+    found += [f"{name}: {m.group(0)!r}" for name, text in files() for m in COUNTRY.finditer(text)]
     assert not found, "\n".join(found)
 
 
 def test_the_check_sees_the_wording_it_was_made_for():
     for bad in ("Russian draughts", "(Russian rules: no need", "(Russian board)", "русские шашки"):
         assert GAMES.search(bad), bad
-    for fine in ("English, Ukrainian and Russian.", "in Russian and Ukrainian use only the present"):
-        assert not GAMES.search(fine), fine
+    for bad in ("Ukraine and Russia grew up", "Never in Russia", "post-Soviet", "в России", "у Росії", "ロシアの"):
+        assert COUNTRY.search(bad), bad
+    for fine in ("English, Ukrainian and Russian.", "in Russian and Ukrainian use only the present", "ロシア語", "російською"):
+        assert not GAMES.search(fine) and not COUNTRY.search(fine), fine
