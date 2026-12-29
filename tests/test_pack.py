@@ -1,4 +1,5 @@
 import io
+import re
 import zipfile
 
 import pytest
@@ -69,3 +70,13 @@ def test_packing_gives_the_same_bytes_on_windows(tmp_path, monkeypatch):
     here = pack(tmp_path)
     monkeypatch.setattr("sys.platform", "win32")
     assert pack(tmp_path) == here
+
+
+@pytest.mark.parametrize("guide", sorted((ROOT / "official").glob("*/game.md")), ids=str)
+def test_core_can_read_an_official_game_pack(guide):
+    """Core refuses a longer text, and the plugin with it (`companion/game_packs.py`)."""
+    text = re.sub(r"<!--.*?-->", "", guide.read_text(encoding="utf-8"), flags=re.DOTALL)
+    assert len(text) <= 6000
+    parts = re.findall(r"^# (.+)$", text, flags=re.MULTILINE)
+    assert set(parts) <= {"Screen", "Remind", "Quiet", "Tactics", "Start"}
+    assert len(parts) == len(set(parts))
