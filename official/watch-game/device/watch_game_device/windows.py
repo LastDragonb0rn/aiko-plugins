@@ -8,7 +8,6 @@ and is not one of the programs people put on a whole screen for other reasons.
 from __future__ import annotations
 
 import sys
-import time
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import PureWindowsPath
@@ -98,7 +97,6 @@ class Desktop:
             ctypes.c_void_p,
         ]
         self._kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-        self._kernel32.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.c_void_p] * 4
 
     def front(self) -> Window | None:
         """The window in front now."""
@@ -130,34 +128,12 @@ class Desktop:
             bool(self._user32.IsIconic(hwnd)),
         )
 
-    def running_s(self, handle: int) -> float | None:
-        """How long the program of this window has been running; None when Windows does not say."""
-        process = self._process(self._types.HWND(handle)) if self.supported else None
-        if not process:
-            return None
-        ctypes = self._ctypes
-        began, *others = [self._types.FILETIME() for _ in range(4)]
-        try:
-            said = self._kernel32.GetProcessTimes(
-                process, *[ctypes.byref(t) for t in (began, *others)]
-            )
-        finally:
-            self._kernel32.CloseHandle(process)
-        if not said:
-            return None
-        # In tenths of a microsecond since 1601.
-        since_1601 = ((began.dwHighDateTime << 32) + began.dwLowDateTime) / 1e7
-        return max(0.0, time.time() - (since_1601 - 11_644_473_600))
-
-    def _process(self, hwnd):
-        pid = self._types.DWORD()
-        self._user32.GetWindowThreadProcessId(hwnd, self._ctypes.byref(pid))
-        # Only enough to read its name and start (PROCESS_QUERY_LIMITED_INFORMATION).
-        return self._kernel32.OpenProcess(0x1000, False, pid.value)
-
     def _path(self, hwnd) -> str:
         ctypes, types = self._ctypes, self._types
-        process = self._process(hwnd)
+        pid = types.DWORD()
+        self._user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        # Only enough to read the program's name (PROCESS_QUERY_LIMITED_INFORMATION).
+        process = self._kernel32.OpenProcess(0x1000, False, pid.value)
         if not process:
             return ""
         try:

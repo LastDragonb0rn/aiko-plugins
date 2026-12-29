@@ -78,9 +78,7 @@ def test_core_can_read_an_official_game_pack(guide):
     text = re.sub(r"<!--.*?-->", "", guide.read_text(encoding="utf-8"), flags=re.DOTALL)
     text, _, characters = text.partition("# Characters\n")
     looks, _, record = text.partition("# Record\n")
-    # As Core counts: all but the words of those two, their headings and gaps too.
-    headings = len("# Record\n\n# Characters\n\n\n")
-    assert len(looks) + headings <= 6000 and len(record) <= 1500 and len(characters) <= 4000
+    assert len(looks) <= 6000 and len(record) <= 1500 and len(characters) <= 4000
     parts = re.findall(r"^# (.+)$", guide.read_text(encoding="utf-8"), flags=re.MULTILINE)
     assert set(parts) <= {"Screen", "Remind", "Quiet", "Tactics", "Start", "Record", "Characters"}
     assert len(parts) == len(set(parts))

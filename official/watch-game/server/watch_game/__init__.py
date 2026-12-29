@@ -87,11 +87,11 @@ STATUS = {
         "ja": "OBSを起動中",
     },
     "waiting": {
-        "en": "Waiting for a game",
-        "uk": "Чекаємо на гру",
-        "ru": "Ждём игру",
-        "es": "Esperando un juego",
-        "ja": "ゲームを待っています",
+        "en": "OBS is on, waiting for a game",
+        "uk": "OBS працює, чекаємо на гру",
+        "ru": "OBS работает, ждём игру",
+        "es": "OBS está activo, esperando un juego",
+        "ja": "OBSはオン、ゲームを待っています",
     },
     "watching": {
         "en": "Watching the game",
@@ -115,7 +115,7 @@ ON = ("starting", "waiting", "watching")
 READY_S = 25.0
 PEEK_S = 3.0
 EVERY_S = 3.0
-# With no game for this long the waiting ends.
+# OBS with no game for this long is closed.
 IDLE_S = 10 * 60.0
 # «Enough» holds for a game until it has been away for this long: every switch to
 # another window looks like leaving it.
@@ -343,7 +343,7 @@ class GameWatching:
             self._ctx.log.info("Watch game: a game is in front, starting")
             await self.start()
         elif self._idle_since is not None and self._clock() - self._idle_since > IDLE_S:
-            self._ctx.log.info("Watch game: no game for a while, no longer waiting")
+            self._ctx.log.info("Watch game: no game for a while, closing OBS")
             self._idle_since = None
             await self.stop()
 
@@ -468,17 +468,10 @@ def register(ctx: PluginContext) -> None:
         ctx.log.info(f"Tool: get ready to play -> {step} {watching.problem}")
         if step == "watching":
             answer = {"ready": True, "watching": watching.game}
-        elif step == "waiting" and watching.game:
-            answer = {
-                "ready": True,
-                "note": f"{watching.game} has only just started: you see it in about a minute, "
-                "so that nothing slows its start. Do not start it again.",
-            }
         elif step == "waiting":
             answer = {
                 "ready": True,
-                "note": "OBS joins by itself a minute or two after the game has started, "
-                "so that it does not slow the start. "
+                "note": "OBS is on; you see the game once it is in front. "
                 + (
                     f'Now start it: open_on_pc("{game.strip()}").'
                     if game.strip()
