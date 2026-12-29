@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from aiko.sdk.table import Seat
 
 ROOT = Path(__file__).resolve().parents[1] / "server"
 
@@ -229,6 +230,45 @@ def test_she_hears_which_card_she_beat_and_that_the_bout_ended():  # case CD19
     room.engine.player("owner").hand += ["8h"]  # the owner can still throw one in
     room.play("her", move := {"action": "defend", "card": "8s", "target": 1})
     assert room.describe(move) == "beat the seven of spades with the eight of spades"
+
+
+def test_she_hears_who_does_what_next():  # case CD19
+    """Live check 2026-12-29: «ну-ка, бей» with nothing left to beat, and a win told as a loss."""
+    room = cards.Room("durak", random.Random(3))
+    e = room.engine = _last_beat()
+    room.on = True
+    room.table.seats = [Seat("owner", "NZ", "person", "owner"), Seat("her", "Aiko", "companion", "owner")]
+    assert room.next_step("her") == "Next to move: You, to beat the seven of spades or take the cards."
+    e.player("owner").hand += ["8h"]
+    e.act("her", "defend", "8s", 1)
+    assert room.next_step("her") == (
+        "Next to move: NZ; nothing is left to beat; they may only add a card of a rank on the table or pass."
+    )
+    e.act("owner", "pass")
+    assert room.next_step("her") == "Next to move: You, with a new attack."
+    assert room.next_step("her") in room.situation("her")
+    e.act("her", "attack", "6d")
+    assert room.next_step("her") == "Next to move: NZ, to beat the six of diamonds or take the cards."
+
+
+@pytest.mark.parametrize(
+    ("durak", "end"),
+    [
+        ("owner", "you won, you got rid of your cards; NZ lost and is the durak (the fool)."),
+        ("her", "you lost and are the durak (the fool)."),
+        ("", "a draw, nobody is the durak."),
+    ],
+)
+def test_the_end_says_whether_she_won(durak, end):  # case CD19
+    room = cards.Room("durak", random.Random(3))
+    room.engine = _last_beat()
+    room.table.seats = [Seat("owner", "NZ", "person", "owner"), Seat("her", "Aiko", "companion", "owner")]
+    room.engine.over, room.engine.durak = True, durak
+    assert room.news() == ([f"The game is over: {end}"], True)
+
+
+def test_no_line_asks_her_to_guess_the_persons_gender():  # case CD19
+    assert all("man or a woman" in cards.GAMES[g].react_hint for g in ("durak", "poker"))
 
 
 def test_every_beat_in_whole_games_follows_the_rules():  # case CD18
