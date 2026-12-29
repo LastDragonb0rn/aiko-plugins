@@ -50,6 +50,7 @@ Every call is described in the [SDK reference](https://github.com/LastDragonb0rn
 | `ctx.watch.moment` | one to four pictures and how old each is | whether she said something |
 | `ctx.watch.stop` | nothing | she stops looking |
 | `ctx.watch.ready` | nothing | whether her eyes are on at all |
+| `ctx.watch.game` | nothing | the game she watches now, or empty |
 | `ctx.watch.talk` | nothing | how often she speaks in games |
 | `ctx.watch.set_talk` | `rare`, `normal` or `often` | the setting is changed |
 | `ctx.screen.games` | nothing | the installed games: names and folders |
