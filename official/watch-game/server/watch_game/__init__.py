@@ -120,6 +120,8 @@ IDLE_S = 10 * 60.0
 # «Enough» holds for a game until it has been away for this long: every switch to
 # another window looks like leaving it.
 LEFT_S = 10 * 60.0
+# OBS asks nicely first and is ended by force a few seconds later.
+CLOSE_S = 20.0
 
 PROBLEMS = {
     "disk": "there is not enough free space on the disk for OBS",
@@ -158,6 +160,8 @@ class GameWatching:
         # The person stopped her during this game: it does not start her again.
         self._not_this = ""
         self._left_at: float | None = None
+        # Her eyes were found off the game at the last tick, not by this plugin.
+        self._eyes_left = False
         self._news = asyncio.Event()
         self._peek: asyncio.Future[str | None] | None = None
         self._moment: asyncio.Task | None = None
@@ -312,7 +316,8 @@ class GameWatching:
             {"do": "watch", "games": self._ctx.screen.games, "game": game}
         )
 
-    async def stop(self) -> None:
+    async def stop(self, by: str) -> None:
+        self._ctx.log.info(f"Watch game: stopped by {by}, the PC was at {self.step}")
         self.wanted, self._params = False, None
         self._not_this = (self._ctx.screen.playing or {}).get("name") or self.game
         self._left_at = None
@@ -339,13 +344,20 @@ class GameWatching:
                 self._not_this = ""
         else:
             self._left_at = None
-        if self.auto and playing and not self._not_this and self.step == "off":
+        # «Stop watching» over her orb ends only Core's looks: OBS has to go too.
+        # Twice in a row, since her eyes blink when the settings are saved.
+        left, self._eyes_left = self._eyes_left, self._ours and not self._ctx.watch.game
+        if left and self._eyes_left:
+            self._eyes_left = False
+            self._ctx.log.info("Watch game: she was told elsewhere to stop looking, closing OBS")
+            await self.stop("the switch of her looks")
+        elif self.auto and playing and not self._not_this and self.step == "off":
             self._ctx.log.info("Watch game: a game is in front, starting")
             await self.start()
         elif self._idle_since is not None and self._clock() - self._idle_since > IDLE_S:
             self._ctx.log.info("Watch game: no game for a while, no longer waiting")
             self._idle_since = None
-            await self.stop()
+            await self.stop("the wait for a game")
 
     # ---- the page --------------------------------------------------------------------------
 
@@ -388,7 +400,7 @@ class GameWatching:
         elif op == "start":
             await self.start()
         elif op == "stop":
-            await self.stop()
+            await self.stop("the page")
         elif op == "set":
             await self.change(str(request.get("setting")), request.get("value"))
         elif op == "undo":
@@ -508,8 +520,15 @@ def register(ctx: PluginContext) -> None:
         if not is_owner(params):
             await params.result_callback({"error": "only your owner can stop this"})
             return
-        await watching.stop()
-        await params.result_callback({"watching": False})
+        await watching.stop("her tool")
+        closed = await watching.until(("off", "missing", "no_pc", "problem"), CLOSE_S)
+        ctx.log.info(f"Tool: stop watching play -> {watching.step}")
+        if closed and watching.step != "no_pc":
+            await params.result_callback({"watching": False, "obs": "closed"})
+        else:
+            await params.result_callback(
+                {"watching": False, "obs": "not known to be closed: say so, do not say it is off"}
+            )
 
     async def change_game_watching(params, setting: str, value: str = ""):
         """Open the page of watching games and change a setting on it for the user.

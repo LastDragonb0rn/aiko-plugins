@@ -65,6 +65,8 @@ Classes. Assault: Bangalore, Revenant, Fuse, Mad Maggie, Ballistic. Skirmisher: 
 - place: the place of the squad
 - kills: of the whole squad
 - damage: of the whole squad
+- own_kills: of the player alone
+- own_damage: of the player alone
 - landing: the place on the map where they landed
 - cause: what ended the match for them, by the course of it, in one phrase; - when the course does not show it
 - habit: a habit spoken of today that came back in this match, or that the player put right

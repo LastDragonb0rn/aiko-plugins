@@ -406,9 +406,10 @@ class Watch:
     async def _close(self) -> None:
         self.window, self.game = None, ""
         self._kept.clear()
-        obs, self.obs = self.obs, None
-        if obs is not None:
-            await obs.close()
+        if self.obs is not None:
+            # Let go of only once it is closed: a stop may cut this short and closes it again.
+            await self.obs.close()
+            self.obs = None
 
     async def stop(self) -> None:
         """Stop watching: her own choice of screen comes back, OBS closes."""

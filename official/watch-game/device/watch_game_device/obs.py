@@ -377,7 +377,7 @@ class Obs:
         door, self._in, self._out, self._kind = self._out, None, None, ""
         if door is not None:
             door.close()
-        process, self._process = self._process, None
+        process = self._process
         if process is None or process.poll() is not None:
             return
         await asyncio.to_thread(_ask_to_close, process)

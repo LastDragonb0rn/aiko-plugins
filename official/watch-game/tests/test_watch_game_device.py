@@ -503,6 +503,22 @@ async def test_obs_closed_by_somebody_is_started_again_then_given_up(bench):
     assert bench.watch.problem == "lost" and bench.shown[-1] is False
 
 
+async def test_a_stop_in_the_middle_of_closing_leaves_no_obs_behind(bench, monkeypatch):
+    """An OBS that ignores the polite ask is ended, also when the first close was cut short."""
+    monkeypatch.setattr(obs_module, "_ask_to_close", lambda _process: None)
+    monkeypatch.setattr(obs_module, "CLOSE_S", 0.3)
+    await bench.watch.handle({"do": "watch", "games": GAMES})
+    bench.desktop.show(window(title="Quest: one"))
+    await bench.step("watching")
+    process = bench.watch.obs._process
+    closing = asyncio.create_task(bench.watch._close())
+    await asyncio.sleep(0.05)
+    closing.cancel()
+    await asyncio.gather(closing, return_exceptions=True)
+    await bench.watch.handle({"do": "stop"})
+    assert process.poll() is not None and bench.watch.obs is None and bench.watch.step == "off"
+
+
 async def test_without_obs_it_asks_and_never_downloads_by_itself(bench, monkeypatch):
     (obs_module.folder(bench.ctx.data_dir) / ".complete").unlink()
     fetched = []
