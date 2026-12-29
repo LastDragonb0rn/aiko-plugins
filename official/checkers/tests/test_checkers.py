@@ -1,4 +1,4 @@
-"""The checkers plugin: Russian draughts rules, her replies, the 3D board's state."""
+"""The checkers plugin: Eastern European draughts rules, her replies, the 3D board's state."""
 
 import asyncio
 import dataclasses
@@ -75,7 +75,7 @@ def _perft(board, depth):
 
 
 def test_move_generation_matches_the_known_counts():
-    # Russian draughts from the start position: 7, 49, 302, 1469, 7482.
+    # Eastern European draughts from the start position: 7, 49, 302, 1469, 7482.
     assert [_perft(engine.Board.start(), d) for d in (1, 2, 3, 4, 5)] == [7, 49, 302, 1469, 7482]
 
 
@@ -100,7 +100,7 @@ def test_a_man_takes_backwards_too():
 
 def test_a_capture_goes_on_to_its_end_and_any_line_may_be_chosen():
     # Two lines from c3: one takes two pieces, the other one; both are allowed
-    # (Russian rules: no need to take the most), but each goes to its end.
+    # (Eastern European rules: no need to take the most), but each goes to its end.
     board = _board({"c3": "w", "d4": "b", "f6": "b", "b4": "b"})
     assert _texts(board) == ["c3:a5", "c3:e5:g7"]
 

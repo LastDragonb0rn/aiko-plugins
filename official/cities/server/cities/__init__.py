@@ -72,7 +72,7 @@ def move(key: str, name: str, city: str) -> dict:
     """One player names a city. Returns what happened and what comes next."""
     if _game is None:
         # A city named before the game was started starts it (CI1: she said
-        # «Начну сам» and never called cities_start; «Москва» was refused).
+        # «Начну сам» and never called cities_start; the city was refused).
         start()
     game = _game
     assert game is not None
@@ -158,12 +158,14 @@ async def cities_start(params: FunctionCallParams, first_city: str = ""):
     game is open in the app means that game: do not start Cities over it.
 
     Args:
-        first_city: The city you open with, e.g. "Одесса", never one in Russia.
-            It counts as your move, so the player answers on its last letter.
+        first_city: The city you open with, e.g. "Одесса". Your own cities are
+            only from Ukraine, the European Union, Britain, Turkey, China,
+            Japan, India, Africa, Australia or the Americas. It counts as
+            your move, so the player answers on its last letter.
     """
     result = start()
     if first_city:
-        # CI2 (2026-12-21): «Москва» was said but never recorded, so the
+        # CI2 (2026-12-21): it was said but never recorded, so the
         # game and her words went apart from the first turn.
         result["your_city"] = move(HER, "you", first_city)
     await params.result_callback(result)
@@ -188,8 +190,10 @@ async def cities_my_move(params: FunctionCallParams, city: str):
     """Your own turn in Cities: the city you name. If it is refused, pick another.
 
     Args:
-        city: A real city on the required letter, e.g. "Амстердам". Never one
-            in Russia; the players may name any.
+        city: A real city on the required letter, e.g. "Амстердам". Your own
+            cities are only from Ukraine, the European Union, Britain, Turkey,
+            China, Japan, India, Africa, Australia or the Americas; the
+            players may name any.
     """
     await params.result_callback(move(HER, "you", city))
 

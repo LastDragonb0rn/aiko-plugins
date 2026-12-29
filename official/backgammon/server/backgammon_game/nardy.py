@@ -1,4 +1,4 @@
-"""Long nardy (длинные нарды), the backgammon of the post-Soviet world.
+"""Long nardy (длинные нарды), the backgammon of Eastern Europe.
 
 Two sides, 15 checkers each, all starting on their own "head". Both move
 the same way round the board, each along its own track: track position 0

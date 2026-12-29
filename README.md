@@ -38,7 +38,7 @@ and why, what it keeps and what stays after removal. The same file is inside the
 **Board and table games**
 
 - [Chess](official/chess/README.md): chess by voice or on a 3D board; she thinks her moves over herself
-- [Checkers](official/checkers/README.md): Russian draughts, the same way
+- [Checkers](official/checkers/README.md): Eastern European draughts, the same way
 - [Cards: poker and durak](official/cards/README.md): poker and durak at one table with friends
 - [Nardy (long backgammon)](official/backgammon/README.md): long nardy with friends
 - [Battleship](official/battleship/README.md): two fleets, two sides
