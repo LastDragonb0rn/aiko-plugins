@@ -1136,6 +1136,8 @@ def test_the_person_can_resign_on_the_board(tmp_path, monkeypatch):
     state = asyncio.run(run())
     assert state["result"] == chess.RESIGNED and len(state["moves"]) == 1
     assert len(told) == 1 and "resigned. You played black and won." in told[0]
+    # Live check 2026-12-29: she thanked for the game and never said who won.
+    assert "that they resigned and so you won" in told[0] and "nothing about pieces" in told[0]
     assert games == [{"owner": "loss", "her": "win"}]
 
 

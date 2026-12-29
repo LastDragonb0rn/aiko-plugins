@@ -579,6 +579,7 @@ async def _answer(request: dict) -> dict:
             "The person started a new game of draughts with you on the 3D board. "
             + (f"{score} " if score else "")
             + f"Now: {situation(board)} Say something short to start."
+            + NO_GENDER
         )
         # She thinks over her first move while the board waits (a poll picks it up).
         _later(_answer_on_board(board, 0))
@@ -588,9 +589,8 @@ async def _answer(request: dict) -> dict:
             _later(
                 _tell_her(
                     "On the 3D draughts board: " + resigned_words()
-                    +
-                    " React the way you would at a real board, in your own character, in one short line,"
-                    " without gloating." + NO_GENDER
+                    + RESIGN_ASK
+                    + NO_GENDER
                 )
             )
         return board_state()
@@ -724,6 +724,12 @@ async def checkers_situation(params: FunctionCallParams):
     await params.result_callback({"situation": situation()})
 
 
+# «Партия есть партия, спасибо за игру» named no winner, and «твой конь дрался до
+# конца» was made up: that knight was long gone (live check 2026-12-29).
+RESIGN_ASK = (
+    " Say in your own character, in one short line and without gloating, that they resigned and so you won."
+    " Say nothing about pieces or moves."
+)
 RESIGNED = "she won (the person resigned)"
 
 
@@ -748,7 +754,7 @@ async def checkers_resign(params: FunctionCallParams):
     if not resign():
         await params.result_callback({"error": "no game in progress"})
         return
-    note = resigned_words() + " Say one short line about it and leave it at that."
+    note = resigned_words() + RESIGN_ASK
     await params.result_callback({**_summary(_state["board"]), "result": "you won, the person resigned", "note": note})
 
 
