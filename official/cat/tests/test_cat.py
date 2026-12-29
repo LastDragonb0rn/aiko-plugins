@@ -21,7 +21,7 @@ def test_a_day_alone_makes_it_hungry_and_food_fixes_it(tmp_path, monkeypatch):
     assert fed["hunger"] == 40 and fed["fed"] == "fish"
     # Kept between restarts.
     assert round(cat.load(later)["hunger"]) == 40
-    assert (tmp_path / "plugin-data" / "cat.json").is_file()
+    assert (tmp_path / "plugin-data" / "cat" / "cat.json").is_file()
 
 
 def test_playing_and_petting_change_its_mood(tmp_path, monkeypatch):
@@ -63,3 +63,17 @@ def test_the_tile_speaks_the_apps_languages(tmp_path, monkeypatch):
     assert tile["value"] == tile["words"]["en"]["value"] and "no name" not in tile["caption"]
     keys = [set(said) for said in cat._TILE_WORDS.values()]
     assert all(k == keys[0] for k in keys)
+
+
+def test_it_lives_in_its_own_folder_and_an_older_cat_moves_in(tmp_path, monkeypatch):
+    """CT5: the file lay beside the folder Core deletes, so a removed plugin left its cat behind."""
+    import json
+
+    monkeypatch.setenv("AIKO_HOME", str(tmp_path))
+    old = tmp_path / "plugin-data" / "cat.json"
+    old.parent.mkdir(parents=True)
+    old.write_text(json.dumps({**cat._fresh(NOON), "name": "Whiskers"}), encoding="utf-8")
+    assert cat.load(NOON)["name"] == "Whiskers"
+    cat.pet(now=NOON)
+    assert cat.load(NOON)["name"] == "Whiskers"
+    assert [f.relative_to(tmp_path).as_posix() for f in tmp_path.rglob("*.json")] == ["plugin-data/cat/cat.json"]
