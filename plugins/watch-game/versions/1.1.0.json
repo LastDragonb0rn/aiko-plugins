@@ -1,0 +1,41 @@
+{
+  "schema": "aiko.registry.version/1",
+  "id": "watch-game",
+  "version": "1.1.0",
+  "published_at": "2026-12-29T16:33:47Z",
+  "review": "reviewed",
+  "release": {
+    "repo": "LastDragonb0rn/aiko-plugins",
+    "tag": "watch-game-v1.1.0",
+    "commit": "4d708d03e22e2f94f39386965aebe78f4c4ddf04"
+  },
+  "artifact": {
+    "url": "https://github.com/LastDragonb0rn/aiko-plugins/releases/download/watch-game-v1.1.0/watch-game-1.1.0.aiko",
+    "sha256": "fafa7abe0559697c88f0640c06b1c40aace135a6e4117acd4b4a7fd4890489c1",
+    "size": 43803
+  },
+  "aiko_api": ">=1.33,<2.0",
+  "kind": "code",
+  "experimental": true,
+  "device": true,
+  "permissions": {
+    "screen": [
+      "look",
+      "source",
+      "watch"
+    ],
+    "device": [
+      "programs",
+      "downloads"
+    ],
+    "network": [
+      "github.com",
+      "release-assets.githubusercontent.com",
+      "obsproject.com"
+    ]
+  },
+  "findings": [
+    "native-code",
+    "runs-programs"
+  ]
+}
