@@ -482,11 +482,12 @@ async def _tell_her(text: str, *, speak: bool = True, delay_s: float = 0.0) -> N
 
 
 # As in chess (live checks 2026-12-23): «ты двинула» to a person nobody had told her about.
+# No example of what not to say: «ты сдалась», «что ты задумала» came back 5 times
+# in 10 lines while the ask forbade them by name (live check 2026-12-29).
 NO_GENDER = (
-    " Unless you know whether the person is a man or a woman, never use a past tense verb or an"
-    " adjective about them that shows it. In Russian and Ukrainian speak of the move or the piece,"
-    " not of what the person did: «хороший ход», «твоя шашка съела мою»"
-    "; never «ты двинула», «ты снял», «что ты задумала»."
+    " Speak to the person as «you», never about them. Unless you know whether they are a man or a woman, let no word"
+    " show it: in Russian and Ukrainian use only the present or the future tense about them («ходишь», «берёшь»,"
+    " «сдаёшься»), and the past tense only about a piece."
 )
 
 

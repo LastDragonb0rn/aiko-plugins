@@ -40,10 +40,12 @@ TITLES = {
 }
 REACT = "React the way you would at a real card table, in your own character, in one short line; never say what cards you hold."
 # As in chess and checkers: «что ты припасла» to a person nobody had told her about (CD19).
+# No example of what not to say: «ты сдалась», «что ты задумала» came back 5 times
+# in 10 lines while the ask forbade them by name (live check 2026-12-29).
 NO_GENDER = (
-    " Unless you know whether the person is a man or a woman, never use a past tense verb or an adjective about them"
-    " that shows it. In Russian and Ukrainian speak of the card, not of what the person did: «сильная карта»;"
-    " never «ты припасла», «ты снял», «ходи первая»."
+    " Speak to the person as «you», never about them. Unless you know whether they are a man or a woman, let no word"
+    " show it: in Russian and Ukrainian use only the present or the future tense about them («ходишь», «берёшь»,"
+    " «сдаёшься»)."
 )
 
 _ctx: PluginContext | None = None
@@ -369,7 +371,9 @@ class DurakGame(SeesTheTable, TableGame):
         who = " or ".join(self.who(seat, x) for x in waiting)
         who = who[:1].upper() + who[1:]
         if not e.table:
-            return f"Next to move: {who}, with a new attack."
+            # «Хороший заход» was said to an empty table, «твой ход» on her own turn (CD19).
+            whose = "it is your own turn, not theirs" if waiting == [seat] else "they have not put a card down yet"
+            return f"No card is on the table. Next to move: {who}, with a new attack; {whose}."
         if waiting == [e.defender]:
             cards = " and ".join(card_words(p.attack) for p in e.table if not p.defend)
             return f"Next to move: {who}, to beat {cards} or take the cards."

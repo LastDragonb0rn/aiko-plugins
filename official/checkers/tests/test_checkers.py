@@ -715,7 +715,7 @@ def test_the_board_names_the_active_character_and_keeps_the_bar_switch(tmp_path,
 def test_she_is_told_not_to_guess_the_persons_gender():
     """Case CK15."""
     text, _ = checkers.board_news([{"uci": "c3-d4", "san": "c3-d4", "by": "you"}], "")
-    assert "man or a woman" in text and "«хороший ход»" in text
+    assert "man or a woman" in text and "«сдаёшься»" in text
 
 
 def test_a_remark_is_told_early_enough_to_land_with_the_move():
@@ -912,3 +912,5 @@ def test_a_forced_move_carries_no_old_plan(tmp_path, monkeypatch):
 def test_no_ready_line_is_put_into_her_mouth():
     """The same game: «интересно, что у тебя на уме», an example in the ask, was said six times."""
     assert "на уме" not in checkers.NO_GENDER
+    # An example of what not to say was said back too (live check 2026-12-29).
+    assert "задумала" not in checkers.NO_GENDER and "present or the future tense" in checkers.NO_GENDER
