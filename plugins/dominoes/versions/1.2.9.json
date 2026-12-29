@@ -1,0 +1,30 @@
+{
+  "schema": "aiko.registry.version/1",
+  "id": "dominoes",
+  "version": "1.2.9",
+  "published_at": "2026-12-29T09:09:40Z",
+  "review": "reviewed",
+  "release": {
+    "repo": "LastDragonb0rn/aiko-plugins",
+    "tag": "dominoes-v1.2.9",
+    "commit": "04ec25e057a61f7f18f15ba00ec3d4452656632b"
+  },
+  "artifact": {
+    "url": "https://github.com/LastDragonb0rn/aiko-plugins/releases/download/dominoes-v1.2.9/dominoes-1.2.9.aiko",
+    "sha256": "917051588325fcf611a5273bbe762ae8a1cae78a3a056645b3982ee2a739cb89",
+    "size": 213767
+  },
+  "aiko_api": ">=1.21,<2.0",
+  "kind": "code",
+  "experimental": false,
+  "device": false,
+  "permissions": {
+    "memory": [
+      "games"
+    ],
+    "brain": [
+      "play"
+    ]
+  },
+  "findings": []
+}

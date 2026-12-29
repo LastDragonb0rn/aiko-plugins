@@ -1,0 +1,30 @@
+{
+  "schema": "aiko.registry.version/1",
+  "id": "checkers",
+  "version": "1.5.9",
+  "published_at": "2026-12-29T09:09:39Z",
+  "review": "reviewed",
+  "release": {
+    "repo": "LastDragonb0rn/aiko-plugins",
+    "tag": "checkers-v1.5.9",
+    "commit": "04ec25e057a61f7f18f15ba00ec3d4452656632b"
+  },
+  "artifact": {
+    "url": "https://github.com/LastDragonb0rn/aiko-plugins/releases/download/checkers-v1.5.9/checkers-1.5.9.aiko",
+    "sha256": "78314a54f26571cd729f9abd6f7dbcbb697217972c9483156bd503137c1401cd",
+    "size": 242043
+  },
+  "aiko_api": ">=1.8,<2.0",
+  "kind": "code",
+  "experimental": false,
+  "device": false,
+  "permissions": {
+    "brain": [
+      "play"
+    ],
+    "memory": [
+      "games"
+    ]
+  },
+  "findings": []
+}
