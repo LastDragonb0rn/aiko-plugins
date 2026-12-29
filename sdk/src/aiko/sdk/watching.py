@@ -8,7 +8,8 @@ Core's, the same for every game (`docs/COMMENTARY.md`). She looks from time to
 time by herself too, at whatever she is shown.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
 #: How much she talks while she watches: only the most important, what helps,
@@ -17,6 +18,26 @@ Talk = Literal["rare", "normal", "often", "commentary"]
 
 #: More pictures of one moment than this are not looked at.
 MOST_PICTURES = 4
+
+
+@dataclass(frozen=True)
+class Match:
+    """One finished match of the person's, as she saw it (`ctx.on_match`, SDK 1.33).
+
+    Only text, and only what was read off the screen: what she could not read
+    is not there. Nobody else's name is in it.
+    """
+
+    #: The game's name.
+    game: str
+    #: How it ended, one short phrase; "" when the results could not be read.
+    result: str = ""
+    #: When its results were seen, seconds since the epoch.
+    ended: float = 0.0
+    #: How long it went on, or None.
+    minutes: int | None = None
+    #: What the game's pack asks for under `# Record`, by the names it gives there.
+    fields: Mapping[str, str] = field(default_factory=dict)
 
 
 class WatchBackend(Protocol):

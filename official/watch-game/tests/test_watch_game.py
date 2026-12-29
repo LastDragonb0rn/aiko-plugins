@@ -17,7 +17,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from aiko.sdk import DeviceUnavailable, PluginConfig, PluginContext
+from aiko.sdk import DeviceUnavailable, Match, PluginConfig, PluginContext
 from aiko.sdk.watching import GameWatch
 
 PLUGIN = Path(__file__).resolve().parents[1]
@@ -276,7 +276,10 @@ async def test_a_change_by_voice_lights_up_and_can_be_taken_back(made):
     view = await it.watching.call({"op": "undo"})
     assert view["talk"] == "normal" and view["changed"] is None
     await use(it, "change_game_watching", setting="auto", value="on")
-    assert json.loads((it.ctx.data_dir / "settings.json").read_text()) == {"auto": True}
+    assert json.loads((it.ctx.data_dir / "settings.json").read_text()) == {
+        "auto": True,
+        "journal": True,
+    }
     assert made().watching.auto is True  # after a restart too
 
 
@@ -307,3 +310,77 @@ def test_the_page_has_every_word_in_five_languages_and_every_place():
         assert f'data-aiko="{place}"' in plugin.PAGE
     for words in (*plugin.STATUS.values(), *plugin.PLACES.values(), plugin.TITLE):
         assert set(words) == {"en", "uk", "ru", "es", "ja"}
+
+
+FIFTH = Match("Made-up Quest", "fifth place", 1000.0, 12, {"map": "Lake", "place": "5"})
+
+
+async def test_a_match_is_written_down_by_itself(made):
+    """WG17: by game, the newest first, and there again after a restart."""
+    it = made()
+    (listener,) = it.ctx.match_listeners
+    listener(FIFTH)
+    listener(Match("Another Game"))
+    view = await it.watching.call({"op": "matches"})
+    assert view["games"] == [
+        {"name": "Another Game", "matches": 1},
+        {"name": "Made-up Quest", "matches": 1},
+    ]
+    view = await plugin.GameWatching(it.ctx).call({"op": "matches", "game": "Made-up Quest"})
+    (match,) = view["matches"]
+    assert (match["result"], match["minutes"], match["fields"]["map"]) == ("fifth place", 12, "Lake")
+
+
+async def test_a_match_is_put_right_by_voice(made):
+    """WG18: that match and that thing only."""
+    it = made()
+    for _ in range(2):
+        it.watching.on_match(FIFTH)
+    before = it.watching.view()["journal_version"]
+    answer = await use(it, "correct_match_journal", field="Place", value="2")
+    assert answer["now"]["fields"] == {"map": "Lake", "place": "2"}
+    assert it.watching.view()["journal_version"] > before
+    await use(it, "correct_match_journal", field="map", match_id=1)
+    told = await use(it, "look_in_match_journal", game="made-up quest")
+    assert [m["fields"] for m in told["matches"]] == [{"map": "Lake", "place": "2"}, {"place": "5"}]
+    assert "error" in await use(it, "correct_match_journal", field="map", value="x", match_id=9)
+    await use(it, "correct_match_journal", field="", forget=True)
+    assert [m["id"] for m in it.watching.journal.last()] == [1]
+
+
+async def test_the_journal_is_the_persons(made):
+    """WG19: off means nothing new; one match or all of a game can go."""
+    it = made()
+    for _ in range(3):
+        it.watching.on_match(FIFTH)
+    await use(it, "change_game_watching", setting="journal", value="off")
+    it.watching.on_match(FIFTH)
+    assert it.opened[-1] == ("game", "journal") and it.watching.changed["to"] is False
+    view = await it.watching.call({"op": "forget_match", "id": 2, "game": "Made-up Quest"})
+    assert [m["id"] for m in view["matches"]] == [3, 1]
+    again = plugin.GameWatching(it.ctx)
+    assert not again.keeps and not again.auto and len(again.journal.last()) == 2
+    view = await it.watching.call({"op": "forget_game", "game": "Made-up Quest"})
+    assert view == {"games": [], "game": "", "matches": []}
+    await use(it, "change_game_watching", setting="journal")
+    assert not it.watching.keeps  # only shown
+
+
+async def test_a_broken_journal_is_set_aside(made):
+    it = made()
+    it.watching.on_match(FIFTH)
+    file = Path(it.ctx.data_dir) / "matches" / "journal.json"
+    file.write_text("{half", encoding="utf-8")
+    again = plugin.GameWatching(it.ctx)
+    again.on_match(FIFTH)
+    assert len(again.journal.last()) == 1
+    assert [f.read_text() for f in file.parent.glob("journal-broken-*")] == ["{half"]
+
+
+async def test_the_journal_is_for_the_owner_only(made):
+    """WG20."""
+    it = made(owner=False)
+    it.watching.on_match(FIFTH)
+    assert "error" in await use(it, "look_in_match_journal")
+    assert "error" in await use(it, "correct_match_journal", field="", forget=True)
+    assert len(it.watching.journal.last()) == 1

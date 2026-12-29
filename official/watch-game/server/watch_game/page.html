@@ -30,6 +30,17 @@
   .wave { position: absolute; border-radius: 50%; background: rgba(255, 200, 40, .35); transform: translate(-50%, -50%); pointer-events: none; animation: wave .5s ease-out forwards; }
   @keyframes wave { from { width: 0; height: 0; opacity: 1; } to { width: 700px; height: 700px; opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .wave { animation-duration: .01s; } .bar i, .switch::after { transition: none; } }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .chips button { background: var(--ground); border-radius: 18px; min-height: 36px; padding: 4px 14px; }
+  .chips button[aria-pressed=true] { background: var(--line); font-weight: 600; }
+  .match { border-top: 1px solid var(--line); padding: 10px 0; }
+  .match h3 { font-size: 15px; margin: 0; overflow-wrap: anywhere; }
+  .match dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 6px 0; font-size: 14px; }
+  .match dt { color: var(--muted); }
+  .match dd { margin: 0; overflow-wrap: anywhere; }
+  .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .small { flex: none; background: none; color: var(--muted); font-size: 13px; border-radius: 16px; min-height: 36px; padding: 4px 12px; margin: -6px -8px 0 0; }
+  .sure { background: var(--line); color: var(--danger); }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -53,6 +64,15 @@
     <p class="muted" id="talkHint"></p>
   </div>
   <button class="row" role="switch" id="auto" data-aiko="auto"><span></span><span class="switch"></span></button>
+</div>
+<div class="card" id="journal" data-aiko="journal">
+  <h2 id="journalTitle"></h2>
+  <button class="row" role="switch" id="keeps"><span></span><span class="switch"></span></button>
+  <p class="muted" id="journalHint"></p>
+  <div class="chips" id="games" role="group"></div>
+  <div id="matches"></div>
+  <button class="button" id="more" hidden></button>
+  <button class="button" id="forgetGame" hidden></button>
 </div>
 <p class="muted" id="rules"></p>
 <script>
@@ -79,6 +99,9 @@
       rareHint: 'Only the most important, at most once in three minutes.', normalHint: 'What helps, at most once a minute.', oftenHint: 'More hints, at most twice a minute.', commentaryHint: 'Now: comments on the game. Choose a level to get hints instead.',
       auto: 'Start by itself when a game opens', on: 'on', off_: 'off',
       changedTo: 'Changed as you asked: {what}', back: 'Undo: {what}',
+      journal: 'Matches', keeps: 'Write matches down', keepsHint: 'How each match ended and what was read off the screen. Only text, no pictures, no other players’ names. You can correct it by voice.', none: 'No matches yet. The first one appears here after its results.', unread: 'The results could not be read', min: '{what} min',
+      more: 'Show more', del: 'Delete', sure: 'Delete for good?', delGame: 'Delete all matches of {what}',
+      fields: { map: 'Map', mode: 'Mode', character: 'Character', squad: 'Squad', place: 'Place', kills: 'Kills', damage: 'Damage', landing: 'Landing', cause: 'What ended it', habit: 'Habit' },
       rules: 'Aiko only watches and talks, and presses nothing in the game. A few pictures of the game go to the AI model you use. Each game has its own rules about such programs, and we cannot promise anything for them.',
     },
     uk: {
@@ -103,6 +126,9 @@
       rareHint: 'Лише найважливіше, не частіше ніж раз на три хвилини.', normalHint: 'Те, що допоможе, не частіше ніж раз на хвилину.', oftenHint: 'Більше підказок, до двох на хвилину.', commentaryHint: 'Зараз: коментарі до гри. Виберіть рівень, щоб отримувати підказки.',
       auto: 'Починати, коли відкривається гра', on: 'увімкнено', off_: 'вимкнено',
       changedTo: 'Змінено на ваше прохання: {what}', back: 'Повернути: {what}',
+      journal: 'Матчі', keeps: 'Записувати матчі', keepsHint: 'Чим закінчився кожен матч і що вдалося прочитати з екрана. Лише текст, без картинок і без імен інших гравців. Виправити можна голосом.', none: 'Матчів ще немає. Перший з’явиться тут після його підсумків.', unread: 'Підсумки не вдалося прочитати', min: '{what} хв',
+      more: 'Показати ще', del: 'Видалити', sure: 'Видалити назавжди?', delGame: 'Видалити всі матчі {what}',
+      fields: { map: 'Мапа', mode: 'Режим', character: 'Персонаж', squad: 'Загін', place: 'Місце', kills: 'Вбивства', damage: 'Шкода', landing: 'Висадка', cause: 'Чому скінчився', habit: 'Звичка' },
       rules: 'Aiko лише дивиться й говорить, у грі нічого не натискає. Окремі кадри гри потрапляють до моделі ШІ, якою ви користуєтеся. У кожної гри свої правила щодо таких програм, і обіцяти за них ми не можемо.',
     },
     ru: {
@@ -127,6 +153,9 @@
       rareHint: 'Только самое важное, не чаще раза в три минуты.', normalHint: 'То, что поможет, не чаще раза в минуту.', oftenHint: 'Больше подсказок, до двух в минуту.', commentaryHint: 'Сейчас: комментарии к игре. Выберите уровень, чтобы получать подсказки.',
       auto: 'Начинать, когда открывается игра', on: 'включено', off_: 'выключено',
       changedTo: 'Изменено по вашей просьбе: {what}', back: 'Вернуть: {what}',
+      journal: 'Матчи', keeps: 'Записывать матчи', keepsHint: 'Чем кончился каждый матч и что удалось прочитать с экрана. Только текст, без картинок и без имён других игроков. Исправить можно голосом.', none: 'Матчей пока нет. Первый появится здесь после его итогов.', unread: 'Итоги прочитать не удалось', min: '{what} мин',
+      more: 'Показать ещё', del: 'Удалить', sure: 'Удалить навсегда?', delGame: 'Удалить все матчи {what}',
+      fields: { map: 'Карта', mode: 'Режим', character: 'Персонаж', squad: 'Отряд', place: 'Место', kills: 'Убийства', damage: 'Урон', landing: 'Высадка', cause: 'Почему кончился', habit: 'Привычка' },
       rules: 'Aiko только смотрит и говорит, в игре ничего не нажимает. Отдельные кадры игры попадают к модели ИИ, которой вы пользуетесь. У каждой игры свои правила о таких программах, и обещать за них мы не можем.',
     },
     es: {
@@ -151,6 +180,9 @@
       rareHint: 'Solo lo más importante, como mucho una vez cada tres minutos.', normalHint: 'Lo que ayuda, como mucho una vez por minuto.', oftenHint: 'Más consejos, hasta dos por minuto.', commentaryHint: 'Ahora: comentarios sobre el juego. Elija un nivel para recibir consejos.',
       auto: 'Empezar al abrir un juego', on: 'activado', off_: 'desactivado',
       changedTo: 'Cambiado como pidió: {what}', back: 'Deshacer: {what}',
+      journal: 'Partidas', keeps: 'Anotar las partidas', keepsHint: 'Cómo terminó cada partida y lo que se pudo leer en la pantalla. Solo texto, sin imágenes ni nombres de otros jugadores. Puede corregirlo con la voz.', none: 'Aún no hay partidas. La primera aparecerá aquí tras sus resultados.', unread: 'No se pudieron leer los resultados', min: '{what} min',
+      more: 'Mostrar más', del: 'Eliminar', sure: '¿Eliminar para siempre?', delGame: 'Eliminar todas las partidas de {what}',
+      fields: { map: 'Mapa', mode: 'Modo', character: 'Personaje', squad: 'Escuadrón', place: 'Puesto', kills: 'Bajas', damage: 'Daño', landing: 'Aterrizaje', cause: 'Por qué acabó', habit: 'Hábito' },
       rules: 'Aiko solo mira y habla, no pulsa nada en el juego. Algunas imágenes del juego llegan al modelo de IA que usted usa. Cada juego tiene sus propias normas sobre estos programas y no podemos prometer nada por ellos.',
     },
     ja: {
@@ -175,6 +207,9 @@
       rareHint: '本当に大事なことだけ、3分に1回までです。', normalHint: '役立つことを、1分に1回までです。', oftenHint: 'ヒントを増やし、1分に2回までです。', commentaryHint: '今はゲームの実況です。頻度を選ぶとヒントに切り替わります。',
       auto: 'ゲームを開いたら自動で始める', on: 'オン', off_: 'オフ',
       changedTo: 'ご要望どおり変更しました：{what}', back: '元に戻す：{what}',
+      journal: '試合', keeps: '試合を記録する', keepsHint: '試合の結果と画面から読み取れたことを残します。文字だけで、画像やほかのプレイヤーの名前は残しません。声で直せます。', none: 'まだ試合がありません。最初の試合は結果が出たあとここに表示されます。', unread: '結果を読み取れませんでした', min: '{what}分',
+      more: 'もっと見る', del: '削除', sure: '完全に削除しますか？', delGame: '{what} の試合をすべて削除',
+      fields: { map: 'マップ', mode: 'モード', character: 'キャラクター', squad: '部隊', place: '順位', kills: 'キル', damage: 'ダメージ', landing: '降下地点', cause: '終わった理由', habit: '癖' },
       rules: 'Aiko は見て話すだけで、ゲームでは何も押しません。ゲームの画像の一部は、お使いの AI モデルに送られます。こうしたソフトについての規約はゲームごとに異なり、当方では何も保証できません。',
     },
   };
@@ -246,7 +281,7 @@
     }
   }
 
-  const named = (setting, value) => (setting === 'auto' ? `${t.auto}: ${value ? t.on : t.off_}` : `${t.talkTitle}: ${t[value] || value}`);
+  const named = (setting, value) => (setting === 'journal' ? `${t.keeps}: ${value ? t.on : t.off_}` : setting === 'auto' ? `${t.auto}: ${value ? t.on : t.off_}` : `${t.talkTitle}: ${t[value] || value}`);
 
   function render() {
     const s = state;
@@ -280,11 +315,83 @@
     $('talkHint').textContent = t[s.talk + 'Hint'] || '';
     $('auto').setAttribute('aria-checked', String(!!s.auto));
     show('settings', s.step !== 'missing' && s.problem !== 'eyes_off');
+    keepBook(s);
     show('undo', !!s.changed);
     if (s.changed) {
       $('undoTitle').textContent = say(t.changedTo, named(s.changed.setting, s.changed.to));
       $('undoButton').textContent = say(t.back, named(s.changed.setting, s.changed.from));
     }
+  }
+
+  // ---- the journal of matches ----
+  let book = null;
+  let bookVersion = -1;
+  let most = 20;
+  $('journalTitle').textContent = t.journal;
+  $('keeps').firstElementChild.textContent = t.keeps;
+  $('more').textContent = t.more;
+  $('keeps').onclick = () => ask({ op: 'set', setting: 'journal', value: !(state && state.journal) });
+  $('more').onclick = () => { most += 20; read({ op: 'matches', game: book.game, most }); };
+
+  async function read(request) {
+    try { book = await aiko.call(request); renderBook(); } catch (e) { bookVersion = -1; }
+  }
+
+  // The first press asks, the second one deletes.
+  function deletes(button, words, act) {
+    let timer = 0;
+    button.textContent = words;
+    button.classList.remove('sure');
+    button.onclick = () => {
+      if (button.classList.contains('sure')) { clearTimeout(timer); act(); return; }
+      button.classList.add('sure');
+      button.textContent = t.sure;
+      timer = setTimeout(() => { button.classList.remove('sure'); button.textContent = words; }, 4000);
+    };
+  }
+
+  const el = (tag, text, name) => {
+    const e = document.createElement(tag);
+    if (text) e.textContent = text;
+    if (name) e.className = name;
+    return e;
+  };
+
+  function renderBook() {
+    const day = new Intl.DateTimeFormat((window.aiko && aiko.lang) || 'en', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    $('games').replaceChildren(...book.games.map((g) => {
+      const b = el('button', `${g.name} · ${g.matches}`);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(g.name === book.game));
+      b.onclick = () => { most = 20; read({ op: 'matches', game: g.name, most }); };
+      return b;
+    }));
+    $('matches').replaceChildren(...book.matches.map((m) => {
+      const box = el('div', '', 'match');
+      const top = el('div', '', 'top');
+      const drop = el('button', '', 'small');
+      drop.type = 'button';
+      deletes(drop, t.del, () => read({ op: 'forget_match', id: m.id, game: book.game, most }));
+      top.append(el('h3', m.result || t.unread), drop);
+      const when = day.format(new Date(m.ended * 1000));
+      box.append(top, el('div', m.minutes ? `${when} · ${say(t.min, m.minutes)}` : when, 'muted'));
+      const list = el('dl');
+      for (const [name, value] of Object.entries(m.fields)) list.append(el('dt', Object.hasOwn(t.fields, name) ? t.fields[name] : name), el('dd', value));
+      if (list.children.length) box.append(list);
+      return box;
+    }));
+    const all = (book.games.find((g) => g.name === book.game) || { matches: 0 }).matches;
+    show('more', all > book.matches.length);
+    show('forgetGame', all > 0);
+    deletes($('forgetGame'), say(t.delGame, book.game), () => read({ op: 'forget_game', game: book.game }));
+    $('journalHint').textContent = all ? t.keepsHint : `${t.keepsHint} ${t.none}`;
+  }
+
+  function keepBook(s) {
+    $('keeps').setAttribute('aria-checked', String(!!s.journal));
+    if (s.journal_version === bookVersion) return;
+    bookVersion = s.journal_version;
+    read({ op: 'matches', game: book ? book.game : '', most });
   }
 
   async function poll() {

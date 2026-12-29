@@ -9,7 +9,9 @@ when something has happened in it. Here:
 - a moment goes to `ctx.watch`: Core decides whether it is worth a word;
 - the page: one button to set it up, what she sees now, how often she speaks.
   She changes these herself when asked (`change_game_watching`), with the
-  place lit up on the page and a button there to take it back.
+  place lit up on the page and a button there to take it back;
+- the journal of matches (`journal.py`): every match she saw to its end is
+  written down by itself, by game, unless the person turned that off.
 
 She presses nothing in a game. The first download of OBS waits for the
 person's own press on the page.
@@ -24,7 +26,10 @@ import time
 from pathlib import Path
 from typing import Any
 
-from aiko.sdk import DeviceUnavailable, PluginContext, Sensor, is_owner
+from aiko.sdk import DeviceUnavailable, Match, PluginContext, Sensor, is_owner
+
+from .journal import PAGE as MATCHES_SHOWN
+from .journal import Journal
 
 PAGE = (Path(__file__).parent / "page.html").read_text(encoding="utf-8")
 APP = "game"
@@ -56,6 +61,13 @@ PLACES = {
         "ru": "Начинать вместе с игрой",
         "es": "Empezar con el juego",
         "ja": "ゲームと同時に開始",
+    },
+    "journal": {
+        "en": "Matches",
+        "uk": "Матчі",
+        "ru": "Матчи",
+        "es": "Partidas",
+        "ja": "試合",
     },
 }
 # What the plugin's card says; a step that is not here says nothing.
@@ -125,7 +137,10 @@ class GameWatching:
         self._ctx = ctx
         self._clock = clock
         self._file = Path(ctx.data_dir) / "settings.json"
-        self.auto = bool(self._load().get("auto"))
+        saved = self._load()
+        self.auto = bool(saved.get("auto"))
+        self.keeps = bool(saved.get("journal", True))
+        self.journal = Journal(Path(ctx.data_dir) / "matches")
         self.step = "no_pc"
         self.problem = ""
         self.game = ""
@@ -152,21 +167,24 @@ class GameWatching:
             return {}
         return saved if isinstance(saved, dict) else {}
 
-    def _save_auto(self, on: bool) -> None:
+    def _save(self) -> None:
         self._file.parent.mkdir(parents=True, exist_ok=True)
         new = self._file.with_suffix(".new")
-        new.write_text(json.dumps({"auto": on}), encoding="utf-8")
+        new.write_text(json.dumps({"auto": self.auto, "journal": self.keeps}), encoding="utf-8")
         new.replace(self._file)
-        self.auto = on
 
     def value(self, setting: str) -> Any:
-        return self.auto if setting == "auto" else self._ctx.watch.talk
+        return {"auto": self.auto, "journal": self.keeps}.get(setting, self._ctx.watch.talk)
 
     async def change(self, setting: str, value: Any, *, by_voice: bool = False) -> None:
-        """Change `talk` or `auto`. Raises `ValueError` for anything else."""
+        """Change `talk`, `auto` or `journal`. Raises `ValueError` for anything else."""
         before = self.value(setting)
         if setting == "auto" and isinstance(value, bool):
-            self._save_auto(value)
+            self.auto = value
+            self._save()
+        elif setting == "journal" and isinstance(value, bool):
+            self.keeps = value
+            self._save()
         elif setting == "talk" and value in TALKS:
             await self._ctx.watch.set_talk(value)
         else:
@@ -179,6 +197,23 @@ class GameWatching:
     async def undo(self) -> None:
         if self.changed:
             await self.change(self.changed["setting"], self.changed["from"])
+
+    # ---- the matches ------------------------------------------------------------------
+
+    def on_match(self, match: Match) -> None:
+        if self.keeps:
+            kept = self.journal.add(match)
+            self._ctx.log.info(f"Watch game: match {kept['id']} of {match.game} is in the journal")
+
+    def matches(self, game: str = "", most: int = MATCHES_SHOWN) -> dict[str, Any]:
+        """The journal for the page: the games there are, and one's last matches."""
+        games = self.journal.games()
+        shown = game if game in games else next(iter(games), "")
+        return {
+            "games": [{"name": name, "matches": n} for name, n in games.items()],
+            "game": shown,
+            "matches": self.journal.last(shown, most) if shown else [],
+        }
 
     # ---- the PC with the game ---------------------------------------------------------
 
@@ -322,6 +357,8 @@ class GameWatching:
             "pc": self._ctx.device.pc_name,
             "talk": self._ctx.watch.talk,
             "auto": self.auto,
+            "journal": self.keeps,
+            "journal_version": self.journal.version,
             "changed": self.changed,
         }
 
@@ -342,6 +379,17 @@ class GameWatching:
             await self.undo()
         elif op == "peek":
             return {**self.view(), "picture": await self.peek()}
+        elif op == "matches":
+            return self.matches(str(request.get("game") or ""), int(request.get("most") or MATCHES_SHOWN))
+        elif op == "forget_match":
+            try:
+                self.journal.forget(int(request["id"]))
+            except ValueError:
+                pass  # two pages open: it is gone already, as wished
+            return self.matches(str(request.get("game") or ""), int(request.get("most") or MATCHES_SHOWN))
+        elif op == "forget_game":
+            self.journal.forget_game(str(request["game"]))
+            return self.matches()
         return self.view()
 
 
@@ -445,20 +493,24 @@ def register(ctx: PluginContext) -> None:
 
         Use it for "talk less while I play", "give me more hints" and "start
         by yourself when I open a game" («подсказывай почаще», «пореже»), always
-        instead of talk_in_games. The page
+        instead of talk_in_games, and for "do not write my matches down" and
+        "show me the journal of matches". The page
         opens with the change lit up, and they can take it back there.
 
         Args:
             setting: "talk" for how often you speak up, "auto" for starting by
-                yourself with a game, or "" to only show the page.
-            value: For talk: "rare", "normal" or "often". For auto: "on" or "off".
+                yourself with a game, "journal" for keeping their matches, or
+                "" to only show the page.
+            value: For talk: "rare", "normal" or "often". For auto and journal:
+                "on" or "off", or "" to only show that place.
         """
         if not is_owner(params):
             await params.result_callback({"error": "only your owner changes that"})
             return
         setting, said = setting.strip().lower(), value.strip().lower()
-        if setting:
-            new: Any = {"on": True, "off": False}.get(said, said) if setting == "auto" else said
+        change = bool(setting and (said or setting != "journal"))
+        if change:
+            new: Any = {"on": True, "off": False}.get(said, said) if setting != "talk" else said
             try:
                 await watching.change(setting, new, by_voice=True)
             except ValueError as e:
@@ -467,12 +519,72 @@ def register(ctx: PluginContext) -> None:
         opened = await _show(params, setting if setting in PLACES else "")
         await params.result_callback(
             {
-                **({"changed": setting, "to": said} if setting else {}),
+                **({"changed": setting, "to": said} if change else {}),
                 "page": "open" if opened.get("opened") else opened.get("error", "not opened"),
                 "note": "say it in one short line",
             }
         )
 
+    async def look_in_match_journal(params, game: str = "", count: int = 10):
+        """Read the journal of the matches the user played while you watched.
+
+        For "how did I play this week", "what was my best match", "which map
+        do I do well on" («как я сыграл», «какой был лучший матч»). Say only
+        what is written there, and out of how many matches; few matches prove
+        nothing.
+
+        Args:
+            game: The game's name from `games`, or empty for all.
+            count: How many of the last matches, up to 50.
+        """
+        if not is_owner(params):
+            await params.result_callback({"error": "only your owner's own matches are here"})
+            return
+        games = watching.journal.games()
+        named = next((g for g in games if g.casefold() == game.strip().casefold()), "")
+        found = watching.journal.last(named, min(50, max(1, int(count))))
+        await params.result_callback(
+            {
+                "games": games,
+                "matches": [
+                    {**m, "ended": time.strftime("%Y-%m-%d %H:%M", time.localtime(m["ended"]))}
+                    for m in found
+                ],
+                **({} if watching.keeps else {"note": "keeping matches is turned off"}),
+            }
+        )
+
+    async def correct_match_journal(
+        params, field: str, value: str = "", match_id: int = 0, forget: bool = False
+    ):
+        """Put right, or delete, a match in the journal when the user asks for it.
+
+        "The last match was a second place, not fifth", "we landed at the
+        lake", "strike that match out" («исправь: место второе», «удали этот
+        матч»). Never on your own guess.
+
+        Args:
+            field: What to change, by its name in the journal ("place", "map",
+                "result"); empty when the match is deleted.
+            value: The right value, short; empty clears it.
+            match_id: The match's id from look_in_match_journal, 0 for the last one.
+            forget: True to delete the whole match; it cannot be brought back.
+        """
+        if not is_owner(params):
+            await params.result_callback({"error": "only your owner changes that"})
+            return
+        try:
+            if forget:
+                answer = {"deleted": watching.journal.forget(int(match_id))}
+            else:
+                answer = {"now": watching.journal.correct(int(match_id), field, value)}
+        except ValueError as e:
+            answer = {"error": str(e)}
+        await params.result_callback(answer)
+
+    ctx.add_tool(look_in_match_journal)
+    ctx.add_tool(correct_match_journal)
+    ctx.on_match(watching.on_match)
     ctx.add_tool(get_ready_to_play)
     ctx.add_tool(stop_watching_play)
     ctx.add_tool(change_game_watching)

@@ -22,7 +22,7 @@ from .mood import MoodModel, MoodProfile
 from .screen import ScreenView
 from .slots import Slot
 from .voices import VoiceprintBackend
-from .watching import GameWatch
+from .watching import GameWatch, Match
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -81,6 +81,7 @@ class PluginWidget:
 # what to show the person (or None).
 ButtonRun = Callable[[], Awaitable["str | None"]]
 UnloadListener = Callable[[], Awaitable[None] | None]
+MatchListener = Callable[[Match], Awaitable[None] | None]
 
 
 @dataclass(frozen=True)
@@ -275,6 +276,7 @@ class PluginContext:
     # The app whose page finishes setting the plugin up, or "" (SDK 1.29).
     next_step: str = ""
     unload_listeners: list[UnloadListener] = field(default_factory=list)
+    match_listeners: list[MatchListener] = field(default_factory=list)
     # What the plugin declared in its manifest's `[permissions]`.
     permissions: dict[str, list[str]] = field(default_factory=dict)
     # Core's screen, device and GPU access, set by the loader
@@ -1006,6 +1008,20 @@ class PluginContext:
         started (tasks, processes, rented pods) or hand it on.
         """
         self.unload_listeners.append(listener)
+
+    def on_match(self, listener: MatchListener) -> None:
+        """Be told of every match she saw to its end (needs `screen = ["watch"]`; SDK 1.33).
+
+        Called with a `Match` a few seconds after its results were on the
+        screen. While somebody listens, one short question goes to the model
+        after each match.
+        """
+        if "watch" not in self.permissions.get("screen", []):
+            raise PermissionError(
+                f"Plugin '{self.plugin_id}' must declare screen = [\"watch\"] "
+                "under [permissions] in plugin.toml"
+            )
+        self.match_listeners.append(listener)
 
     def on_settings_changed(self, listener: SettingsListener) -> None:
         """Be told when a `live` setting of this plugin changes."""

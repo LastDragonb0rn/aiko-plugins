@@ -72,8 +72,10 @@ names = ["Hades"]               # the games it is about, as their store writes t
 
 **Game pack.** A plugin with a `[game]` table brings `game.md`, a text about one
 game for her hints while the person plays it (`companion/game_packs.py`): up to
-five headings, `# Screen`, `# Remind`, `# Quiet`, `# Tactics` and, since SDK 1.32,
-`# Start` (how to play by who is in the squad), 6,000 characters in all. Most packs need no code: `kind = "declarative"`. A text that cannot be
+six headings, `# Screen`, `# Remind`, `# Quiet`, `# Tactics`, since SDK 1.32
+`# Start` (how to play by who is in the squad), 6,000 characters in all, and since
+SDK 1.33 `# Record` (what to write down of a finished match, a line `- name: what it
+is` for each thing), 1,500 more. Most packs need no code: `kind = "declarative"`. A text that cannot be
 used fails the plugin with the reason on its card. The manual, written for people
 who do not program, is `docs/GAME_PACKS.md` of the aiko-plugins repository.
 
@@ -500,6 +502,12 @@ a plugin that knows which game is on and when something happened in it:
   keep quiet stays Core's, the same for every game (`docs/COMMENTARY.md`);
   while she could not speak the model is not even asked. She also looks from
   time to time by herself.
+- **`ctx.on_match(listener)`** (SDK 1.33) tells the plugin of every match she saw
+  to its results: a `Match` with `game`, `result` (one phrase), `ended`, `minutes`
+  and `fields`, the things the game's pack names under `# Record` («map», «place»).
+  What nobody could read is not there, and no player's name is. It costs one short
+  question to the model after a match, asked only while somebody listens. The
+  official «Watches you play» keeps its journal of matches with it.
 - **`talk`** and **`await set_talk("rare")`**: how much she talks in games
   (`rare`, `normal`, `often`, `commentary`), the person's own setting.
 
