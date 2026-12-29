@@ -1,4 +1,4 @@
-"""The checkers plugin: Russian draughts rules, her replies, the 3D board's state."""
+"""The checkers plugin: Eastern European draughts rules, her replies, the 3D board's state."""
 
 import asyncio
 import dataclasses
@@ -75,7 +75,7 @@ def _perft(board, depth):
 
 
 def test_move_generation_matches_the_known_counts():
-    # Russian draughts from the start position: 7, 49, 302, 1469, 7482.
+    # Eastern European draughts from the start position: 7, 49, 302, 1469, 7482.
     assert [_perft(engine.Board.start(), d) for d in (1, 2, 3, 4, 5)] == [7, 49, 302, 1469, 7482]
 
 
@@ -100,7 +100,7 @@ def test_a_man_takes_backwards_too():
 
 def test_a_capture_goes_on_to_its_end_and_any_line_may_be_chosen():
     # Two lines from c3: one takes two pieces, the other one; both are allowed
-    # (Russian rules: no need to take the most), but each goes to its end.
+    # (Eastern European rules: no need to take the most), but each goes to its end.
     board = _board({"c3": "w", "d4": "b", "f6": "b", "b4": "b"})
     assert _texts(board) == ["c3:a5", "c3:e5:g7"]
 
@@ -715,7 +715,7 @@ def test_the_board_names_the_active_character_and_keeps_the_bar_switch(tmp_path,
 def test_she_is_told_not_to_guess_the_persons_gender():
     """Case CK15."""
     text, _ = checkers.board_news([{"uci": "c3-d4", "san": "c3-d4", "by": "you"}], "")
-    assert "man or a woman" in text and "«хороший ход»" in text
+    assert "man or a woman" in text and "«сдаёшься»" in text
 
 
 def test_a_remark_is_told_early_enough_to_land_with_the_move():
@@ -880,7 +880,9 @@ def test_the_person_can_resign_on_the_board(tmp_path, monkeypatch):
 
     state = asyncio.run(run())
     assert state["result"] == checkers.RESIGNED and len(state["moves"]) == 1
-    assert len(told) == 1 and "resigned. You played black and won." in told[0]
+    assert len(told) == 1 and "gives up the game now. You play black and win." in told[0]
+    # Live check 2026-12-29: she thanked for the game and never said who won.
+    assert "that they give up and the game is yours" in told[0] and "«сдаёшься»" in told[0] and "nothing about pieces" in told[0]
     assert games == [{"owner": "loss", "her": "win"}]
 
 
@@ -910,3 +912,5 @@ def test_a_forced_move_carries_no_old_plan(tmp_path, monkeypatch):
 def test_no_ready_line_is_put_into_her_mouth():
     """The same game: «интересно, что у тебя на уме», an example in the ask, was said six times."""
     assert "на уме" not in checkers.NO_GENDER
+    # An example of what not to say was said back too (live check 2026-12-29).
+    assert "задумала" not in checkers.NO_GENDER and "present or the future tense" in checkers.NO_GENDER

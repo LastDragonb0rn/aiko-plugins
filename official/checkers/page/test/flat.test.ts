@@ -22,7 +22,7 @@ test('the flat board has the person\'s side at the bottom, as the 3D board does'
   assert.equal(black[63], squareOf('a8'));
   assert.equal(new Set(white).size, 64);
   assert.equal(new Set(black).size, 64);
-  // Russian draughts: a1 is dark, and both sides see a dark square at their bottom left.
+  // Eastern European draughts: a1 is dark, and both sides see a dark square at their bottom left.
   assert.ok(isDark(squareOf('a1')));
   assert.ok(isDark(white[56]) && isDark(black[56]));
 });

@@ -1,0 +1,27 @@
+{
+  "schema": "aiko.registry.version/1",
+  "id": "wikipedia",
+  "version": "1.0.1",
+  "published_at": "2026-12-29T08:52:37Z",
+  "review": "reviewed",
+  "release": {
+    "repo": "LastDragonb0rn/aiko-plugins",
+    "tag": "wikipedia-v1.0.1",
+    "commit": "b9705c8787e7a90897145c598c3082cc16826bf2"
+  },
+  "artifact": {
+    "url": "https://github.com/LastDragonb0rn/aiko-plugins/releases/download/wikipedia-v1.0.1/wikipedia-1.0.1.aiko",
+    "sha256": "0f62633ec640355f6d63b37e7a07cea0484edbbab0ad6e06c01ff7c6e1c6a45f",
+    "size": 3187
+  },
+  "aiko_api": ">=1.0,<2.0",
+  "kind": "code",
+  "experimental": false,
+  "device": false,
+  "permissions": {
+    "network": [
+      "*.wikipedia.org"
+    ]
+  },
+  "findings": []
+}

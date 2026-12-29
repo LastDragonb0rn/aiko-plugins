@@ -39,6 +39,14 @@ TITLES = {
     "durak": {"en": "Durak", "uk": "Дурень", "ru": "Дурак", "es": "Durak", "ja": "ドゥラク"},
 }
 REACT = "React the way you would at a real card table, in your own character, in one short line; never say what cards you hold."
+# As in chess and checkers: «что ты припасла» to a person nobody had told her about (CD19).
+# No example of what not to say: «ты сдалась», «что ты задумала» came back 5 times
+# in 10 lines while the ask forbade them by name (live check 2026-12-29).
+NO_GENDER = (
+    " Speak to the person as «you», never about them. Unless you know whether they are a man or a woman, let no word"
+    " show it: in Russian and Ukrainian use only the present or the future tense about them («ходишь», «берёшь»,"
+    " «сдаёшься»)."
+)
 
 _ctx: PluginContext | None = None
 
@@ -110,7 +118,7 @@ class Poker(SeesTheTable, TableGame):
 
     name = "poker"
     max_seats = 8
-    react_hint = REACT
+    react_hint = REACT + NO_GENDER
     # For her own moves (SDK 1.24): she chooses, the bot only stands in.
     rules_hint = (
         "Texas hold'em, no limit. You see your own two cards ('??' are hidden), the board, the pot, "
@@ -239,7 +247,7 @@ class DurakGame(SeesTheTable, TableGame):
 
     name = "durak"
     max_seats = 6
-    react_hint = REACT
+    react_hint = REACT + NO_GENDER
     # For her own moves (SDK 1.24): she chooses, the bot only stands in.
     rules_hint = (
         "Podkidnoy durak. Cards are rank+suit (e.g. 'QH', 'TS' = ten); 'trump' is the trump suit. "
@@ -351,10 +359,26 @@ class DurakGame(SeesTheTable, TableGame):
             closest = [p.seat for p in playing if len(p.hand) == fewest]
             if len(closest) < len(playing):
                 parts.append(f"Closest to getting out: {' and '.join(self.who(seat, x) for x in closest)}.")
-        waiting = e.waiting_for()
-        if waiting:
-            parts.append("Next to move: " + " or ".join(self.who(seat, x) for x in waiting) + ".")
-        return " ".join(parts)
+        parts.append(self.next_step(seat))
+        return " ".join(p for p in parts if p)
+
+    def next_step(self, seat: str) -> str:
+        """Who does what next, in full: she asked the person to beat when nothing was left to beat (CD19)."""
+        e = self.engine
+        waiting = e.waiting_for() if e else []
+        if not waiting:
+            return ""
+        who = " or ".join(self.who(seat, x) for x in waiting)
+        who = who[:1].upper() + who[1:]
+        if not e.table:
+            # «Хороший заход» was said to an empty table, «твой ход» on her own turn (CD19).
+            whose = "it is your own turn, not theirs" if waiting == [seat] else "they have not put a card down yet"
+            return f"No card is on the table. Next to move: {who}, with a new attack; {whose}."
+        if waiting == [e.defender]:
+            cards = " and ".join(card_words(p.attack) for p in e.table if not p.defend)
+            return f"Next to move: {who}, to beat {cards} or take the cards."
+        nothing = "" if e.taking else "nothing is left to beat; "
+        return f"Next to move: {who}; {nothing}they may only add a card of a rank on the table or pass."
 
     def news(self):
         if self.engine is None or not self.engine.over or self.told_end:
@@ -362,7 +386,13 @@ class DurakGame(SeesTheTable, TableGame):
         self.told_end = True
         names = {s.id: s.name for s in self.table.seats}
         loser = self.engine.durak
-        end = "you are the durak (the fool)." if loser == HER else f"{names.get(loser, 'nobody')} is the durak."
+        if loser == HER:
+            end = "you lost and are the durak (the fool)."
+        elif not loser:
+            end = "a draw, nobody is the durak."
+        else:
+            won = "you won, you got rid of your cards; " if HER in names else ""
+            end = f"{won}{names.get(loser, 'nobody')} lost and is the durak (the fool)."
         return [f"The game is over: {end}"], True
 
 

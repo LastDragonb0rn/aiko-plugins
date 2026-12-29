@@ -482,11 +482,12 @@ async def _tell_her(text: str, *, speak: bool = True, delay_s: float = 0.0) -> N
 
 
 # As in chess (live checks 2026-12-23): «ты двинула» to a person nobody had told her about.
+# No example of what not to say: «ты сдалась», «что ты задумала» came back 5 times
+# in 10 lines while the ask forbade them by name (live check 2026-12-29).
 NO_GENDER = (
-    " Unless you know whether the person is a man or a woman, never use a past tense verb or an"
-    " adjective about them that shows it. In Russian and Ukrainian speak of the move or the piece,"
-    " not of what the person did: «хороший ход», «твоя шашка съела мою»"
-    "; never «ты двинула», «ты снял», «что ты задумала»."
+    " Speak to the person as «you», never about them. Unless you know whether they are a man or a woman, let no word"
+    " show it: in Russian and Ukrainian use only the present or the future tense about them («ходишь», «берёшь»,"
+    " «сдаёшься»), and the past tense only about a piece."
 )
 
 
@@ -579,6 +580,7 @@ async def _answer(request: dict) -> dict:
             "The person started a new game of draughts with you on the 3D board. "
             + (f"{score} " if score else "")
             + f"Now: {situation(board)} Say something short to start."
+            + NO_GENDER
         )
         # She thinks over her first move while the board waits (a poll picks it up).
         _later(_answer_on_board(board, 0))
@@ -588,9 +590,8 @@ async def _answer(request: dict) -> dict:
             _later(
                 _tell_her(
                     "On the 3D draughts board: " + resigned_words()
-                    +
-                    " React the way you would at a real board, in your own character, in one short line,"
-                    " without gloating." + NO_GENDER
+                    + RESIGN_ASK
+                    + NO_GENDER
                 )
             )
         return board_state()
@@ -724,13 +725,21 @@ async def checkers_situation(params: FunctionCallParams):
     await params.result_callback({"situation": situation()})
 
 
+# «Партия есть партия, спасибо за игру» named no winner, and «твой конь дрался до
+# конца» was made up: that knight was long gone (live check 2026-12-29).
+# «They resigned» came back in the past tense, «сдался» or «сдалась» by chance, 5 of 6 times.
+RESIGN_ASK = (
+    " Say in your own character, in one short line and without gloating, that they give up and the game is yours."
+    " In Russian and Ukrainian say it in the present tense: «сдаёшься», «партия моя»."
+    " Say nothing about pieces or moves."
+)
 RESIGNED = "she won (the person resigned)"
 
 
 def resigned_words() -> str:
     """Who gave up, told so that she cannot take her own colour for the person's."""
     hers, theirs = ("white", "black") if _state["her_white"] else ("black", "white")
-    return f"The person, who played {theirs}, resigned. You played {hers} and won."
+    return f"The person, who plays {theirs}, gives up the game now. You play {hers} and win."
 
 
 def resign() -> bool:
@@ -748,7 +757,7 @@ async def checkers_resign(params: FunctionCallParams):
     if not resign():
         await params.result_callback({"error": "no game in progress"})
         return
-    note = resigned_words() + " Say one short line about it and leave it at that."
+    note = resigned_words() + RESIGN_ASK
     await params.result_callback({**_summary(_state["board"]), "result": "you won, the person resigned", "note": note})
 
 

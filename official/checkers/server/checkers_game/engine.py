@@ -1,6 +1,6 @@
-"""Russian draughts (шашки) in the standard library.
+"""Eastern European draughts (шашки) in the standard library.
 
-The rules most people in Ukraine and Russia grew up with: an 8x8 board, the
+The rules most people in Eastern Europe grew up with: an 8x8 board, the
 dark squares only, white moves first. Men step diagonally forward and take
 both forward and backward. Taking is compulsory, but any capturing line may
 be chosen, and it must be followed to its end. A man that reaches the far

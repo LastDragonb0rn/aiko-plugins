@@ -1,0 +1,23 @@
+{
+  "schema": "aiko.registry.version/1",
+  "id": "dice",
+  "version": "1.1.2",
+  "published_at": "2026-12-29T08:52:32Z",
+  "review": "reviewed",
+  "release": {
+    "repo": "LastDragonb0rn/aiko-plugins",
+    "tag": "dice-v1.1.2",
+    "commit": "b9705c8787e7a90897145c598c3082cc16826bf2"
+  },
+  "artifact": {
+    "url": "https://github.com/LastDragonb0rn/aiko-plugins/releases/download/dice-v1.1.2/dice-1.1.2.aiko",
+    "sha256": "f7ad2d2c0c9c98d161ea7f4db23b16ceba56e61bc9609c4e8c8a8b38b7c55c24",
+    "size": 4010
+  },
+  "aiko_api": ">=1.5,<2.0",
+  "kind": "code",
+  "experimental": false,
+  "device": false,
+  "permissions": {},
+  "findings": []
+}
