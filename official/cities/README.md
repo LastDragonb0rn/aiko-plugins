@@ -25,7 +25,7 @@ sequenceDiagram
     A->>P: says her city
 ```
 
-The plugin checks the letter and the repeats. Whether a city exists is judged by her own model: the plugin has no list of cities. One file: [`server/cities/__init__.py`](server/cities/__init__.py).
+The plugin checks the letter and the repeats. When one side names two cities in a row, the one between was said and not recorded: the plugin asks her for it, and nobody loses a try. Whether a city exists is judged by her own model: the plugin has no list of cities. One file: [`server/cities/__init__.py`](server/cities/__init__.py).
 
 ## What it takes from Core and what it gives
 

@@ -32,7 +32,7 @@ def next_letter(city: str) -> str:
 
 def start(her_name: str = "") -> dict:
     global _game
-    _game = {"used": [], "letter": "", "players": {}, "order": [], "turn": 0, "her": her_name}
+    _game = {"used": [], "letter": "", "players": {}, "order": [], "turn": 0, "her": her_name, "last": ("", "")}
     return {"started": True, "rules": "name a real city on the last letter; no repeats; 3 misses and you are out"}
 
 
@@ -68,6 +68,26 @@ def _winner(game: dict) -> dict | None:
     return None
 
 
+def _missing_turn(game: dict, key: str, city: str) -> dict | None:
+    """The other side's city was said aloud but never recorded (CI7): ask for it, nobody loses a try."""
+    last, named = game["last"]
+    if last != key or normal(city) in game["used"]:
+        return None
+    if key == HER:
+        ask = (
+            f"your own «{named}» is the last city in the game. If the player has named one since, "
+            "call cities_move with it first, then cities_my_move with your answer to it"
+        )
+    elif set(_in_play(game)) - {key, HER}:
+        return None  # two people: the order of turns is theirs
+    else:
+        ask = (
+            f"the player's «{named}» is the last city in the game, your answer to it is missing. If you said one "
+            "aloud, call cities_my_move with it, then cities_move with this city again; if not, answer now"
+        )
+    return {"accepted": False, "reason": ask, "letter": game["letter"].upper()}
+
+
 def move(key: str, name: str, city: str) -> dict:
     """One player names a city. Returns what happened and what comes next."""
     if _game is None:
@@ -82,6 +102,9 @@ def move(key: str, name: str, city: str) -> dict:
     turn = _whose_turn(game)
     if turn and turn != key and len(_in_play(game)) > 2:
         return {"accepted": False, "reason": f"it is {game['players'][turn]['name']}'s turn"}
+    missing = _missing_turn(game, key, city)
+    if missing:
+        return missing
     said = normal(city)
     problem = ""
     if not said:
@@ -106,6 +129,7 @@ def move(key: str, name: str, city: str) -> dict:
         }
     game["used"].append(said)
     game["letter"] = next_letter(said)
+    game["last"] = (key, city)
     player["cities"] += 1
     _advance(game, key)
     result = {
@@ -187,7 +211,10 @@ async def cities_move(params: FunctionCallParams, city: str):
 
 
 async def cities_my_move(params: FunctionCallParams, city: str):
-    """Your own turn in Cities: the city you name. If it is refused, pick another.
+    """Your own turn in Cities: the city you name. If it is refused, do what the reason says.
+
+    Call it every time, before you say your city: a city only said aloud is
+    not in the game, and the next one is refused.
 
     Args:
         city: A real city on the required letter, e.g. "Амстердам". Your own
