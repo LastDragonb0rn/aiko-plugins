@@ -108,3 +108,27 @@ def test_a_bare_lets_play_does_not_start_cities_over_another_game():
     open checkers and dominoes; the tool said to start on any ask to play."""
     doc = cities.cities_start.__doc__
     assert "asks to play Cities" in doc and "do not start Cities over it" in doc
+
+
+def test_a_city_said_but_not_recorded_is_asked_for():
+    """CI7 (live check 2026-12-29): she said «Вена» without recording it, and every
+    city of the player after it was refused by the old letter, a try lost each time."""
+    cities.start()
+    cities.move("speaker:1", "Назар", "Львов")
+    lost = cities.move("speaker:1", "Назар", "Анкара")
+    assert not lost["accepted"] and "misses" not in lost
+    assert "cities_my_move" in lost["reason"] and "«Львов»" in lost["reason"]
+    assert cities.move(cities.HER, "you", "Вена")["accepted"]
+    assert cities.move("speaker:1", "Назар", "Анкара")["accepted"]
+    assert cities.score()["players"][0]["misses"] == 0
+
+
+def test_her_answer_to_a_city_she_did_not_record_waits_for_it():
+    """CI7: «Алжир» was not recorded, her «Роттердам» was refused by the letter and she said another."""
+    cities.start()
+    cities.move("speaker:1", "Назар", "Львов")
+    cities.move(cities.HER, "you", "Вена")
+    lost = cities.move(cities.HER, "you", "Роттердам")
+    assert not lost["accepted"] and "call cities_move" in lost["reason"] and "«Вена»" in lost["reason"]
+    assert cities.move("speaker:1", "Назар", "Алжир")["accepted"]
+    assert cities.move(cities.HER, "you", "Роттердам")["accepted"]
