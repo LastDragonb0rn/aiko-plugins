@@ -245,7 +245,12 @@ def test_she_hears_who_does_what_next():  # case CD19
         "Next to move: NZ; nothing is left to beat; they may only add a card of a rank on the table or pass."
     )
     e.act("owner", "pass")
-    assert room.next_step("her") == "Next to move: You, with a new attack."
+    assert room.next_step("her") == (
+        "No card is on the table. Next to move: You, with a new attack; it is your own turn, not theirs."
+    )
+    assert room.next_step("owner") == (
+        "No card is on the table. Next to move: Aiko, with a new attack; they have not put a card down yet."
+    )
     assert room.next_step("her") in room.situation("her")
     e.act("her", "attack", "6d")
     assert room.next_step("her") == "Next to move: NZ, to beat the six of diamonds or take the cards."
@@ -268,7 +273,10 @@ def test_the_end_says_whether_she_won(durak, end):  # case CD19
 
 
 def test_no_line_asks_her_to_guess_the_persons_gender():  # case CD19
-    assert all("man or a woman" in cards.GAMES[g].react_hint for g in ("durak", "poker"))
+    for game in ("durak", "poker"):
+        hint = cards.GAMES[game].react_hint
+        # An example of what not to say was said back (live check 2026-12-29).
+        assert "man or a woman" in hint and "припасла" not in hint and "ты снял" not in hint
 
 
 def test_every_beat_in_whole_games_follows_the_rules():  # case CD18

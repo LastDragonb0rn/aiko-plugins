@@ -1045,7 +1045,7 @@ def test_going_back_is_still_offered_when_it_is_needed_or_takes():
 def test_she_is_told_not_to_guess_the_persons_gender():
     """Case CH20."""
     text, _ = chess.board_news([{"san": "Rd1", "by": "you"}], "", _quiet())
-    assert "man or a woman" in text and "«хороший ход»" in text
+    assert "man or a woman" in text and "«сдаёшься»" in text
     # Said with every move by voice too.
     assert "man or a woman" in chess._words([{"san": "Rd1", "by": "you"}])["note"]
 
@@ -1144,6 +1144,8 @@ def test_the_person_can_resign_on_the_board(tmp_path, monkeypatch):
 def test_no_ready_line_is_put_into_her_mouth():
     """Owner's games, 2026-12-28: «интересно, что у тебя на уме», an example in the ask, was said again and again."""
     assert "на уме" not in chess.NO_GENDER
+    # An example of what not to say was said back too (live check 2026-12-29).
+    assert "задумала" not in chess.NO_GENDER and "present or the future tense" in chess.NO_GENDER
 
 
 def test_she_knows_who_resigned(monkeypatch):
