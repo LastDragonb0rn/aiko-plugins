@@ -38,11 +38,7 @@ OFFICIAL = ROOT / "official"
 LISTINGS = ROOT / "plugins"
 
 # Gendered words in plugin strings that are about a thing: (plugin, word).
-ABOUT_THINGS: set[tuple[str, str]] = {
-    ("auto-accept", "нашёлся"),  # the match
-    ("auto-accept", "найден"),
-    ("auto-accept", "принят"),
-}
+ABOUT_THINGS: set[tuple[str, str]] = set()
 
 # Feminine pronouns that are not about the character: (plugin, word).
 PRONOUNS_NOT_HERS: set[tuple[str, str]] = {
