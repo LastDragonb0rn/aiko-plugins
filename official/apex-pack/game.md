@@ -9,10 +9,11 @@
 - Top left: the map. Under it the ring: a round number and a timer. "CLOSING" with a bar: the ring is moving now. A number in a circle with a timer: it will move when the timer ends. On the map, orange or red is outside the ring.
 - "GET BACK IN THE RING" or everything tinted red-orange: the player is outside.
 - Bottom right: the weapon. The large number is the magazine, the small one below it is what is left in reserve. No number at all: hands or a knife are out, that is no shortage.
+- A name of the map, of the mode or of a place on the map written on the screen: note it once.
 - Bottom centre: the ultimate. "My Ultimate is Ready" or a glowing icon without a percent: it is ready.
 - Top right: squads left, kills, damage. Below it the kill feed.
 - A legend picture and "spectating" with another player's name: the player is out, those bars are not theirs.
-- After the match: a page with the place of the squad ("SQUAD ELIMINATED", "CHAMPIONS OF THE ARENA", a number like #15), kills, assists and damage of each of the three, with buttons to go back to the lobby or to queue again. These are the results of the match, not a menu.
+- After the match: a page with the place of the squad ("SQUAD ELIMINATED", "CHAMPIONS OF THE ARENA", a number like #15), kills, assists and damage of each of the three under the players' names, with buttons to go back to the lobby or to queue again. These are the results of the match, not a menu.
 
 # Remind
 
@@ -55,3 +56,46 @@ Classes. Assault: Bangalore, Revenant, Fuse, Mad Maggie, Ballistic. Skirmisher: 
 - No way to move fast: go to the ring early and by cover.
 - One of each kind: name who goes in first and who holds the cover.
 - The champion squad, when it is shown: one thing to beware of, by its classes. Many assault or skirmisher: they rush, hold a door. Controllers: do not walk into their building.
+
+# Record
+
+- map: the name of the map
+- mode: the mode as written on the screen
+- squad: the legends of the squad
+- place: the place of the squad
+- kills: of the whole squad
+- damage: of the whole squad
+- landing: the place on the map where they landed
+- cause: what ended the match for them, by the course of it, in one phrase; - when the course does not show it
+- habit: a habit spoken of today that came back in this match, or that the player put right
+
+# Characters
+
+- Bangalore / Бангалор
+- Revenant / Ревенант
+- Fuse / Фьюз
+- Mad Maggie / Безумная Мэгги
+- Ballistic / Баллистик
+- Pathfinder / Патфайндер
+- Wraith / Рэйф
+- Octane / Октейн
+- Horizon / Хорайзон / Горизонт
+- Ash / Эш
+- Alter / Альтер
+- Axle / Аксель
+- Bloodhound / Бладхаунд
+- Crypto / Крипто
+- Valkyrie / Валькирия
+- Seer / Сиар
+- Vantage / Вантедж
+- Sparrow / Спарроу
+- Gibraltar / Гибралтар
+- Lifeline / Лайфлайн
+- Mirage / Мираж
+- Loba / Лоба
+- Newcastle / Ньюкасл
+- Conduit / Кондуит
+- Caustic / Каустик
+- Wattson / Ваттсон
+- Rampart / Рампарт
+- Catalyst / Каталист

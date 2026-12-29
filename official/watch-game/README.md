@@ -8,6 +8,8 @@ Source: [`official/watch-game`](https://github.com/LastDragonb0rn/aiko-plugins/t
 
 Say «let's play»: OBS starts by itself, for any game. When something has happened (a fight just ended, another screen came) she looks at it, and Core decides whether it is worth a word. «Enough» closes OBS. On the page: set up, what she sees now, how often she speaks, start by itself with a game.
 
+Every match she sees to its results goes into a journal by itself: when, how long, how it ended, and what the game's own pack names (for Apex Legends the map, the squad, the place, kills, damage). Ask «how did I play today?», put a match right or delete it, by voice or on the page. What she could not read stays empty. A switch on the page turns the journal off.
+
 ## How it works
 
 ```mermaid
@@ -29,6 +31,7 @@ flowchart LR
 
 - [`server/watch_game/__init__.py`](server/watch_game/__init__.py): Core's part: the tools, the page, start and stop.
 - [`device/watch_game_device/obs.py`](device/watch_game_device/obs.py): OBS. The official zip, one version pinned by its SHA-256, kept in the plugin's folder. **Your own OBS, its scenes and its stream key are never touched**, and nothing is streamed or recorded. OBS opens no port: [`door.lua`](device/watch_game_device/door.lua) inside it calls the app on this computer only, with a new token at every start.
+- [`journal.py`](server/watch_game/journal.py): the journal of matches, a text file.
 - [`windows.py`](device/watch_game_device/windows.py): which window is a game.
 - [`moments.py`](device/watch_game_device/moments.py): compares tiny grey pictures; no model and no knowledge of any game.
 
@@ -40,7 +43,8 @@ Every call is described in the [SDK reference](https://github.com/LastDragonb0rn
 
 | Call | Gives | Takes |
 |---|---|---|
-| `ctx.add_tool` | the three functions below | her calls with their arguments |
+| `ctx.on_match` | what to do with a finished match | the game, the result, the minutes and what the game's pack names |
+| `ctx.add_tool` | the five functions below | her calls with their arguments |
 | `is_owner` | the tool call | whether you asked, and not a guest |
 | `ctx.watch.start` | the game's name | nothing, or why her eyes are off |
 | `ctx.watch.moment` | one to four pictures and how old each is | whether she said something |
@@ -77,7 +81,7 @@ The pictures of a moment go from the PC to your Core, and from there to the mode
 |---|---|
 | `screen`: `look` | which games are installed and which one is in front |
 | `screen`: `source` | to give her OBS's picture instead of the screen's |
-| `screen`: `watch` | to have her watch a game and show her a moment |
+| `screen`: `watch` | to have her watch a game, show her a moment, and be told of a finished match |
 | `device`: `programs` | to start and close its copy of OBS |
 | `device`: `downloads` | to fetch it |
 | `network`: `github.com`, `release-assets.githubusercontent.com` | where OBS's releases are |
@@ -85,7 +89,7 @@ The pictures of a moment go from the PC to your Core, and from there to the mode
 
 ## Its data
 
-On Core's computer `settings.json` in `~/.aiko/plugin-data/watch-game/`: whether to start by itself. On the PC the copy of OBS, in the plugin's folder there. No pictures are kept. Removing the plugin deletes both.
+On Core's computer `settings.json` in `~/.aiko/plugin-data/watch-game/`: whether to start by itself and whether to keep the journal; `matches/journal.json`: the matches, only text, no other players' names. On the PC the copy of OBS, in the plugin's folder there. No pictures are kept. Removing the plugin deletes both; the journal only if you say so when asked.
 
 ## Its own API
 
@@ -95,7 +99,9 @@ On Core's computer `settings.json` in `~/.aiko/plugin-data/watch-game/`: whether
 |---|---|---|
 | `get_ready_to_play` | `game` (optional) | `ready`, `watching`, or `why` not |
 | `stop_watching_play` | none | `watching`: false |
-| `change_game_watching` | `setting` (`talk`, `auto`), `value` | `changed`, and the page opens there |
+| `change_game_watching` | `setting` (`talk`, `auto`, `journal`), `value` | `changed`, and the page opens there |
+| `look_in_match_journal` | `game`, `count` (both optional) | the matches it found |
+| `correct_match_journal` | `field`, `value`, `match_id`, `forget` | `now`: the match, or `deleted` |
 
 Only the owner may use them.
 
@@ -108,6 +114,8 @@ Only the owner may use them.
 | `start`, `stop` | watch, or stop and close OBS |
 | `peek` | one small picture of what she sees |
 | `set` | `setting`, `value` |
+| `matches` | the journal, by game |
+| `forget_match`, `forget_game` | delete one match, or all of a game |
 | `undo` | take back what she changed by voice |
 
 **Between its two parts**: `{do: ...}` from Core and `{event: ...}` from the PC, listed at the top of [`device/watch_game_device/__init__.py`](device/watch_game_device/__init__.py).

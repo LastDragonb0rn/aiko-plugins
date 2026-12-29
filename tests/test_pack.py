@@ -76,7 +76,9 @@ def test_packing_gives_the_same_bytes_on_windows(tmp_path, monkeypatch):
 def test_core_can_read_an_official_game_pack(guide):
     """Core refuses a longer text, and the plugin with it (`companion/game_packs.py`)."""
     text = re.sub(r"<!--.*?-->", "", guide.read_text(encoding="utf-8"), flags=re.DOTALL)
-    assert len(text) <= 6000
-    parts = re.findall(r"^# (.+)$", text, flags=re.MULTILINE)
-    assert set(parts) <= {"Screen", "Remind", "Quiet", "Tactics", "Start"}
+    text, _, characters = text.partition("# Characters\n")
+    looks, _, record = text.partition("# Record\n")
+    assert len(looks) <= 6000 and len(record) <= 1500 and len(characters) <= 4000
+    parts = re.findall(r"^# (.+)$", guide.read_text(encoding="utf-8"), flags=re.MULTILINE)
+    assert set(parts) <= {"Screen", "Remind", "Quiet", "Tactics", "Start", "Record", "Characters"}
     assert len(parts) == len(set(parts))

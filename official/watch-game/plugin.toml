@@ -3,10 +3,10 @@
 [plugin]
 id = "watch-game"
 name = "Watches you play"
-version = "1.0.4"
+version = "1.1.0"
 author = "aiko"
-description = "{She|He} sees your game as a stream through OBS and speaks up when it helps. Say «let's play»: OBS starts by itself, for any game. Nothing is pressed in the game."
-aiko_api = ">=1.30,<2.0"
+description = "{She|He} sees your game as a stream through OBS and speaks up when it helps. Say «let's play»: OBS starts by itself, for any game. Every match is written into a journal of your own. Nothing is pressed in the game."
+aiko_api = ">=1.33,<2.0"
 kind = "code"
 experimental = true
 
@@ -14,6 +14,10 @@ experimental = true
 server = "watch_game:register"
 # On the PC with the game: a copy of OBS of its own, and the game's picture.
 device = "watch_game_device:register"
+
+[data]
+# The journal of matches: asked about when the plugin is removed.
+personal = ["matches"]
 
 [permissions]
 screen = ["look", "source", "watch"]

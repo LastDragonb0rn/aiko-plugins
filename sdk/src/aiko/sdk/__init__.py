@@ -47,6 +47,7 @@ The manifest names an entry point, a function that receives a
         ctx.add_picture_source("obs", "OBS", read)
         # 1.31: `[game]` in plugin.toml, a game pack: a text about one game, no code
         # 1.32: a game pack may have `# Start`: how to play by who is in the squad
+        ctx.on_match(listener)                           # 1.33, screen = ["watch"]: a match ended
 
 See `docs/PLUGINS.md` for the manifest format and a worked example.
 """
@@ -69,11 +70,11 @@ from .songs import SingingVoice, Songs
 from .table import Seat, Table, two_sides
 from .table_game import TableGame
 from .voices import VoiceprintBackend
-from .watching import GameWatch
+from .watching import GameWatch, Match
 
 # Bumped on any change a plugin could notice. A plugin states the range it
 # was written against in its manifest (`aiko_api = ">=1.0,<2.0"`).
-API_VERSION = "1.32"
+API_VERSION = "1.33"
 
 __all__ = [
     "API_VERSION",
@@ -87,6 +88,7 @@ __all__ = [
     "GameWatch",
     "GpuPods",
     "KeywordNotes",
+    "Match",
     "MoodEvent",
     "MoodModel",
     "MoodProfile",

@@ -35,9 +35,10 @@ Gold Edition"), but not a sequel: list "My Game 2" as well if the pack fits it.
 
 ## 2. game.md
 
-Up to five parts, each under its own heading, in English (she speaks your
+Up to seven parts, each under its own heading, in English (she speaks your
 language anyway). Leave out what you do not need; other headings are refused.
-All of it together: at most 6,000 characters. She reads the first three at
+All of it together: at most 6,000 characters, and apart from
+that 1,500 for `# Record` and 4,000 for `# Characters`. She reads the first three at
 every look, so every line costs time.
 
 | Part | What goes there | Example |
@@ -47,11 +48,26 @@ every look, so every line costs time.
 | `# Quiet` | What she should never mention | "The map and the inventory. The score." |
 | `# Tactics` | Mistakes that come back in a match, and what to do instead | "Dies alone in the jungle twice: go with the team." |
 | `# Start` | How to play by who is in the squad, and which screens show it | "Two healers: long fights. The squad is shown before the map loads." |
+| `# Record` | What to write down of a finished match, a line `- name: what it is` for each | "- place: the place of the team, a number" |
+| `# Characters` | Who can be played, a line for each, with the name in every language of the game | "- Digger / Копатель" |
 
 `# Tactics` and `# Start` are used only with the plugin **Watches you play**:
 with it she follows the whole match. She advises in the calm, when a mistake has
 shown at least twice, and offers one plan when a match begins. `# Start` needs
 `aiko_api = ">=1.32,<2.0"`; she reads it only while a match begins.
+
+`# Record` needs `aiko_api = ">=1.33,<2.0"`. After each match she fills in what it
+names, from what she saw, and Watches you play keeps it in the journal of matches.
+A thing she did not see stays empty, so name only what the screen shows at some
+moment, and say under `# Screen` where. The page shows these names in the person's
+language: map, mode, character, squad, place, kills, damage, landing, cause, habit.
+Any other name is shown as you wrote it. Kills and damage are those of the squad
+together: a page of results names the players, and nobody can tell whose is whose.
+Aiko fills in seven of them herself, from what stood on the screen: map, mode, squad,
+place, kills, damage, landing. For the others say what to look for in the course.
+
+`# Characters` needs 1.33 too. It is never sent to a model: by it Aiko tells a character
+from a player's nickname, and drops the nickname. Without it she keeps every name she read.
 
 Health, protection and ammunition need no line: the game shows them, and she
 does not repeat it unless the player asks her to.
