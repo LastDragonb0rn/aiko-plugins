@@ -1,6 +1,6 @@
 # Checkers
 
-Russian draughts with her, by voice or on a 3D board where two little players move the pieces.
+Eastern European draughts with her, by voice or on a 3D board where two little players move the pieces.
 
 Source: [`official/checkers`](https://github.com/LastDragonb0rn/aiko-plugins/tree/main/official/checkers). Licence: MIT.
 
