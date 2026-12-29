@@ -29,13 +29,54 @@ pip install "aiko-sdk>=1.24,<2"          # pin the API your plugin.toml declares
   [`template/`](template); every call is in the reference
   [sdk/PLUGINS.md](sdk/PLUGINS.md); [`official/`](official) has worked examples.
 
+## The official plugins
+
+Made by us, sources open. Each README shows how the plugin works, with a diagram: what it
+takes from Aiko's Core and what it gives, what leaves the computer, which permissions it asks for
+and why, what it keeps and what stays after removal. The same file is inside the package.
+
+**Board and table games**
+
+- [Chess](official/chess/README.md): chess by voice or on a 3D board; she thinks her moves over herself
+- [Checkers](official/checkers/README.md): Russian draughts, the same way
+- [Cards: poker and durak](official/cards/README.md): poker and durak at one table with friends
+- [Nardy (long backgammon)](official/backgammon/README.md): long nardy with friends
+- [Battleship](official/battleship/README.md): two fleets, two sides
+- [Dominoes](official/dominoes/README.md): two to four players, hidden hands
+- [Reversi](official/reversi/README.md): you against her, or side against side
+
+**Voice games and fun**
+
+- [Quiz](official/quiz/README.md): a quiz on any topic, she keeps score
+- [Cities](official/cities/README.md): each city on the last letter of the one before
+- [Guess who I am](official/guess-who/README.md): yes-or-no questions until someone names the character
+- [Dice and coin](official/dice/README.md): dice, a coin, a fair pick
+- [Cat](official/cat/README.md): a little cat that lives with her
+
+**Watching and playing games**
+
+- [Watches you play](official/watch-game/README.md): she sees your game through OBS and gives hints
+- [Knows Apex Legends](official/apex-pack/README.md): what matters in Apex Legends, a text and no code
+- [Game body](official/game-body/README.md): she plays a game herself (experimental)
+
+**Songs, books, characters**
+
+- [Singing](official/singing/README.md): she sings and learns songs from your files
+- [Books](official/books/README.md): she reads your books aloud
+- [Character cards](official/character-cards/README.md): SillyTavern cards as new characters
+
+**Tools**
+
+- [Wikipedia](official/wikipedia/README.md): she looks things up
+- [Tailscale: Aiko away from home](official/tailscale/README.md): reach the home computer from anywhere
+
 ## What is here
 
 ```
 plugins/<id>/plugin.json             what the plugin is (names in en/uk/ru, licence, source repo, store shelf)
 plugins/<id>/versions/<version>.json one release: tag, commit, url, sha256, size, permissions
 revocations.json                     versions Core must stop offering and turn off
-official/<id>/                       sources of Aiko's own plugins, each with CASES.md (its regression cases)
+official/<id>/                       sources of Aiko's own plugins, each with README.md (how it works) and CASES.md (its regression cases)
 sdk/                                 the plugin API as a pip package (aiko-sdk on PyPI), generated from Aiko's source
 template/                            a starter plugin to copy
 docs/WRITING.md                      the guide: write a plugin, test it, put it in the store

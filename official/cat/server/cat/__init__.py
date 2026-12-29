@@ -1,8 +1,8 @@
 """A cat that lives with her.
 
 Hunger and boredom grow with real time, also while nobody talks to her, and
-the cat is kept in `$AIKO_HOME/plugin-data/cat.json` so it outlives a
-restart. Feeding, petting and playing are tools she calls when the person
+the cat is kept in `$AIKO_HOME/plugin-data/cat/cat.json` so it outlives a
+restart and goes with the plugin. Feeding, petting and playing are tools she calls when the person
 asks; she can also tell how the cat is doing. A "Cat" tile shows its mood,
 and a step lets a command feed it (say, every morning).
 """
@@ -24,8 +24,14 @@ FOODS = {"food": 45, "fish": 60, "treat": 20, "milk": 25}
 
 
 def _path() -> Path:
+    """In the plugin's own folder (`ctx.data_dir`), which Core deletes with the plugin."""
     home = Path(os.environ.get("AIKO_HOME") or Path.home() / ".aiko")
-    return home / "plugin-data" / "cat.json"
+    return home / "plugin-data" / "cat" / "cat.json"
+
+
+def _old_path() -> Path:
+    """Where it was up to 1.0.3: beside the folder, so it stayed after a removal (CT5)."""
+    return _path().parent.with_name("cat.json")
 
 
 def _fresh(now: float) -> dict:
@@ -35,10 +41,13 @@ def _fresh(now: float) -> dict:
 def load(now: float | None = None) -> dict:
     """The cat as it is now, with the time since it was last seen counted in."""
     now = time.time() if now is None else now
-    try:
-        cat = json.loads(_path().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        cat = _fresh(now)
+    cat = _fresh(now)
+    for path in (_path(), _old_path()):
+        try:
+            cat = json.loads(path.read_text(encoding="utf-8"))
+            break
+        except (OSError, ValueError):
+            continue
     hours = max(0.0, (now - float(cat.get("at", now))) / 3600)
     cat["hunger"] = min(100.0, float(cat.get("hunger", 0)) + HUNGER_PER_H * hours)
     cat["boredom"] = min(100.0, float(cat.get("boredom", 0)) + BOREDOM_PER_H * hours)
@@ -50,6 +59,10 @@ def save(cat: dict) -> None:
     path = _path()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(cat, ensure_ascii=False), encoding="utf-8")
+    try:
+        _old_path().unlink(missing_ok=True)
+    except OSError:  # a sandboxed plugin may delete only in its own folder
+        pass
 
 
 def mood(cat: dict) -> str:

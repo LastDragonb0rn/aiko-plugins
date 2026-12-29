@@ -105,6 +105,15 @@ Rules the store checks (it scans the code and refuses or flags it):
   plugin's names and descriptions in the store are in English, Ukrainian
   and Russian (step 6).
 
+### Say how it works
+
+`README.md` goes into the package and is what the store's card links to. Keep
+the parts of the template's: what it does, a diagram ([Mermaid](https://mermaid.js.org),
+GitHub draws it), **what it takes from Core and what it gives** (every `ctx`
+call), what leaves the computer, each permission and why, its data, its tools.
+[`official/`](../official) has twenty examples; a test there compares each one with
+the code (`tests/test_readmes.py`), so none is released without it.
+
 ## 4. Test it
 
 ```bash

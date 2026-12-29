@@ -12,3 +12,4 @@ and, where code can check it, a failing test in `tests/` first.
 | CT2 | Gets hungry | Wait (or fake time in tests) | Hunger grows while away; she may mention it | phone | safe to observe |
 | CT3 | Languages | uk, ru, es, ja | All texts translated | phone | safe |
 | CT4 | The tile in the app's language | App in Ukrainian: "Today" → customize → add "Cat" | «спокійний», «голод 20 · нудьга 20»; no "(no name yet)"; the same in ru, es, ja (aisuka D311, needs a Core that knows `words`) | PC | safe |
+| CT5 | Goes with the plugin | Name the cat, update from 1.0.3; then remove the plugin | The name is kept after the update; after the removal no `cat.json` is left in `~/.aiko/plugin-data` (test `test_it_lives_in_its_own_folder_and_an_older_cat_moves_in`) | PC | SANDBOX ONLY |
