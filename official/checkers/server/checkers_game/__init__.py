@@ -727,8 +727,10 @@ async def checkers_situation(params: FunctionCallParams):
 
 # «Партия есть партия, спасибо за игру» named no winner, and «твой конь дрался до
 # конца» was made up: that knight was long gone (live check 2026-12-29).
+# «They resigned» came back in the past tense, «сдался» or «сдалась» by chance, 5 of 6 times.
 RESIGN_ASK = (
-    " Say in your own character, in one short line and without gloating, that they resigned and so you won."
+    " Say in your own character, in one short line and without gloating, that they give up and the game is yours."
+    " In Russian and Ukrainian say it in the present tense: «сдаёшься», «партия моя»."
     " Say nothing about pieces or moves."
 )
 RESIGNED = "she won (the person resigned)"
@@ -737,7 +739,7 @@ RESIGNED = "she won (the person resigned)"
 def resigned_words() -> str:
     """Who gave up, told so that she cannot take her own colour for the person's."""
     hers, theirs = ("white", "black") if _state["her_white"] else ("black", "white")
-    return f"The person, who played {theirs}, resigned. You played {hers} and won."
+    return f"The person, who plays {theirs}, gives up the game now. You play {hers} and win."
 
 
 def resign() -> bool:
