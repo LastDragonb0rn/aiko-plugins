@@ -240,11 +240,32 @@ async def test_it_starts_with_a_game_only_when_chosen_and_not_after_enough(made)
     before = len(it.pc.got)
     await it.watching.tick()
     assert len(it.pc.got) == before  # «enough» holds for this game
-    it.screen.playing = None
-    await it.watching.tick()
-    it.screen.playing = GAMES[0]
-    await it.watching.tick()
+    # Another window for a moment, or no game told of while the picture changes, is not
+    # leaving it: on 2026-12-29 OBS was back 3 s after «stop watching» (WG22).
+    now = [0.0]
+    it.watching._clock = lambda: now[0]
+    for now[0], playing in ((1, None), (4, GAMES[0]), (7, None), (300, None), (303, GAMES[0])):
+        it.screen.playing = playing
+        await it.watching.tick()
+    assert len(it.pc.got) == before and it.watching.step == "off"
+    for now[0], playing in ((400, None), (401 + plugin.LEFT_S, None), (402 + plugin.LEFT_S, GAMES[0])):
+        it.screen.playing = playing
+        await it.watching.tick()
     assert it.watching.step == "watching"
+
+
+async def test_a_game_that_has_only_just_started_is_not_started_again(made):
+    it = made({"step": "waiting", "game": "Made-up Quest"})
+    answer = await use(it, "get_ready_to_play", game="Made-up Quest")
+    assert answer["ready"] and "open_on_pc" not in answer["note"]
+    assert "Do not start it again" in answer["note"]
+
+
+async def test_what_was_known_before_is_not_taken_for_an_answer(made):
+    """2026-12-29: «watching» came 4 ms after the question, seconds before there was a picture."""
+    it = made({"step": "starting"}, {"step": "watching", "game": "Hades"})
+    it.watching.step = "problem"
+    assert (await use(it, "get_ready_to_play"))["watching"] == "Hades"
 
 
 async def test_obs_with_no_game_for_long_is_closed(made):

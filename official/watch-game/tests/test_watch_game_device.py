@@ -283,6 +283,11 @@ class Desktop:
     def __init__(self):
         self.open: dict[int, Window] = {}
         self.at = 0
+        # The program of every window has been running for so long.
+        self.age: float | None = 1000.0
+
+    def running_s(self, _handle):
+        return self.age
 
     def show(self, *windows: Window) -> None:
         self.open |= {w.handle: w for w in windows}
@@ -347,7 +352,7 @@ async def bench(tmp_path, root, monkeypatch):
 async def test_it_waits_for_a_game_and_lets_her_see_it(bench):
     await bench.watch.handle({"do": "watch", "games": GAMES})
     await bench.step("waiting")
-    assert bench.shown == [True]
+    assert bench.shown == [True] and bench.watch.obs is None
     with pytest.raises(NoPicture, match="waits for a game"):
         await asyncio.to_thread(bench.watch.read, 640)
     bench.desktop.show(window(title="Quest: one"))
@@ -359,7 +364,51 @@ async def test_it_waits_for_a_game_and_lets_her_see_it(bench):
     obs = bench.watch.obs
     await bench.watch.handle({"do": "stop"})
     assert bench.shown == [True, False] and not obs.running
-    assert bench.steps() == ["starting", "waiting", "watching", "off"]
+    assert bench.steps() == ["waiting", "starting", "watching", "off"]
+
+
+async def test_obs_never_runs_while_a_game_starts(bench, monkeypatch):
+    """WG21: 2026-12-29 a game begun with OBS open stayed at 30 frames a second."""
+    monkeypatch.setattr(part, "UNDER_WAY_S", 50.0)
+    bench.desktop.age = 3.0
+    bench.desktop.show(window(title="Quest: one"))
+    await bench.watch.handle({"do": "watch", "games": GAMES})
+    await bench.until(lambda: bench.watch.state()["game"] == "Made-up Quest")
+    await asyncio.sleep(0.1)
+    assert bench.watch.step == "waiting" and bench.watch.obs is None
+    with pytest.raises(NoPicture, match="only just started"):
+        await bench.watch.picture(640)
+    bench.desktop.age = 51.0
+    await bench.step("watching")
+    # Closed with the game, so that its next start has no OBS beside it either.
+    obs = bench.watch.obs
+    bench.desktop.open.clear()
+    await bench.step("waiting")
+    assert not obs.running and bench.watch.obs is None and bench.watch.state()["game"] == ""
+    bench.desktop.age = 1.0
+    bench.desktop.show(window(8, title="Quest: one"))
+    await bench.until(lambda: bench.watch.state()["game"] == "Made-up Quest")
+    bench.desktop.open.clear()  # closed before it was under way
+    await bench.until(lambda: bench.watch.state()["game"] == "")
+    assert bench.watch.obs is None and bench.steps().count("starting") == 1
+
+
+async def test_a_game_of_unknown_age_is_waited_for_from_when_it_was_seen(bench, monkeypatch):
+    monkeypatch.setattr(part, "UNDER_WAY_S", 0.2)
+    bench.desktop.age = None
+    bench.desktop.show(window(title="Quest: one"))
+    await bench.watch.handle({"do": "watch", "games": GAMES})
+    await bench.step("watching")
+
+
+async def test_asked_again_she_is_shown_obs_again(bench):
+    """2026-12-29: another picture had been chosen meanwhile, and «watching» was only said."""
+    bench.desktop.show(window(title="Quest: one"))
+    await bench.watch.handle({"do": "watch", "games": GAMES})
+    await bench.step("watching")
+    before = len(bench.shown)
+    await bench.watch.handle({"do": "watch", "games": GAMES})
+    assert bench.shown[before:] == [True]
 
 
 async def test_only_the_game_that_was_named_is_watched(bench):
@@ -443,9 +492,10 @@ async def test_a_moment_goes_with_the_seconds_before_it(bench, monkeypatch):
 
 
 async def test_obs_closed_by_somebody_is_started_again_then_given_up(bench):
+    bench.desktop.show(window(title="Quest: one"))
     await bench.watch.handle({"do": "watch", "games": GAMES})
     for _ in range(part.RESTARTS + 1):
-        await bench.until(lambda: bench.watch.obs is not None and bench.watch.step == "waiting")
+        await bench.until(lambda: bench.watch.obs is not None and bench.watch.step == "watching")
         dead = bench.watch.obs
         dead._process.kill()
         await bench.until(lambda dead=dead: bench.watch.obs is not dead)

@@ -52,6 +52,8 @@ AGES_S = (6.0, 3.0, 1.0)
 BLACK_S = 3.0
 # So is one that OBS does not list for this long.
 UNLISTED_S = 10.0
+# OBS is started beside a game only once that has been running for so long.
+UNDER_WAY_S = 90.0
 BLACK = 6
 # A picture asked for by her own look must come within this.
 LOOK_S = 2.0
@@ -83,6 +85,8 @@ class Watch:
         self.problem = ""
         self.progress: float | None = None
         self.game = ""
+        # How the game stood when OBS came to it, for Core's log.
+        self.about = ""
         self.window: Window | None = None
         self._by_screen = False
         self._kept: deque[tuple[float, bytes]] = deque()
@@ -107,7 +111,9 @@ class Watch:
         """The game now. Raises `NoPicture`: never anything that is not the game."""
         if self.obs is None or self.window is None:
             raise NoPicture(
-                "OBS is on and waits for a game to come to the front"
+                "the game has only just started: OBS joins it in about a minute"
+                if self.game
+                else "OBS waits for a game to come to the front"
                 if self.step == "waiting"
                 else "OBS is not running"
             )
@@ -141,6 +147,7 @@ class Watch:
             "problem": self.problem,
             "game": self.game,
             "progress": self.progress,
+            "about": self.about if self.step == "watching" else "",
             "supported": self.desktop.supported,
         }
 
@@ -211,6 +218,8 @@ class Watch:
 
     async def watch(self) -> None:
         if self._watching is not None and not self._watching.done():
+            # Something else may have been chosen for her to see since.
+            await self.source.show()
             await self.ctx.send(self.state())
             return
         if not self.desktop.supported:
@@ -246,38 +255,27 @@ class Watch:
             await self.say("problem", problem="lost")
 
     async def _start_and_follow(self) -> None:
-        await self.say("starting")
-        self.obs = self._make_obs()
-        await self.obs.start()
+        """OBS runs only beside a game that is well under way, never while one starts.
+
+        On 2026-12-29 a game begun with OBS open stayed at 30 frames a second, and
+        kept its speed when OBS came two minutes later (WG21).
+        """
         await self.source.show()
-        await self.say("waiting")
-        not_listed: tuple[int, float] | None = None
         while True:
             window, name = await self._next_game()
-            # OBS does not list a window that is only just opening, and never
-            # one that has no place in the taskbar: such a game's screen is taken.
-            if not_listed is None or not_listed[0] != window.handle:
-                not_listed = window.handle, time.monotonic()
-            by_screen = time.monotonic() - not_listed[1] > UNLISTED_S
-            try:
-                await self._take(window, by_screen=by_screen)
-            except ObsError as e:
-                if e.code != "no_window":
-                    raise
-                await asyncio.sleep(FIND_S)
-                continue
-            not_listed = None
-            if by_screen:
-                self.ctx.log.info("Watch game: OBS does not list its window, taking its screen")
             self.game = name
-            await self.say("watching")
-            self.ctx.log.info(f"Watch game: watching {window.app}")
-            try:
+            if not await self._under_way(window):
+                self.game = ""
+                continue
+            await self.say("starting")
+            self.obs = self._make_obs()
+            await self.obs.start()
+            if await self._find(window):
+                self.about = self._about(window)
+                await self.say("watching")
+                self.ctx.log.info(f"Watch game: watching {window.app} ({self.about})")
                 await self._follow(window)
-            finally:
-                self.window, self.game = None, ""
-                self._kept.clear()
-            await self.say("waiting")
+            await self._close()
 
     async def _next_game(self) -> tuple[Window, str]:
         """The next window in front that is a game (the one asked for, when one was)."""
@@ -287,9 +285,50 @@ class Watch:
             wanted = self.wanted.casefold()
             if window is not None and name and (not wanted or wanted in name.casefold()):
                 return window, name
-            if self.obs is None or not self.obs.running:
-                raise ObsError("lost", "it closed")
+            if self.step != "waiting" or self.game:
+                self.game = ""
+                await self.say("waiting")
             await asyncio.sleep(FIND_S)
+
+    async def _under_way(self, window: Window) -> bool:
+        """Wait until the game has been running for a while; False when it closed meanwhile."""
+        seen_at, told = time.monotonic(), False
+        while self.desktop.window(window.handle) is not None:
+            running = self.desktop.running_s(window.handle)
+            if max(running or 0.0, time.monotonic() - seen_at) >= UNDER_WAY_S:
+                return True
+            if not told:
+                told = True
+                await self.say("waiting")  # with the game's name: she sees it soon
+            await asyncio.sleep(FIND_S)
+        return False
+
+    def _about(self, window: Window) -> str:
+        running = self.desktop.running_s(window.handle)
+        return (
+            f"running for {'?' if running is None else round(running)} s, "
+            f"{'the whole screen' if window.covers_the_screen else 'in a window'}"
+            f"{', taken as its screen' if self._by_screen else ''}"
+        )
+
+    async def _find(self, window: Window) -> bool:
+        """Have OBS take the game's window; False when the game closed meanwhile."""
+        # OBS does not list a window that is only just opening, and never
+        # one that has no place in the taskbar: such a game's screen is taken.
+        since = time.monotonic()
+        while (now := self.desktop.window(window.handle)) is not None:
+            by_screen = time.monotonic() - since > UNLISTED_S
+            try:
+                await self._take(now, by_screen=by_screen)
+            except ObsError as e:
+                if e.code != "no_window":
+                    raise
+                await asyncio.sleep(FIND_S)
+                continue
+            if by_screen:
+                self.ctx.log.info("Watch game: OBS does not list its window, taking its screen")
+            return True
+        return False
 
     async def _take(self, window: Window, *, by_screen: bool) -> None:
         assert self.obs is not None

@@ -87,11 +87,11 @@ STATUS = {
         "ja": "OBSを起動中",
     },
     "waiting": {
-        "en": "OBS is on, waiting for a game",
-        "uk": "OBS працює, чекаємо на гру",
-        "ru": "OBS работает, ждём игру",
-        "es": "OBS está activo, esperando un juego",
-        "ja": "OBSはオン、ゲームを待っています",
+        "en": "Waiting for a game",
+        "uk": "Чекаємо на гру",
+        "ru": "Ждём игру",
+        "es": "Esperando un juego",
+        "ja": "ゲームを待っています",
     },
     "watching": {
         "en": "Watching the game",
@@ -115,8 +115,11 @@ ON = ("starting", "waiting", "watching")
 READY_S = 25.0
 PEEK_S = 3.0
 EVERY_S = 3.0
-# OBS with no game for this long is closed.
+# With no game for this long the waiting ends.
 IDLE_S = 10 * 60.0
+# «Enough» holds for a game until it has been away for this long: every switch to
+# another window looks like leaving it.
+LEFT_S = 10 * 60.0
 
 PROBLEMS = {
     "disk": "there is not enough free space on the disk for OBS",
@@ -154,6 +157,7 @@ class GameWatching:
         self._idle_since: float | None = None
         # The person stopped her during this game: it does not start her again.
         self._not_this = ""
+        self._left_at: float | None = None
         self._news = asyncio.Event()
         self._peek: asyncio.Future[str | None] | None = None
         self._moment: asyncio.Task | None = None
@@ -237,6 +241,12 @@ class GameWatching:
         event = message.get("event")
         if event == "state":
             self.progress = message.get("progress")
+            about = str(message.get("about") or "")[:120]
+            if message.get("step") != self.step:
+                self._ctx.log.info(
+                    f"Watch game: the PC says {message.get('step')} {message.get('problem') or ''}"
+                    f"{message.get('game') or ''}{f' ({about})' if about else ''}"
+                )
             await self._now(
                 str(message.get("step") or "off"),
                 problem=str(message.get("problem") or ""),
@@ -305,6 +315,7 @@ class GameWatching:
     async def stop(self) -> None:
         self.wanted, self._params = False, None
         self._not_this = (self._ctx.screen.playing or {}).get("name") or self.game
+        self._left_at = None
         await self._send({"do": "stop"})
 
     async def until(self, steps: tuple[str, ...], timeout: float) -> bool:
@@ -321,13 +332,18 @@ class GameWatching:
     async def tick(self) -> None:
         """Every few seconds: start with a game when the person chose so, close an idle OBS."""
         playing = (self._ctx.screen.playing or {}).get("name") or ""
-        if playing != self._not_this:
-            self._not_this = ""
+        if self._not_this and playing != self._not_this:
+            now = self._clock()
+            self._left_at = now if self._left_at is None else self._left_at
+            if playing or now - self._left_at > LEFT_S:
+                self._not_this = ""
+        else:
+            self._left_at = None
         if self.auto and playing and not self._not_this and self.step == "off":
             self._ctx.log.info("Watch game: a game is in front, starting")
             await self.start()
         elif self._idle_since is not None and self._clock() - self._idle_since > IDLE_S:
-            self._ctx.log.info("Watch game: no game for a while, closing OBS")
+            self._ctx.log.info("Watch game: no game for a while, no longer waiting")
             self._idle_since = None
             await self.stop()
 
@@ -443,8 +459,8 @@ def register(ctx: PluginContext) -> None:
         if not ctx.watch.ready:
             await params.result_callback({"ready": False, "why": PROBLEMS["eyes_off"]})
             return
-        if watching.step not in ON:
-            watching.step = "starting" if ctx.device.connected else "no_pc"
+        # What was known before may be old: the PC says anew where it stands.
+        watching.step = "starting" if ctx.device.connected else "no_pc"
         there = await watching.start(params, _installed(ctx, game))
         if there:
             await watching.until(("waiting", "watching", "missing", "problem", "installing"), READY_S)
@@ -452,10 +468,17 @@ def register(ctx: PluginContext) -> None:
         ctx.log.info(f"Tool: get ready to play -> {step} {watching.problem}")
         if step == "watching":
             answer = {"ready": True, "watching": watching.game}
+        elif step == "waiting" and watching.game:
+            answer = {
+                "ready": True,
+                "note": f"{watching.game} has only just started: you see it in about a minute, "
+                "so that nothing slows its start. Do not start it again.",
+            }
         elif step == "waiting":
             answer = {
                 "ready": True,
-                "note": "OBS is on; you see the game once it is in front. "
+                "note": "OBS joins by itself a minute or two after the game has started, "
+                "so that it does not slow the start. "
                 + (
                     f'Now start it: open_on_pc("{game.strip()}").'
                     if game.strip()
