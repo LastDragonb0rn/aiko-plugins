@@ -6,7 +6,7 @@ Source: [`official/apex-pack`](https://github.com/LastDragonb0rn/aiko-plugins/tr
 
 ## What it does
 
-Where things are on the screen, what to remind you of, when to keep quiet, and mistakes that come back. It works together with watching your game, by the screen or with the plugin [Watches you play](https://github.com/LastDragonb0rn/aiko-plugins/tree/main/official/watch-game).
+Where things are on the screen, what to remind you of, when to keep quiet, mistakes that come back, and how to play with the squad you have. It works together with watching your game, by the screen or with the plugin [Watches you play](https://github.com/LastDragonb0rn/aiko-plugins/tree/main/official/watch-game).
 
 ## How it works
 
@@ -38,7 +38,7 @@ None. Removing the plugin deletes the text.
 
 ## Its own API
 
-None. Core reads four parts of `game.md`: Screen, Remind, Quiet and Tactics.
+None. Core reads five parts of `game.md`: Screen, Remind, Quiet, Tactics and, while a match begins, Start.
 
 ## Build and test
 

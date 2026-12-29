@@ -35,7 +35,7 @@ Gold Edition"), but not a sequel: list "My Game 2" as well if the pack fits it.
 
 ## 2. game.md
 
-Up to four parts, each under its own heading, in English (she speaks your
+Up to five parts, each under its own heading, in English (she speaks your
 language anyway). Leave out what you do not need; other headings are refused.
 All of it together: at most 6,000 characters. She reads the first three at
 every look, so every line costs time.
@@ -43,13 +43,18 @@ every look, so every line costs time.
 | Part | What goes there | Example |
 |---|---|---|
 | `# Screen` | Where things are and how to read them, above all what is easy to misread | "Bottom left: health is the red line. The blue one is experience, not mana." |
-| `# Remind` | What is worth a word, and when | "Quiet and no potions left: buy some before the boss." |
+| `# Remind` | What is worth a word, and when | "A friend is down and it is quiet: help them up." |
 | `# Quiet` | What she should never mention | "The map and the inventory. The score." |
 | `# Tactics` | Mistakes that come back in a match, and what to do instead | "Dies alone in the jungle twice: go with the team." |
+| `# Start` | How to play by who is in the squad, and which screens show it | "Two healers: long fights. The squad is shown before the map loads." |
 
-`# Tactics` is used only with the plugin **Watches you play**: with it she
-follows the whole match and advises in the calm, when a mistake has shown at
-least twice.
+`# Tactics` and `# Start` are used only with the plugin **Watches you play**:
+with it she follows the whole match. She advises in the calm, when a mistake has
+shown at least twice, and offers one plan when a match begins. `# Start` needs
+`aiko_api = ">=1.32,<2.0"`; she reads it only while a match begins.
+
+Health, protection and ammunition need no line: the game shows them, and she
+does not repeat it unless the player asks her to.
 
 Text between `<!--` and `-->` is for people and is not read.
 

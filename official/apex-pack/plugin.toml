@@ -4,10 +4,10 @@
 [plugin]
 id = "apex-pack"
 name = "Knows Apex Legends"
-version = "1.0.1"
+version = "1.1.0"
 author = "aiko"
-description = "What matters in Apex Legends, for {her|his} hints while you play: where things are on the screen, what to remind you of, mistakes that come back. Text only. Not made by EA."
-aiko_api = ">=1.31,<2.0"
+description = "What matters in Apex Legends, for {her|his} hints while you play: where things are on the screen, how to play with the squad you have, what to remind you of, mistakes that come back. Text only. Not made by EA."
+aiko_api = ">=1.32,<2.0"
 kind = "declarative"
 experimental = true
 
