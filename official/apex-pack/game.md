@@ -8,12 +8,12 @@
 - The smaller cards above it are the teammates, with bars of their own. A red card or red mark: that teammate is knocked. A green card, "RECOVER BANNER": pick up the banner. "DELIVER TO BEACON": the banner is with us, take it to a respawn beacon.
 - Top left: the map. Under it the ring: a round number and a timer. "CLOSING" with a bar: the ring is moving now. A number in a circle with a timer: it will move when the timer ends. On the map, orange or red is outside the ring.
 - "GET BACK IN THE RING" or everything tinted red-orange: the player is outside.
-- Bottom right: the weapon. The large number is the magazine, the small one below it is what is left in reserve. No number at all: hands or a knife are out, that is no shortage.
-- A name of the map, of the mode or of a place on the map written on the screen: note it once.
-- Bottom centre: the ultimate. "My Ultimate is Ready" or a glowing icon without a percent: it is ready.
+- Bottom right: the weapon. The large number is the magazine, the small one below it is what is left in reserve. No number: hands or a knife are out.
+- The name of the place the player has just entered stands large and white right of the small map, top left, for four seconds. Small labels over the land are other places.
+- Bottom centre: the ultimate; a glowing icon without a percent: it is ready.
 - Top right: squads left, kills, damage. Below it the kill feed.
 - A legend picture and "spectating" with another player's name: the player is out, those bars are not theirs.
-- After the match: a page with the place of the squad ("SQUAD ELIMINATED", "CHAMPIONS OF THE ARENA", a number like #15), kills, assists and damage of each of the three under the players' names, with buttons to go back to the lobby or to queue again. These are the results of the match, not a menu.
+- After the match: a page with the place of the squad ("SQUAD ELIMINATED", "CHAMPIONS OF THE ARENA", "#15"). Under the name of each of the three stand kills / assists / knocks in a row, 1/0/1: only the first is the kills; then the damage. The kills of the squad together stand there too. No menu.
 
 # Remind
 
@@ -44,7 +44,7 @@
 
 # Start
 
-Who is in the squad: only the choice of characters gives the names. The legend being picked stands large, with its NAME IN LARGE LETTERS top right, one player after another; the strip of three at the bottom fills with the names already picked, in small letters. Take the names from there, look by look. "YOUR SQUAD" and "CHAMPION SQUAD" come after it for about four seconds each: three figures with the names of the players, not of the legends. Both belong to the start of the match, "CHAMPION SQUAD" is not its result. Name a legend by the figure only when it is certain.
+Who is in the squad: only the choice of characters gives the names. The legend being picked stands large, with its NAME IN LARGE LETTERS top right, one player after another; the strip of three at the bottom fills with the names already picked, in small letters. Take the names from there. "YOUR SQUAD" and "CHAMPION SQUAD" come after it for about four seconds each: three figures with the names of the players, not of the legends. Both belong to the start of the match, "CHAMPION SQUAD" is not its result. Name a legend by the figure only when it is certain.
 
 Classes. Assault: Bangalore, Revenant, Fuse, Mad Maggie, Ballistic. Skirmisher: Pathfinder, Wraith, Octane, Horizon, Ash, Alter, Axle. Recon: Bloodhound, Crypto, Valkyrie, Seer, Vantage, Sparrow. Support: Gibraltar, Lifeline, Mirage, Loba, Newcastle, Conduit. Controller: Caustic, Wattson, Rampart, Catalyst.
 
