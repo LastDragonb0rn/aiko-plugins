@@ -43,6 +43,7 @@ sequenceDiagram
 
 - **A dishonest Core is not kept out.** Core hands over the page and carries the first keys. One that is made to cheat can show another page, or put its own keys in the middle and read everything. This trial keeps out logs, memory dumps, backups and anybody who reads what is carried. The test `test_a_carrier_that_swaps_the_keys_reads_everything` holds that limit in the open.
 - **Six digits are few.** Whoever has both the masked bytes from the device and the locked value from the vault's store can try a million codes at home. Each half alone is useless.
+- **The process is not behind a wall.** Core's limits stop plain Python code, not code that calls the system through `cffi`, and the page shows that («native libraries through cffi: allowed»). This plugin's code is open and does not do it; a stranger's plugin could.
 - **A finger or a face** does not come with a code, so there is nothing to mask the bytes with: that needs a key inside the phone's hardware, which only the closed app can reach.
 
 ## What it takes from Core and what it gives

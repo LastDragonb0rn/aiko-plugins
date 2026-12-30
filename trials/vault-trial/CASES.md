@@ -13,5 +13,5 @@ Not checked yet: Windows, Android, iOS, macOS.
 | VT2 | Lock and open | Code 271828, value canary-Zq7-4821, «Lock the value»; type the code again, «Open it» | The value is shown | each system | SANDBOX ONLY |
 | VT3 | After reopening | Lock, leave the page, open it again; a wrong code, then the right one | «Wrong code. Tries left: 4.», then the value: the masked bytes were kept | each system | SANDBOX ONLY |
 | VT4 | What the page can | Read «This page can» | secure context, system cryptography, code mask: yes (note the ms); the four others: no | each system | SANDBOX ONLY |
-| VT5 | What the process may | Read «The vault's process» | own process: yes; network, Aiko files, programs, native libraries: refused; keys in environment: none. Note the key store's name | Core's system | SANDBOX ONLY |
+| VT5 | What the process may | Read «The vault's process» | own process: yes; network, Aiko files, programs, native libraries: refused; through cffi: allowed (known, to be closed in Core); keys in environment: none. Note the key store's name | Core's system | SANDBOX ONLY |
 | VT6 | Nothing left behind | After VT2 look for the code and the value in the test Core's folder and log | Found nowhere | Core's system | SANDBOX ONLY |
