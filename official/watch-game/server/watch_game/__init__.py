@@ -11,7 +11,9 @@ when something has happened in it. Here:
   She changes these herself when asked (`change_game_watching`), with the
   place lit up on the page and a button there to take it back;
 - the journal of matches (`journal.py`): every match she saw to its end is
-  written down by itself, by game, unless the person turned that off.
+  written down by itself, by game, unless the person turned that off;
+- what the journal shows (`past.py`), counted by code: a word for her plan as a
+  match begins, and one about the whole evening once the game is closed.
 
 She presses nothing in a game. The first download of OBS waits for the
 person's own press on the page.
@@ -23,6 +25,7 @@ import asyncio
 import base64
 import json
 import time
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +33,7 @@ from aiko.sdk import DeviceUnavailable, Match, PluginContext, Sensor, is_owner
 
 from .journal import PAGE as MATCHES_SHOWN
 from .journal import Journal
+from .past import Evening, maps, of_evening, shown
 
 PAGE = (Path(__file__).parent / "page.html").read_text(encoding="utf-8")
 APP = "game"
@@ -120,6 +124,17 @@ IDLE_S = 10 * 60.0
 # «Enough» holds for a game until it has been away for this long: every switch to
 # another window looks like leaving it.
 LEFT_S = 10 * 60.0
+# The game has been closed for this long: the evening is over.
+EVENING_S = 2 * 60.0
+# No more matches than this are counted.
+COUNTED = 100
+EVENING = """The person has just stopped playing {game}. Say one or two short sentences \
+about their evening, at most 35 words, in your own manner and in the language you two speak: \
+how it went and the one thing to try next time, if the facts show it. A friendly tease is fine. \
+Speak to them, not about them. Use only these facts, counted from their journal, and add none; \
+no list, no more than two numbers:
+{facts}"""
+
 # OBS asks nicely first and is ended by force a few seconds later.
 CLOSE_S = 20.0
 
@@ -165,6 +180,8 @@ class GameWatching:
         self._news = asyncio.Event()
         self._peek: asyncio.Future[str | None] | None = None
         self._moment: asyncio.Task | None = None
+        self._evening = Evening(clock)
+        self._word: asyncio.Task | None = None
 
     # ---- the settings ---------------------------------------------------------------
 
@@ -212,6 +229,30 @@ class GameWatching:
         if self.keeps:
             kept = self.journal.add(match)
             self._ctx.log.info(f"Watch game: match {kept['id']} of {match.game} is in the journal")
+            self._evening.played(match.game)
+
+    def _of(self, game: str) -> list[dict[str, Any]]:
+        """A game's matches as they are counted: the oldest first."""
+        return self.journal.last(game, COUNTED)[::-1]
+
+    def past(self, game: str, known: Mapping[str, str]) -> str:
+        """What earlier matches show, for her plan of the one that begins."""
+        said = shown(self._of(game), known) if self.keeps else ""
+        self._ctx.log.info(f"Watch game: {said.count(chr(10)) + 1 if said else 0} facts for the plan")
+        return said
+
+    async def say_of_evening(self, game: str) -> None:
+        """One word about the evening, once the game is closed."""
+        facts = of_evening(self._of(game)) if self.keeps else ""
+        if not facts:
+            return
+        try:
+            words = await self._ctx.think(EVENING.format(game=game, facts=facts), as_her=True)
+            told = bool(words.strip()) and await self._ctx.tell_owner(words.strip())
+        except Exception as e:  # noqa: BLE001 - an extra, never worth a fault
+            self._ctx.log.warning(f"Watch game: no word about the evening ({e!r})")
+            return
+        self._ctx.log.info(f"Watch game: a word about the evening -> {'told' if told else 'not told'}")
 
     def matches(self, game: str = "", most: int = MATCHES_SHOWN) -> dict[str, Any]:
         """The journal for the page: the games there are, and one's last matches."""
@@ -344,6 +385,10 @@ class GameWatching:
                 self._not_this = ""
         else:
             self._left_at = None
+        # With OBS off only the window in front is known, and a glance away is no end.
+        away = LEFT_S if self._not_this else EVENING_S
+        if game := self._evening.over(bool(playing) or self.step == "watching", away):
+            self._word = asyncio.create_task(self.say_of_evening(game))
         # «Stop watching» over her orb ends only Core's looks: OBS has to go too.
         # Twice in a row, since her eyes blink when the settings are saved.
         left, self._eyes_left = self._eyes_left, self._ours and not self._ctx.watch.game
@@ -573,7 +618,7 @@ def register(ctx: PluginContext) -> None:
         For "how did I play this week", "what was my best match", "which map
         do I do well on" («как я сыграл», «какой был лучший матч»). Say only
         what is written there, and out of how many matches; few matches prove
-        nothing.
+        nothing. `counted` is worked out already: go by it, count nothing yourself.
 
         Args:
             game: The game's name from `games`, or empty for all.
@@ -585,6 +630,10 @@ def register(ctx: PluginContext) -> None:
         games = watching.journal.games()
         named = next((g for g in games if g.casefold() == game.strip().casefold()), "")
         found = watching.journal.last(named, min(50, max(1, int(count))))
+        about = named or next(iter(games), "")
+        kept = watching._of(about)
+        last = of_evening(kept)
+        counted = [last and f"The last evening:\n{last}", *maps(kept), shown(kept, {})]
         await params.result_callback(
             {
                 "games": games,
@@ -592,6 +641,7 @@ def register(ctx: PluginContext) -> None:
                     {**m, "ended": time.strftime("%Y-%m-%d %H:%M", time.localtime(m["ended"]))}
                     for m in found
                 ],
+                "counted": {about: [text for text in counted if text]} if about else {},
                 **({} if watching.keeps else {"note": "keeping matches is turned off"}),
             }
         )
@@ -627,6 +677,7 @@ def register(ctx: PluginContext) -> None:
     ctx.add_tool(look_in_match_journal)
     ctx.add_tool(correct_match_journal)
     ctx.on_match(watching.on_match)
+    ctx.add_match_past(watching.past)
     ctx.add_tool(get_ready_to_play)
     ctx.add_tool(stop_watching_play)
     ctx.add_tool(change_game_watching)

@@ -387,6 +387,101 @@ async def test_the_journal_is_the_persons(made):
     assert not it.watching.keeps  # only shown
 
 
+def _match(place, landing="", squad="", *, ended=1000.0, where="Isle", **fields):
+    fields = {"map": where, "place": str(place), "landing": landing, "squad": squad, **fields}
+    return Match("Made-up Quest", "over", ended, 10, {k: v for k, v in fields.items() if v})
+
+
+@pytest.mark.parametrize(
+    ("matches", "known", "said"),
+    [
+        # Better at the mill, worse at the lake: both, with how many matches.
+        (
+            [_match(p, "Mill") for p in (2, 3, 4)]
+            + [_match(p, "Lake") for p in (15, 14, 18)]
+            + [_match(p, "Fort") for p in (8, 9, 7, 8)],
+            {"map": "isle"},
+            ["«Mill» on isle goes better: usual place 3 in 3 matches, 9 elsewhere",
+             "«Lake» on isle goes worse: usual place 15 in 3 matches, 7 elsewhere"],
+        ),
+        # Too few matches, another map, or places next to each other: nothing.
+        ([_match(p, "Mill") for p in (1, 1, 1)] + [_match(20, "Lake")] * 6, {"map": "Isle"}, []),
+        ([_match(1, "Mill")] * 5 + [_match(20, "Lake")] * 5, {"map": "Coast"}, []),
+        ([_match(5, "Mill")] * 5 + [_match(7, "Lake")] * 5, {"map": "Isle"}, []),
+        # A character: only the better one is named.
+        (
+            [_match(3, squad="Cook, Digger")] * 5 + [_match(12, squad="Digger, Fisher")] * 5,
+            {"squad": "Cook, Fisher, Singer"},
+            ["With Cook in the squad it goes better: usual place 3 in 5 matches, 12 without"],
+        ),
+    ],
+)
+async def test_what_earlier_matches_show(made, matches, known, said):
+    """WG26: counted, with how many matches, and silent when they prove nothing."""
+    it = made()
+    for match in matches:
+        it.watching.on_match(match)
+    (past,) = it.ctx.match_pasts
+    lines = past("Made-up Quest", known).splitlines()
+    assert len(lines) == len(said) and all(s in line for s, line in zip(said, lines, strict=True))
+    assert past("Another Game", known) == ""
+    it.watching.keeps = False
+    assert past("Made-up Quest", known) == ""
+
+
+async def test_a_word_about_the_evening(made, monkeypatch):
+    """WG27: once, after the game is closed, from what is written down of this evening."""
+    it = made()
+    asked, told, clock = [], [], SimpleNamespace(t=0.0)
+
+    async def think(request, *, as_her=False):
+        asked.append((request, as_her))
+        return " Good evening's work. "
+
+    async def tell(text):
+        told.append(text)
+        return True
+
+    monkeypatch.setattr(it.ctx, "think", think)
+    monkeypatch.setattr(it.ctx, "tell_owner", tell)
+    it.watching._clock = it.watching._evening._clock = lambda: clock.t
+
+    async def wait(seconds):
+        for _ in range(2):
+            await it.watching.tick()
+            clock.t += seconds
+        await it.watching.tick()
+        if it.watching._word:
+            await it.watching._word
+
+    it.watching.on_match(_match(19, ended=1000.0))
+    it.watching.on_match(_match(4, ended=90_000.0, own_damage="800", habit="late to the ring"))
+    await wait(0)
+    it.screen.playing = {"name": "Made-up Quest"}
+    await wait(plugin.EVENING_S)
+    it.screen.playing = None
+    await wait(plugin.EVENING_S / 4)
+    assert not asked
+    it.watching.on_match(_match(2, ended=91_000.0, own_damage="1200"))
+    await wait(plugin.EVENING_S)
+    await wait(plugin.EVENING_S)
+    ((request, as_her),) = asked
+    assert as_her and told == ["Good evening's work."]
+    assert "Matches: 2" in request and "in order: 4, 2" in request and "19" not in request
+    assert "own damage, on average: 1000.0 in 2" in request and "late to the ring" in request
+    it.watching.on_match(_match(3, ended=92_000.0))
+    await wait(plugin.EVENING_S)
+    assert len(told) == 1  # one more match is no new evening
+
+
+async def test_her_answer_goes_by_what_was_counted(made):
+    it = made()
+    for place in (2, 4, 6):
+        it.watching.on_match(_match(place))
+    told = await use(it, "look_in_match_journal")
+    assert "- Isle: usual place 4 in 3 matches." in told["counted"]["Made-up Quest"]
+
+
 async def test_a_broken_journal_is_set_aside(made):
     it = made()
     it.watching.on_match(FIFTH)

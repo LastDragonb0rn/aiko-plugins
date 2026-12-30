@@ -508,6 +508,10 @@ a plugin that knows which game is on and when something happened in it:
   What nobody could read is not there, and no player's name is. It costs one short
   question to the model after a match, asked only while somebody listens. The
   official «Watches you play» keeps its journal of matches with it.
+- **`ctx.add_match_past(past)`** (SDK 1.34) lets the plugin that keeps matches say what
+  they show as a new one begins. `past(game, known)` gets what is known by then
+  (`map`, `mode`, `squad`) and answers at once with a few short lines of facts it has
+  counted itself, or "" when there are too few matches. She may put one into her plan.
 - **`talk`** and **`await set_talk("rare")`**: how much she talks in games
   (`rare`, `normal`, `often`, `commentary`), the person's own setting.
 

@@ -10,6 +10,8 @@ Say «let's play»: OBS starts by itself, for any game, about a minute and a hal
 
 Every match she sees to its results goes into a journal by itself: when, how long, how it ended, and what the game's own pack names (for Apex Legends the map, the squad, the place, kills, damage). Ask «how did I play today?», put a match right or delete it, by voice or on the page. What she could not read stays empty. A switch on the page turns the journal off.
 
+From ten matches with a known place on, her plan at the start of a match may name what the journal shows: the landing on this map that goes better or worse than the others, or a character of the squad your better matches were played with. When you close the game after two matches or more, she says one or two sentences about the evening, aloud in a conversation, else as a private message; not in quiet hours. All of it is counted by code ([`past.py`](server/watch_game/past.py)), and the switch of the journal turns it off too.
+
 ## How it works
 
 ```mermaid
@@ -44,6 +46,9 @@ Every call is described in the [SDK reference](https://github.com/LastDragonb0rn
 | Call | Gives | Takes |
 |---|---|---|
 | `ctx.on_match` | what to do with a finished match | the game, the result, the minutes and what the game's pack names |
+| `ctx.add_match_past` | what earlier matches show, a few lines | the game and what is known of the match that begins |
+| `ctx.think` | the counted facts of an evening | one or two sentences in her manner |
+| `ctx.tell_owner` | those sentences | whether they reached you |
 | `ctx.add_tool` | the five functions below | her calls with their arguments |
 | `is_owner` | the tool call | whether you asked, and not a guest |
 | `ctx.watch.start` | the game's name | nothing, or why her eyes are off |
@@ -74,7 +79,7 @@ Every call is described in the [SDK reference](https://github.com/LastDragonb0rn
 
 ## What leaves the computer
 
-The pictures of a moment go from the PC to your Core, and from there to the model that is her eyes: when you chose a cloud model for it, they go to that provider. Between moments the last eight seconds stay in the PC's memory and are never written to the disk. OBS is downloaded once, after your own press, from its GitHub releases; OBS itself asks obsproject.com for its list of services when it starts.
+What the journal shows, as text, goes to her model for a plan or a word about the evening. The pictures of a moment go from the PC to your Core, and from there to the model that is her eyes: when you chose a cloud model for it, they go to that provider. Between moments the last eight seconds stay in the PC's memory and are never written to the disk. OBS is downloaded once, after your own press, from its GitHub releases; OBS itself asks obsproject.com for its list of services when it starts.
 
 ## Permissions
 
@@ -83,6 +88,7 @@ The pictures of a moment go from the PC to your Core, and from there to the mode
 | `screen`: `look` | which games are installed and which one is in front |
 | `screen`: `source` | to give her OBS's picture instead of the screen's |
 | `screen`: `watch` | to have her watch a game, show her a moment, and be told of a finished match |
+| `brain`: `think` | one or two sentences about the evening, from the counted facts |
 | `device`: `programs` | to start and close its copy of OBS |
 | `device`: `downloads` | to fetch it |
 | `network`: `github.com`, `release-assets.githubusercontent.com` | where OBS's releases are |
@@ -101,7 +107,7 @@ On Core's computer `settings.json` in `~/.aiko/plugin-data/watch-game/`: whether
 | `get_ready_to_play` | `game` (optional) | `ready`, `watching`, or `why` not |
 | `stop_watching_play` | none | `watching`: false |
 | `change_game_watching` | `setting` (`talk`, `auto`, `journal`), `value` | `changed`, and the page opens there |
-| `look_in_match_journal` | `game`, `count` (both optional) | the matches it found |
+| `look_in_match_journal` | `game`, `count` (both optional) | the matches it found, and what code counted in them |
 | `correct_match_journal` | `field`, `value`, `match_id`, `forget` | `now`: the match, or `deleted` |
 
 Only the owner may use them.
