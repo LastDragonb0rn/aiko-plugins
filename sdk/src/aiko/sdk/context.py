@@ -21,6 +21,7 @@ from .gpu import GpuPods
 from .mood import MoodModel, MoodProfile
 from .screen import ScreenView
 from .slots import Slot
+from .vault import VaultPlace
 from .voices import VoiceprintBackend
 from .watching import GameWatch, Match
 
@@ -84,6 +85,8 @@ UnloadListener = Callable[[], Awaitable[None] | None]
 MatchListener = Callable[[Match], Awaitable[None] | None]
 # A game's name and what is known of the match that begins; what earlier ones show.
 MatchPast = Callable[[str, Mapping[str, str]], str]
+# A tool call's `params` and the game's name; the answer for her, or None.
+WatchStarter = Callable[[Any, str], Awaitable[dict[str, Any] | None]]
 
 
 @dataclass(frozen=True)
@@ -280,11 +283,13 @@ class PluginContext:
     unload_listeners: list[UnloadListener] = field(default_factory=list)
     match_listeners: list[MatchListener] = field(default_factory=list)
     match_pasts: list[MatchPast] = field(default_factory=list)
+    watch_starters: list[WatchStarter] = field(default_factory=list)
     # What the plugin declared in its manifest's `[permissions]`.
     permissions: dict[str, list[str]] = field(default_factory=dict)
     # Core's screen, device and GPU access, set by the loader
     # (`companion.pluginhost.services`); None in a bare context.
     _services: Any = None
+    _vault: VaultPlace | None = None
     _publisher: Publisher | None = None
 
     @property
@@ -593,6 +598,13 @@ class PluginContext:
         if path.name != name or not path.is_file():
             raise FileNotFoundError(f"no file '{name}' was sent to this plugin")
         return path
+
+    @property
+    def vault(self) -> VaultPlace:
+        """Where Core asks the vault (SDK 1.35); only the store's own plugin `vault` has it."""
+        if self._vault is None:
+            raise PermissionError("only Aiko's own vault has this")
+        return self._vault
 
     @property
     def device(self) -> DeviceLink:
@@ -1041,6 +1053,22 @@ class PluginContext:
                 "under [permissions] in plugin.toml"
             )
         self.match_pasts.append(past)
+
+    def on_watch_request(self, starter: WatchStarter) -> None:
+        """Take over when she is asked to watch a game (SDK 1.36).
+
+        Needs `screen = ["watch"]`. "Follow my Apex" may reach Core's own
+        `watch_game` tool, which only takes screenshots. It asks here first, with
+        the call's `params` and the game's name as she wrote it: start your
+        picture and return what to answer her, or None when you cannot watch now
+        (not set up, the PC is away), and Core watches its own way.
+        """
+        if "watch" not in self.permissions.get("screen", []):
+            raise PermissionError(
+                f"Plugin '{self.plugin_id}' must declare screen = [\"watch\"] "
+                "under [permissions] in plugin.toml"
+            )
+        self.watch_starters.append(starter)
 
     def on_settings_changed(self, listener: SettingsListener) -> None:
         """Be told when a `live` setting of this plugin changes."""

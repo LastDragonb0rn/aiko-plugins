@@ -47,6 +47,7 @@ Every call is described in the [SDK reference](https://github.com/LastDragonb0rn
 |---|---|---|
 | `ctx.on_match` | what to do with a finished match | the game, the result, the minutes and what the game's pack names |
 | `ctx.add_match_past` | what earlier matches show, a few lines | the game and what is known of the match that begins |
+| `ctx.on_watch_request` | OBS on, and the answer for her, or nothing when OBS is not there | her own `watch_game` call: the game's name |
 | `ctx.think` | the counted facts of an evening | one or two sentences in her manner |
 | `ctx.tell_owner` | those sentences | whether they reached you |
 | `ctx.add_tool` | the five functions below | her calls with their arguments |

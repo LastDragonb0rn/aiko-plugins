@@ -497,12 +497,33 @@ def register(ctx: PluginContext) -> None:
     async def _show(params, place: str) -> dict[str, Any]:
         return await ctx.open_app(params, APP, place=place)
 
+    async def _start(who, game: str) -> str:
+        """Have OBS on and the game watched; the step the PC is at then."""
+        # What was known before may be old: the PC says anew where it stands.
+        watching.step = "starting" if ctx.device.connected else "no_pc"
+        if await watching.start(who, _installed(ctx, game)):
+            await watching.until(("waiting", "watching", "missing", "problem", "installing"), READY_S)
+        return watching.step
+
+    async def instead_of_core(who, game: str) -> dict[str, Any] | None:
+        """She was asked to watch a game and called Core's own tool (WG28)."""
+        if not is_owner(who) or not ctx.watch.ready:
+            return None
+        step = await _start(who, game)
+        ctx.log.info(f"Watch game: asked to watch {game!r} -> {step} {watching.problem}")
+        if step == "watching":
+            return {"watching": True, "game": watching.game}
+        if step == "waiting":
+            return {"watching": True, "note": "you see the game through OBS in a minute or two"}
+        watching.wanted = False  # Core watches its own way: OBS is not to join later
+        return None
+
     async def get_ready_to_play(params, game: str = ""):
         """Get ready to watch the user play: start OBS and see their game through it.
 
         Call it at once, before a word, whenever they are off to play or want
         you to watch: "пойдём играть", "погнали играть", "пошли в X", "я сел
-        играть", "включи OBS", "смотри, как я играю", "let's play". They mean a
+        играть", "включи OBS", "следи за игрой", "смотри, как я играю", "let's play". They mean a
         game on their computer, any game: do not ask which one, and neither
         offer nor start games of your own (party_games, cities, cards). Use it
         instead of watch_game. You press nothing in the game.
@@ -516,12 +537,7 @@ def register(ctx: PluginContext) -> None:
         if not ctx.watch.ready:
             await params.result_callback({"ready": False, "why": PROBLEMS["eyes_off"]})
             return
-        # What was known before may be old: the PC says anew where it stands.
-        watching.step = "starting" if ctx.device.connected else "no_pc"
-        there = await watching.start(params, _installed(ctx, game))
-        if there:
-            await watching.until(("waiting", "watching", "missing", "problem", "installing"), READY_S)
-        step = watching.step
+        step = await _start(params, game)
         ctx.log.info(f"Tool: get ready to play -> {step} {watching.problem}")
         if step == "watching":
             answer = {"ready": True, "watching": watching.game}
@@ -678,6 +694,7 @@ def register(ctx: PluginContext) -> None:
     ctx.add_tool(correct_match_journal)
     ctx.on_match(watching.on_match)
     ctx.add_match_past(watching.past)
+    ctx.on_watch_request(instead_of_core)
     ctx.add_tool(get_ready_to_play)
     ctx.add_tool(stop_watching_play)
     ctx.add_tool(change_game_watching)

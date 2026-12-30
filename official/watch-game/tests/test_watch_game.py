@@ -387,6 +387,25 @@ async def test_the_journal_is_the_persons(made):
     assert not it.watching.keeps  # only shown
 
 
+@pytest.mark.parametrize(
+    ("steps", "answer"),
+    [
+        ([{"step": "watching", "game": "Made-up Quest"}], {"watching": True, "game": "Made-up Quest"}),
+        ([{"step": "waiting"}], {"watching": True}),
+        ([{"step": "missing"}], None),
+        ([{"step": "problem", "problem": "start"}], None),
+    ],
+)
+async def test_follow_my_game_starts_obs_too(made, steps, answer):
+    """WG28: Core's own tool was called, and a match was watched by screenshots."""
+    it = made(*steps)
+    (starter,) = it.ctx.watch_starters
+    said = await starter(SimpleNamespace(), "Made-up Quest")
+    assert (said is None) if answer is None else (answer.items() <= said.items())
+    assert it.watching.wanted is (answer is not None)
+    assert await made(*steps, owner=False).ctx.watch_starters[0](SimpleNamespace(), "x") is None
+
+
 def _match(place, landing="", squad="", *, ended=1000.0, where="Isle", **fields):
     fields = {"map": where, "place": str(place), "landing": landing, "squad": squad, **fields}
     return Match("Made-up Quest", "over", ended, 10, {k: v for k, v in fields.items() if v})
