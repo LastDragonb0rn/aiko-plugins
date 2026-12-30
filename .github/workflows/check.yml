@@ -22,6 +22,8 @@ jobs:
       - run: uv run aiko-registry validate
       - name: The starter plugin passes its own tests with the public SDK only
         run: uv run --no-project --with ./sdk --with pytest pytest -q template/tests
+      - name: The trials keep their claims
+        run: uv run --no-project --with ./sdk --with cryptography --with pytest pytest -q trials/*/tests
       - run: uv run aiko-registry index --serial 0 -o /tmp/index.json
       - run: uv run aiko-registry parts --serial 0 -o /tmp/v2
       - name: Check the bytes behind changed listings

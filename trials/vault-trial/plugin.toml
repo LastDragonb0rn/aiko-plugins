@@ -1,0 +1,13 @@
+# A trial, not a product: it is never released to the store (see README.md).
+
+[plugin]
+id = "vault-trial"
+name = "Vault trial"
+version = "0.1.0"
+author = "aiko"
+description = "A trial of sealed messages between a plugin's page and its own process. It keeps nothing: never type a real password into it."
+aiko_api = ">=1.27,<2.0"
+kind = "code"
+
+[entry]
+server = "vault_trial:register"

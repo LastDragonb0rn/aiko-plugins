@@ -70,6 +70,12 @@ and why, what it keeps and what stays after removal. The same file is inside the
 - [Wikipedia](official/wikipedia/README.md): she looks things up
 - [Tailscale: Aiko away from home](official/tailscale/README.md): reach the home computer from anywhere
 
+## Trials
+
+Experiments in the open, never released to the store:
+
+- [Vault trial](trials/vault-trial/README.md): can a password vault live in a plugin, so that the closed part of Aiko carries only sealed messages
+
 ## What is here
 
 ```
@@ -77,6 +83,7 @@ plugins/<id>/plugin.json             what the plugin is (names in en/uk/ru, lice
 plugins/<id>/versions/<version>.json one release: tag, commit, url, sha256, size, permissions
 revocations.json                     versions Core must stop offering and turn off
 official/<id>/                       sources of Aiko's own plugins, each with README.md (how it works) and CASES.md (its regression cases)
+trials/<id>/                         experiments in the open, never released to the store
 sdk/                                 the plugin API as a pip package (aiko-sdk on PyPI), generated from Aiko's source
 template/                            a starter plugin to copy
 docs/WRITING.md                      the guide: write a plugin, test it, put it in the store

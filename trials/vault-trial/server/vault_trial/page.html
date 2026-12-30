@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- The frame alone does not keep a page off the network; this does. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  input, textarea { user-select: text; -webkit-user-select: text; }
+  body { margin: 0 auto; padding: 16px; font: 15px/1.45 system-ui, sans-serif; background: var(--ground); color: var(--text); max-width: 680px; }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  h2 { font-size: 15px; margin: 0 0 8px; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin: 12px 0; }
+  label { display: block; margin: 8px 0; }
+  input { display: block; box-sizing: border-box; width: 100%; font: inherit; color: var(--text); background: var(--ground); border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; margin-top: 4px; }
+  button { font: inherit; border: 0; cursor: pointer; background: var(--text); color: var(--ground); border-radius: 20px; padding: 9px 18px; margin: 4px 6px 4px 0; }
+  button:disabled { opacity: .4; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font-size: 13px; }
+  dt { color: var(--muted); } dd { margin: 0; word-break: break-word; }
+</style>
+</head>
+<body>
+<h1>Vault trial</h1>
+<p class="muted">This is a test of sealed messages, not the vault. It forgets everything when Aiko restarts. Never type a real password here.</p>
+<div class="card">
+  <label>Made-up code, six digits <input id="code" inputmode="numeric" autocomplete="off" maxlength="6"></label>
+  <label>Made-up value <input id="value" autocomplete="off" maxlength="200"></label>
+  <button id="setup">Lock the value</button><button id="open">Open it</button><button id="forget">Forget it</button>
+  <p id="said" role="status">Connecting…</p>
+</div>
+<div class="card"><h2>This page can</h2><dl id="here"></dl></div>
+<div class="card"><h2>The vault's process</h2><dl id="there"></dl></div>
+<script>
+/*SEAL*/
+</script>
+<script>
+  const KEPT = 'aiko.device';
+  const $ = (id) => document.getElementById(id);
+  const buttons = [$('setup'), $('open'), $('forget')];
+  let ask = null;
+  let kept = (window.aiko && aiko.kept[KEPT]) || '';
+
+  const show = (list, rows) => {
+    for (const [name, value] of Object.entries(rows)) {
+      const dt = document.createElement('dt');
+      const dd = document.createElement('dd');
+      dt.textContent = name.replaceAll('_', ' ');
+      dd.textContent = value;
+      dd.dataset.check = name;
+      list.append(dt, dd);
+    }
+  };
+
+  /** What this frame gives a page, tried and not looked up. */
+  const abilities = async () => {
+    const tried = async (attempt) => {
+      try {
+        const got = await attempt();
+        return typeof got === 'string' ? got : 'yes';
+      } catch (error) {
+        return `no (${error.name})`;
+      }
+    };
+    return {
+      secure_context: isSecureContext ? 'yes' : 'no',
+      system_cryptography: globalThis.crypto && crypto.subtle ? 'yes' : 'no',
+      code_mask: await tried(async () => {
+        const from = performance.now();
+        const { share, kept: masked } = await VaultSeal.newShare('000000');
+        const ms = Math.round(performance.now() - from);
+        if ((await VaultSeal.openShare(masked, '000000')) !== share) throw new Error('mask');
+        return `yes, ${ms} ms`;
+      }),
+      storage_of_its_own: await tried(() => localStorage.getItem('x')),
+      database_of_its_own: await tried(() => new Promise((ok, no) => {
+        const open = indexedDB.open('x');
+        open.onsuccess = () => ok();
+        open.onerror = () => no(open.error);
+      })),
+      reads_the_app_around_it: await tried(() => String(window.parent.document.title)),
+      internet: await tried(() => fetch('https://example.invalid/', { mode: 'no-cors' })),
+      browser: navigator.userAgent,
+    };
+  };
+
+  const REASONS = {
+    wrong: 'Wrong code.', locked: 'Too many wrong codes. Forget it to start again.', empty: 'Nothing is locked yet.',
+    full: 'A value is locked already.', bad: 'It needs six digits and a value.',
+  };
+
+  const run = (work) => async () => {
+    buttons.forEach((b) => (b.disabled = true));
+    $('said').textContent = 'Working…';
+    try {
+      $('said').textContent = await work();
+    } catch (error) {
+      $('said').textContent = `It did not work: ${error.message}`;
+    }
+    buttons.forEach((b) => (b.disabled = false));
+  };
+  const said = (answer, good) =>
+    answer.ok ? good : `${REASONS[answer.reason] || 'No.'}${answer.left === undefined ? '' : ` Tries left: ${answer.left}.`}`;
+
+  $('setup').onclick = run(async () => {
+    const code = $('code').value;
+    const made = await VaultSeal.newShare(code);
+    const answer = await ask({ op: 'setup', code, share: made.share, value: $('value').value });
+    if (answer.ok) {
+      kept = made.kept;
+      aiko.keep(KEPT, kept);
+      $('code').value = $('value').value = '';
+    }
+    return said(answer, 'Locked.');
+  });
+  $('open').onclick = run(async () => {
+    const code = $('code').value;
+    if (!kept) return 'This device has nothing to open it with.';
+    const answer = await ask({ op: 'open', code, share: await VaultSeal.openShare(kept, code) });
+    return said(answer, `The value: ${answer.value}`);
+  });
+  $('forget').onclick = run(async () => said(await ask({ op: 'forget' }), 'Forgotten.'));
+
+  buttons.forEach((b) => (b.disabled = true));
+  (async () => {
+    show($('here'), await abilities());
+    await run(async () => {
+      ask = await VaultSeal.connect((request) => aiko.call(request));
+      show($('there'), await ask({ op: 'limits' }));
+      return 'Connected. Core carries only sealed messages.';
+    })();
+    if (!ask) buttons.forEach((b) => (b.disabled = true));
+  })();
+</script>
+</body>
+</html>
