@@ -352,7 +352,8 @@ async def bench(tmp_path, root, monkeypatch):
 async def test_it_waits_for_a_game_and_lets_her_see_it(bench):
     await bench.watch.handle({"do": "watch", "games": GAMES})
     await bench.step("waiting")
-    assert bench.shown == [True] and bench.watch.obs is None
+    # WG29: until there is a picture she sees what she was shown before.
+    assert bench.shown == [] and bench.watch.obs is None
     with pytest.raises(NoPicture, match="waits for a game"):
         await asyncio.to_thread(bench.watch.read, 640)
     bench.desktop.show(window(title="Quest: one"))
@@ -384,6 +385,7 @@ async def test_obs_never_runs_while_a_game_starts(bench, monkeypatch):
     obs = bench.watch.obs
     bench.desktop.open.clear()
     await bench.step("waiting")
+    assert bench.shown == [True, False]
     assert not obs.running and bench.watch.obs is None and bench.watch.state()["game"] == ""
     bench.desktop.age = 1.0
     bench.desktop.show(window(8, title="Quest: one"))

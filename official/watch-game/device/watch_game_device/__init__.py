@@ -219,7 +219,8 @@ class Watch:
     async def watch(self) -> None:
         if self._watching is not None and not self._watching.done():
             # Something else may have been chosen for her to see since.
-            await self.source.show()
+            if self.step == "watching":
+                await self.source.show()
             await self.ctx.send(self.state())
             return
         if not self.desktop.supported:
@@ -241,9 +242,9 @@ class Watch:
                     await self._start_and_follow()
                 except ObsError as e:
                     self.ctx.log.warning(f"Watch game: OBS stopped ({e.code}: {e})")
+                    await self.source.hide()  # her own view until OBS is back
                     await self._close()
                     if not left or e.code == "start":
-                        await self.source.hide()
                         await self.say("problem", problem=e.code)
                         return
         except asyncio.CancelledError:
@@ -259,8 +260,10 @@ class Watch:
 
         On 2026-12-29 a game begun with OBS open stayed at 30 frames a second, and
         kept its speed when OBS came two minutes later (WG21).
+
+        She is shown its picture only once there is one: shown from the start, she
+        was blind for the minutes before it, over a landing (2026-12-30, WG29).
         """
-        await self.source.show()
         while True:
             window, name = await self._next_game()
             self.game = name
@@ -272,9 +275,11 @@ class Watch:
             await self.obs.start()
             if await self._find(window):
                 self.about = self._about(window)
+                await self.source.show()
                 await self.say("watching")
                 self.ctx.log.info(f"Watch game: watching {window.app} ({self.about})")
                 await self._follow(window)
+            await self.source.hide()
             await self._close()
 
     async def _next_game(self) -> tuple[Window, str]:

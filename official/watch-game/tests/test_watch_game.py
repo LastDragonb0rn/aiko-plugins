@@ -166,9 +166,19 @@ async def test_she_says_why_it_did_not_work(made, monkeypatch):
     assert "app is not open" in (await use(it, "get_ready_to_play"))["why"]
     monkeypatch.setattr(plugin, "READY_S", 0.02)
     slow = made()
-    assert "too long" in (await use(slow, "get_ready_to_play"))["why"]
+    answer = await use(slow, "get_ready_to_play")
+    assert answer["ready"] and "is starting" in answer["note"]
     slow.eyes.ready = False
     assert "turned off" in (await use(slow, "get_ready_to_play"))["why"]
+
+
+async def test_asked_again_while_she_already_sees_the_game(made, monkeypatch):
+    """WG29: «watching» was put back to «starting», and she said that OBS did not start."""
+    monkeypatch.setattr(plugin, "READY_S", 0.02)
+    it = made({"step": "watching", "game": "Made-up Quest"})
+    await use(it, "get_ready_to_play")
+    it.pc.steps.clear()  # its answer waits behind her first look
+    assert await use(it, "get_ready_to_play") == {"ready": True, "watching": "Made-up Quest"}
 
 
 async def test_nobody_but_the_owner(made):

@@ -499,8 +499,13 @@ def register(ctx: PluginContext) -> None:
 
     async def _start(who, game: str) -> str:
         """Have OBS on and the game watched; the step the PC is at then."""
-        # What was known before may be old: the PC says anew where it stands.
-        watching.step = "starting" if ctx.device.connected else "no_pc"
+        # What was known before may be old: the PC says anew where it stands. Not while
+        # it is at it: its «watching» was put back to «starting», and the PC's next word
+        # waited behind the first look until she said that OBS had not started (WG29).
+        if not ctx.device.connected:
+            watching.step = "no_pc"
+        elif watching.step not in ON:
+            watching.step = "starting"
         if await watching.start(who, _installed(ctx, game)):
             await watching.until(("waiting", "watching", "missing", "problem", "installing"), READY_S)
         return watching.step
@@ -513,7 +518,7 @@ def register(ctx: PluginContext) -> None:
         ctx.log.info(f"Watch game: asked to watch {game!r} -> {step} {watching.problem}")
         if step == "watching":
             return {"watching": True, "game": watching.game}
-        if step == "waiting":
+        if step in ("waiting", "starting"):
             return {"watching": True, "note": "you see the game through OBS in a minute or two"}
         watching.wanted = False  # Core watches its own way: OBS is not to join later
         return None
@@ -557,6 +562,13 @@ def register(ctx: PluginContext) -> None:
                     if game.strip()
                     else "If you know which game they want, start it with open_on_pc; else they start it."
                 ),
+            }
+        elif step == "starting":
+            # Said to have failed after 25 seconds, it came four seconds later (WG29).
+            answer = {
+                "ready": True,
+                "note": "OBS is starting, you see the game through it in half a minute. "
+                "Do not say that it failed or is slow.",
             }
         elif step == "missing":
             opened = await _show(params, "setup")
