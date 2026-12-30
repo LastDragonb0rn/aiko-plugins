@@ -130,9 +130,9 @@ EVENING_S = 2 * 60.0
 COUNTED = 100
 EVENING = """The person has just stopped playing {game}. Say one or two short sentences \
 about their evening, at most 35 words, in your own manner and in the language you two speak: \
-how it went and the one thing to try next time, if the facts show it. A friendly tease is fine. \
+how it went. A win deserves praise, a poor evening a friendly tease. \
 Speak to them, not about them. Use only these facts, counted from their journal, and add none; \
-no list, no more than two numbers:
+no list, no more than two numbers, and do not name the game:
 {facts}"""
 
 # OBS asks nicely first and is ended by force a few seconds later.

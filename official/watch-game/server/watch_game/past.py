@@ -27,6 +27,8 @@ PAUSE_S = 3 * 3600.0
 MIN_EVENING = 2
 # The evening is compared with no fewer matches than this before it.
 MIN_BEFORE = 5
+# No place of an evening among so many first ones: not a good one.
+NEAR_TOP = 10
 
 Matches = Sequence[Mapping[str, Any]]
 
@@ -124,9 +126,11 @@ def shown(matches: Matches, known: Mapping[str, str], now: float | None = None) 
     if len(_places(matches)) < MIN_MATCHES:
         return "\n".join(habit)
     here = str(known.get("map") or "").strip()
+    landed = bool(known.get("landing"))  # nothing to choose any more
     on_map = [m for m in matches if not here or _text(m, "map").casefold() == here.casefold()]
     where = f" on {here}" if here else ""
-    lines = _landings(on_map, where) + _characters(matches, str(known.get("squad") or "")) + habit
+    lines = [] if landed else _landings(on_map, where)
+    lines += _characters(matches, str(known.get("squad") or "")) + habit
     return "\n".join(lines)
 
 
@@ -154,30 +158,57 @@ def _average(matches: Matches, field: str) -> tuple[float, int]:
     return (mean(found), len(found)) if found else (0.0, 0)
 
 
+def _against(now: float, before: float) -> str:
+    """How tonight's number stands to the usual one, in a word: she garbled two numbers."""
+    if now >= before * 1.25:
+        return "more than usual"
+    return "less than usual" if now <= before * 0.75 else "as usual"
+
+
 def of_evening(matches: Matches) -> str:
-    """The facts for a word about the evening, or "" after fewer than two matches."""
+    """The facts for a word about the evening, or "" after fewer than two matches.
+
+    Judged here, in plain words: given bare places and averages, the model called
+    18th, 15th and 20th «not bad» and a win «close to a win» (WG27).
+    """
     tonight, before = evening(matches)
     if len(tonight) < MIN_EVENING:
         return ""
-    lines = [f"- Matches: {len(tonight)}."]
+    lines = [f"- They played {len(tonight)} matches."]
     places = _places(tonight)
     if places:
-        lines.append(f"- Places, in order: {', '.join(map(str, places))}.")
-    earlier = _places(before)
-    if places and len(earlier) >= MIN_BEFORE:
-        lines.append(f"- Usual place tonight {_usual(places)}, before {_usual(earlier)}.")
-    for field, name in (("own_kills", "own kills"), ("own_damage", "own damage")):
+        lines.append(
+            f"- They finished, in this order: {', '.join(f'place {p}' for p in places)}. "
+            "Place 1 is a win, a larger number is worse."
+        )
+        if wins := places.count(1):
+            lines.append(f"- They WON {wins} of them. That is what to speak of.")
+        elif min(places) > NEAR_TOP:
+            lines.append("- It was a poor evening: never near the top.")
+        earlier = _places(before)
+        if len(earlier) >= MIN_BEFORE:
+            gap = _usual(earlier) - _usual(places)
+            how = "better than" if gap >= APART else "worse than" if gap <= -APART else "like"
+            lines.append(f"- By places the evening was {how} their usual ones.")
+    for field, name in (("own_kills", "kills"), ("own_damage", "damage")):
         value, count = _average(tonight, field)
         if not count:
             continue
-        line = f"- Their {name}, on average: {value:.1f} in {count} matches"
+        line = f"- Their own {name}: about {value:.0f} a match"
         was, much = _average(before, field)
-        lines.append(f"{line}, before {was:.1f}." if much >= MIN_BEFORE else f"{line}.")
-    for match in tonight:
-        for field in ("cause", "habit"):
-            if text := _text(match, field):
-                lines.append(f"- {field.capitalize()}: {text}.")
-    return "\n".join(lines) if len(lines) > 1 else ""
+        lines.append(f"{line}, {_against(value, was)}." if much >= MIN_BEFORE else f"{line}.")
+    causes = [
+        f"- What went wrong or came back: {text}."
+        for match in tonight
+        for field in ("cause", "habit")
+        if (text := _text(match, field))
+    ]
+    if len(lines) == 1 and not causes:
+        return ""
+    advice = "nothing here shows what to change, so give no advice"
+    if causes:
+        advice = "add one thing to try next time, by what went wrong"
+    return "\n".join([*lines, *causes, f"- {advice.capitalize()}."])
 
 
 class Evening:

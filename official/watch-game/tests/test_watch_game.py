@@ -425,6 +425,7 @@ async def test_what_earlier_matches_show(made, matches, known, said):
     lines = past("Made-up Quest", known).splitlines()
     assert len(lines) == len(said) and all(s in line for s, line in zip(said, lines, strict=True))
     assert past("Another Game", known) == ""
+    assert "Landing" not in past("Made-up Quest", {**known, "landing": "Fort"})
     it.watching.keeps = False
     assert past("Made-up Quest", known) == ""
 
@@ -467,11 +468,30 @@ async def test_a_word_about_the_evening(made, monkeypatch):
     await wait(plugin.EVENING_S)
     ((request, as_her),) = asked
     assert as_her and told == ["Good evening's work."]
-    assert "Matches: 2" in request and "in order: 4, 2" in request and "19" not in request
-    assert "own damage, on average: 1000.0 in 2" in request and "late to the ring" in request
+    assert "2 matches" in request and "place 4, place 2." in request and "19" not in request
+    assert "own damage: about 1000 a match" in request and "late to the ring" in request
     it.watching.on_match(_match(3, ended=92_000.0))
     await wait(plugin.EVENING_S)
     assert len(told) == 1  # one more match is no new evening
+
+
+@pytest.mark.parametrize(
+    ("before", "tonight", "said", "unsaid"),
+    [
+        ([9] * 6, [6, 1], ["WON 1", "better than their usual", "no advice"], ["poor"]),
+        ([], [18, 15, 20], ["poor evening"], ["WON", "usual"]),
+        ([5] * 6, [5, 6], ["like their usual"], ["poor", "WON"]),
+    ],
+)
+async def test_an_evening_is_judged_by_code(made, before, tonight, said, unsaid):
+    """WG27: the model called three places near the last «not bad»."""
+    it = made()
+    for ended, places in ((1000.0, before), (90_000.0, tonight)):
+        for place in places:
+            it.watching.on_match(_match(place, ended=ended))
+    facts = plugin.of_evening(it.watching._of("Made-up Quest"))
+    assert all(text in facts.lower() or text in facts for text in said), facts
+    assert not any(text in facts for text in unsaid), facts
 
 
 async def test_her_answer_goes_by_what_was_counted(made):
