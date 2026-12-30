@@ -51,7 +51,7 @@ Classes. Assault: Bangalore, Revenant, Fuse, Mad Maggie, Ballistic. Skirmisher: 
 - Two or more support: long fights together, revive and come back, do not trade one for one.
 - Two or more assault or skirmisher: open fights first and fast, all three at once, leave before a third squad comes.
 - A controller: take a building inside the next ring early and let them come. A ring console shows the next ring.
-- Recon: go up to a survey beacon that stands on the map and scan with it before moving fight only those you have seen.
+- Recon: go up to a survey beacon that stands on the map and scan with it before moving; fight only those you have seen.
 - No support: nobody to save you, keep closer and leave a lost fight sooner.
 - No way to move fast: go to the ring early and by cover.
 - One of each kind: name who goes in first and who holds the cover.
