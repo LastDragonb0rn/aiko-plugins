@@ -73,7 +73,7 @@ and why, what it keeps and what stays after removal. The same file is inside the
 ## What is here
 
 ```
-plugins/<id>/plugin.json             what the plugin is (names in en/uk/ru, licence, source repo, store shelf)
+plugins/<id>/plugin.json             what the plugin is (names in en/uk/ru, licence, source repo, store shelf, the wishes it answers)
 plugins/<id>/versions/<version>.json one release: tag, commit, url, sha256, size, permissions
 revocations.json                     versions Core must stop offering and turn off
 official/<id>/                       sources of Aiko's own plugins, each with README.md (how it works) and CASES.md (its regression cases)
@@ -107,6 +107,7 @@ kept on the `signed` branch (`v1/index.json`), so it can also be read from git:
       {"id": "dice", "name": {"en": "…", "uk": "…", "ru": "…"}, "description": {…},
        "author": "Aiko", "license": "MIT", "source": "LastDragonb0rn/aiko-plugins",
        "homepage": "…", "tier": "official", "category": "fun",
+       "wishes": {"en": ["roll a die", "…"], "uk": [], "ru": []},
        "releases": [{"version": "1.1.0", "aiko_api": ">=1.0,<2.0", "kind": "code",
                      "experimental": false, "device": false, "permissions": {},
                      "review": "reviewed", "published_at": "…", "commit": "…",
@@ -188,6 +189,9 @@ write and test one.
    plugin a `plugin.json` to finish: names and descriptions in English,
    Ukrainian and Russian, the licence, and the store shelf it sits on
    (`category`: `games`, `fun`, `useful`, `pc` or `other`, the default).
+   Optionally add `wishes`, the short phrases the plugin answers, per language
+   (`{"en": ["keep my passwords"], …}`): Aiko reads them to find the plugin
+   when a person asks for something no installed plugin can do (roadmap E40).
    `aiko-registry validate` says what is
    still missing. A new version of a listed plugin is the same command and a
    one-file pull request.

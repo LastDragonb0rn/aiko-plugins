@@ -9,7 +9,10 @@ def test_the_registry_itself_is_valid():
 
 def test_a_good_listing_passes(registry):
     write(registry / "plugins/dice-pro/plugin.json", plugin_file("dice-pro"))
-    write(registry / "plugins/dice-pro/versions/1.0.0.json", version_file("dice-pro", "1.0.0"))
+    write(
+        registry / "plugins/dice-pro/versions/1.0.0.json",
+        version_file("dice-pro", "1.0.0"),
+    )
     assert problems(registry) == []
 
 
@@ -46,7 +49,10 @@ def test_reserved_ids_are_for_official_listings_only(registry):
 
 
 def test_licence_size_and_review_are_checked(registry):
-    write(registry / "plugins/dice-pro/plugin.json", plugin_file("dice-pro", license="Proprietary"))
+    write(
+        registry / "plugins/dice-pro/plugin.json",
+        plugin_file("dice-pro", license="Proprietary"),
+    )
     big = version_file("dice-pro", "1.0.0", review="trust me")
     big["artifact"]["size"] = 10**9
     write(registry / "plugins/dice-pro/versions/1.0.0.json", big)
@@ -56,7 +62,10 @@ def test_licence_size_and_review_are_checked(registry):
 
 def test_revocation_needs_a_reason_and_a_listed_version(registry):
     write(registry / "plugins/dice-pro/plugin.json", plugin_file("dice-pro"))
-    write(registry / "plugins/dice-pro/versions/1.0.0.json", version_file("dice-pro", "1.0.0"))
+    write(
+        registry / "plugins/dice-pro/versions/1.0.0.json",
+        version_file("dice-pro", "1.0.0"),
+    )
     (registry / "revocations.json").write_text(
         '{"revoked": [{"id": "dice-pro", "version": "1.0.0", "reason": ""},'
         ' {"id": "ghost", "version": "9", "reason": "x"}]}'
@@ -66,14 +75,26 @@ def test_revocation_needs_a_reason_and_a_listed_version(registry):
 
 
 def test_category_is_one_of_the_shelves(registry):
-    write(registry / "plugins/dice-pro/plugin.json", plugin_file("dice-pro", category="weapons"))
-    write(registry / "plugins/dice-pro/versions/1.0.0.json", version_file("dice-pro", "1.0.0"))
+    write(
+        registry / "plugins/dice-pro/plugin.json",
+        plugin_file("dice-pro", category="weapons"),
+    )
+    write(
+        registry / "plugins/dice-pro/versions/1.0.0.json",
+        version_file("dice-pro", "1.0.0"),
+    )
     assert any("category must be one of" in p for p in problems(registry))
 
 
 def test_multiplayer_is_true_or_false(registry):
-    write(registry / "plugins/dice-pro/plugin.json", plugin_file("dice-pro", multiplayer="yes"))
-    write(registry / "plugins/dice-pro/versions/1.0.0.json", version_file("dice-pro", "1.0.0"))
+    write(
+        registry / "plugins/dice-pro/plugin.json",
+        plugin_file("dice-pro", multiplayer="yes"),
+    )
+    write(
+        registry / "plugins/dice-pro/versions/1.0.0.json",
+        version_file("dice-pro", "1.0.0"),
+    )
     assert any("multiplayer must be true or false" in p for p in problems(registry))
 
 
@@ -86,11 +107,42 @@ def test_every_official_listing_speaks_spanish_and_japanese():
     import json
     from pathlib import Path
 
-    for file in sorted((Path(__file__).parent.parent / "plugins").glob("*/plugin.json")):
+    for file in sorted(
+        (Path(__file__).parent.parent / "plugins").glob("*/plugin.json")
+    ):
         data = json.loads(file.read_text(encoding="utf-8"))
         for field in ("name", "description"):
             for lang in ("es", "ja"):
                 text = data[field].get(lang, "")
                 assert text.strip(), f"{file.parent.name} {field}.{lang}"
                 if field == "description":
-                    assert text != data[field]["en"], f"{file.parent.name} {field}.{lang} is the English"
+                    assert text != data[field]["en"], (
+                        f"{file.parent.name} {field}.{lang} is the English"
+                    )
+
+
+def test_wishes_are_optional_but_checked_when_present(registry):
+    # A plugin may name the wishes it answers (E40); none is fine.
+    write(
+        registry / "plugins/vault/plugin.json",
+        plugin_file(
+            "vault", wishes={"en": ["keep my passwords"], "ru": ["хранить пароли"]}
+        ),
+    )
+    write(
+        registry / "plugins/vault/versions/1.0.0.json", version_file("vault", "1.0.0")
+    )
+    assert problems(registry) == []
+
+    # A phrase that is empty, or a language that is not ours, is a problem.
+    write(
+        registry / "plugins/vault/plugin.json",
+        plugin_file("vault", wishes={"en": [""]}),
+    )
+    assert any("wishes.en has an empty phrase" in p for p in problems(registry))
+
+    write(
+        registry / "plugins/vault/plugin.json",
+        plugin_file("vault", wishes={"fr": ["x"]}),
+    )
+    assert any("wishes: 'fr' is not one of" in p for p in problems(registry))
