@@ -4,7 +4,7 @@
 import json
 import re
 from abc import ABC, abstractmethod
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -82,6 +82,8 @@ class PluginWidget:
 ButtonRun = Callable[[], Awaitable["str | None"]]
 UnloadListener = Callable[[], Awaitable[None] | None]
 MatchListener = Callable[[Match], Awaitable[None] | None]
+# A game's name and what is known of the match that begins; what earlier ones show.
+MatchPast = Callable[[str, Mapping[str, str]], str]
 
 
 @dataclass(frozen=True)
@@ -277,6 +279,7 @@ class PluginContext:
     next_step: str = ""
     unload_listeners: list[UnloadListener] = field(default_factory=list)
     match_listeners: list[MatchListener] = field(default_factory=list)
+    match_pasts: list[MatchPast] = field(default_factory=list)
     # What the plugin declared in its manifest's `[permissions]`.
     permissions: dict[str, list[str]] = field(default_factory=dict)
     # Core's screen, device and GPU access, set by the loader
@@ -1022,6 +1025,22 @@ class PluginContext:
                 "under [permissions] in plugin.toml"
             )
         self.match_listeners.append(listener)
+
+    def add_match_past(self, past: MatchPast) -> None:
+        """Say what the person's earlier matches show, as a new one begins (SDK 1.34).
+
+        Needs `screen = ["watch"]`. Called before her plan for the match with the
+        game's name and what is known by then, by the names in the pack's
+        `# Record` (`map`, `mode`, `squad`). It answers at once: a few short lines
+        of facts that code has counted, or "" when the matches are too few to
+        show anything. She may put one of them into the plan.
+        """
+        if "watch" not in self.permissions.get("screen", []):
+            raise PermissionError(
+                f"Plugin '{self.plugin_id}' must declare screen = [\"watch\"] "
+                "under [permissions] in plugin.toml"
+            )
+        self.match_pasts.append(past)
 
     def on_settings_changed(self, listener: SettingsListener) -> None:
         """Be told when a `live` setting of this plugin changes."""
