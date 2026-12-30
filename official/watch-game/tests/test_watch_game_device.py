@@ -341,6 +341,7 @@ class Bench:
 async def bench(tmp_path, root, monkeypatch):
     monkeypatch.setattr(part, "FIND_S", 0.02)
     monkeypatch.setattr(part, "ANEW_S", 0.1)
+    monkeypatch.setattr(part, "IN_FRONT_S", 0.0)
     monkeypatch.setattr(part, "EVERY_S", 0.03)
     done = obs_module.folder(tmp_path / "data")
     done.mkdir(parents=True)
@@ -415,6 +416,19 @@ async def test_a_window_made_anew_keeps_obs_and_the_match(bench, monkeypatch, ag
         assert bench.shown == [True] and bench.steps().count("starting") == 1
     else:  # the game was closed and started again
         await bench.until(lambda: not obs.running)
+
+
+async def test_obs_does_not_join_the_launcher(bench, monkeypatch):
+    """WG32: it had run for 90 s; OBS started, closed with it and was back in 7 s."""
+    monkeypatch.setattr(part, "IN_FRONT_S", 0.3)
+    bench.desktop.show(window(5, title="Quest launcher"))
+    await bench.watch.handle({"do": "watch", "games": GAMES})
+    await bench.until(lambda: bench.watch.state()["game"] == "Made-up Quest")
+    await asyncio.sleep(0.1)
+    del bench.desktop.open[5]
+    bench.desktop.show(window(title="Quest: one"))
+    await bench.step("watching")
+    assert bench.watch.window.handle == 7 and bench.steps().count("starting") == 1
 
 
 async def test_a_launcher_of_the_same_game_is_no_other_game(bench):

@@ -54,6 +54,9 @@ BLACK_S = 3.0
 UNLISTED_S = 10.0
 # OBS is started beside a game only once that has been running for so long.
 UNDER_WAY_S = 90.0
+# And that window has been in front for so long without a break: the launcher of a game
+# lives for as long, and goes when the game itself comes (WG32).
+IN_FRONT_S = 15.0
 # A game that made its window anew (another video mode) has this long to show it: closed
 # and opened again within seconds, OBS may cost the game its speed (WG30, WG31).
 ANEW_S = 8.0
@@ -299,11 +302,18 @@ class Watch:
             await asyncio.sleep(FIND_S)
 
     async def _under_way(self, window: Window) -> bool:
-        """Wait until the game has been running for a while; False when it closed meanwhile."""
+        """Wait until this very window is played in for a while; False when it closed meanwhile."""
         seen_at, told = time.monotonic(), False
+        back_at = seen_at
         while self.desktop.window(window.handle) is not None:
-            running = self.desktop.running_s(window.handle)
-            if max(running or 0.0, time.monotonic() - seen_at) >= UNDER_WAY_S:
+            running, now = self.desktop.running_s(window.handle), time.monotonic()
+            front = self.desktop.front()
+            if front is not None and front.handle != window.handle:
+                if game_name(front, self.games):
+                    return False  # that one is looked at from its own beginning
+                back_at = now
+            under_way = max(running or 0.0, now - seen_at) >= UNDER_WAY_S
+            if under_way and now - back_at >= IN_FRONT_S:
                 return True
             if not told:
                 told = True
