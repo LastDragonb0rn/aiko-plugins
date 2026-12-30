@@ -149,21 +149,6 @@ class Desktop:
         since_1601 = ((began.dwHighDateTime << 32) + began.dwLowDateTime) / 1e7
         return max(0.0, time.time() - (since_1601 - 11_644_473_600))
 
-    def idle_s(self) -> float | None:
-        """How long ago the last key or mouse input was; not what it was, nor where."""
-        if not self.supported:
-            return None
-        ctypes, types = self._ctypes, self._types
-
-        class LastInput(ctypes.Structure):
-            _fields_ = [("cbSize", types.UINT), ("dwTime", types.DWORD)]
-
-        last = LastInput(ctypes.sizeof(LastInput), 0)
-        if not self._user32.GetLastInputInfo(ctypes.byref(last)):
-            return None
-        # Both count milliseconds in 32 bits, and start over every 49 days.
-        return ((self._kernel32.GetTickCount() - last.dwTime) & 0xFFFFFFFF) / 1000
-
     def _process(self, hwnd):
         pid = self._types.DWORD()
         self._user32.GetWindowThreadProcessId(hwnd, self._ctypes.byref(pid))

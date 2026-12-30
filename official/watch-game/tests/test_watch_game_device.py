@@ -289,12 +289,6 @@ class Desktop:
     def running_s(self, _handle):
         return self.age
 
-    # Somebody plays: the last key was just now.
-    idle: float | None = 0.0
-
-    def idle_s(self):
-        return self.idle
-
     def show(self, *windows: Window) -> None:
         self.open |= {w.handle: w for w in windows}
         self.at = windows[-1].handle
@@ -347,8 +341,6 @@ class Bench:
 async def bench(tmp_path, root, monkeypatch):
     monkeypatch.setattr(part, "FIND_S", 0.02)
     monkeypatch.setattr(part, "EVERY_S", 0.03)
-    monkeypatch.setattr(part, "HELD_S", 0.0)
-    monkeypatch.setattr(part, "HAND_EVERY_S", 0.01)
     done = obs_module.folder(tmp_path / "data")
     done.mkdir(parents=True)
     (done / ".complete").write_text("")
@@ -399,30 +391,6 @@ async def test_obs_never_runs_while_a_game_starts(bench, monkeypatch):
     bench.desktop.open.clear()  # closed before it was under way
     await bench.until(lambda: bench.watch.state()["game"] == "")
     assert bench.watch.obs is None and bench.steps().count("starting") == 1
-
-
-async def test_obs_waits_for_the_players_hands_on_the_game(bench, monkeypatch):
-    """WG25: after a click elsewhere the hidden OBS took the front from the game."""
-    monkeypatch.setattr(part, "HELD_S", 0.05)
-    bench.desktop.idle = 3.0  # clicked elsewhere, and then the game came to the front
-    bench.desktop.show(window(title="Quest: one"))
-    await bench.watch.handle({"do": "watch", "games": GAMES})
-    await asyncio.sleep(0.2)
-    assert bench.watch.obs is None
-    bench.desktop.show(window(9, title="Notes", path="C:\\notes.exe", rect=(0, 0, 9, 9)))
-    bench.desktop.idle = 0.0  # keys, but in another window
-    await asyncio.sleep(0.2)
-    assert bench.watch.obs is None
-    bench.desktop.at = 7
-    await bench.step("watching")
-
-
-async def test_a_game_played_with_a_gamepad_is_watched_too(bench, monkeypatch):
-    monkeypatch.setattr(part, "NO_KEYS_S", 0.2)
-    bench.desktop.idle = None
-    bench.desktop.show(window(title="Quest: one"))
-    await bench.watch.handle({"do": "watch", "games": GAMES})
-    await bench.step("watching")
 
 
 async def test_a_game_of_unknown_age_is_waited_for_from_when_it_was_seen(bench, monkeypatch):

@@ -54,14 +54,6 @@ BLACK_S = 3.0
 UNLISTED_S = 10.0
 # OBS is started beside a game only once that has been running for so long.
 UNDER_WAY_S = 90.0
-# And only when the player's last key or click went to the game: it had been in front
-# for `HELD_S`, and the key is no older than `FRESH_S`. Else Windows lets the hidden
-# window of OBS take the front from the game for a tenth of a second.
-HELD_S = 1.0
-FRESH_S = 5.0
-HAND_EVERY_S = 0.1
-# A gamepad is no key to Windows: a game in front for so long without any is played too.
-NO_KEYS_S = 60.0
 BLACK = 6
 # A picture asked for by her own look must come within this.
 LOOK_S = 2.0
@@ -304,32 +296,11 @@ class Watch:
         while self.desktop.window(window.handle) is not None:
             running = self.desktop.running_s(window.handle)
             if max(running or 0.0, time.monotonic() - seen_at) >= UNDER_WAY_S:
-                return await self._in_hand(window)
+                return True
             if not told:
                 told = True
                 await self.say("waiting")  # with the game's name: she sees it soon
             await asyncio.sleep(FIND_S)
-        return False
-
-    async def _in_hand(self, window: Window) -> bool:
-        """Wait until the player's hands are on the game; False when it closed meanwhile.
-
-        Measured on 2026-12-30: after a click elsewhere 15 starts of OBS of 15 took the
-        front from the next window for 60 to 110 ms, and none after a key in it (WG25).
-        """
-        since: float | None = None
-        while self.desktop.window(window.handle) is not None:
-            now, front = time.monotonic(), self.desktop.front()
-            if front is None or front.handle != window.handle:
-                since = None
-            elif since is None:
-                since = now
-            else:
-                idle = self.desktop.idle_s()
-                fresh = idle is not None and idle <= FRESH_S and now - idle >= since + HELD_S
-                if fresh or now - since >= NO_KEYS_S:
-                    return True
-            await asyncio.sleep(HAND_EVERY_S)
         return False
 
     def _about(self, window: Window) -> str:
