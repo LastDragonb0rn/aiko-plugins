@@ -50,15 +50,19 @@ def build(root: Path, *, serial: int) -> dict[str, Any]:
     """The `signed` part of the index."""
     policy = Policy.load(root)
     revoked = sorted(
-        ({"id": r["id"], "version": r["version"], "reason": r["reason"]}
-         for r in load_revocations(root)),
+        (
+            {"id": r["id"], "version": r["version"], "reason": r["reason"]}
+            for r in load_revocations(root)
+        ),
         key=lambda r: (r["id"], r["version"]),
     )
     gone = {(r["id"], r["version"]) for r in revoked}
     plugins = []
     for listing in load(root):
         releases = [
-            _release(v) for v in listing.versions if (listing.id, v["version"]) not in gone
+            _release(v)
+            for v in listing.versions
+            if (listing.id, v["version"]) not in gone
         ]
         if not releases:
             continue
@@ -81,4 +85,12 @@ def build(root: Path, *, serial: int) -> dict[str, Any]:
         if p.get("multiplayer") is True:
             # Friends join from their own Aiko app, with their companions.
             plugins[-1]["multiplayer"] = True
-    return {"schema": INDEX_SCHEMA, "serial": serial, "plugins": plugins, "revoked": revoked}
+        if p.get("wishes"):
+            # The wishes it answers (E40), so she can find it when none fits.
+            plugins[-1]["wishes"] = p["wishes"]
+    return {
+        "schema": INDEX_SCHEMA,
+        "serial": serial,
+        "plugins": plugins,
+        "revoked": revoked,
+    }

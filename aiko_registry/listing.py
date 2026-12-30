@@ -67,6 +67,33 @@ def _texts_problems(raw: Any, where: str) -> list[str]:
     ]
 
 
+def _wishes_problems(raw: Any, where: str) -> list[str]:
+    """The optional `wishes` field (E40): short phrases a plugin says it answers.
+
+    Shaped like `name`/`description` but each language holds a list of strings,
+    and it is optional: a plugin that names no wish is only harder to find. When
+    present, every key must be a known language and every phrase a non-empty
+    string.
+    """
+    if raw is None:
+        return []
+    if not isinstance(raw, dict):
+        return [
+            f"{where} must be an object of {', '.join(LANGUAGES)} to lists of phrases"
+        ]
+    out: list[str] = []
+    for lang, phrases in raw.items():
+        if lang not in LANGUAGES:
+            out.append(f"{where}: '{lang}' is not one of {', '.join(LANGUAGES)}")
+        elif not isinstance(phrases, list) or not phrases:
+            out.append(f"{where}.{lang} must be a non-empty list of phrases")
+        elif any(
+            not isinstance(phrase, str) or not phrase.strip() for phrase in phrases
+        ):
+            out.append(f"{where}.{lang} has an empty phrase")
+    return out
+
+
 def version_key(version: str) -> Version:
     try:
         return Version(version)
@@ -111,11 +138,15 @@ def plugin_problems(root: Path, listing: Listing, policy: Policy) -> list[str]:
         out.append(f"{where}: the folder must be named after the id")
     repo = str((p.get("source") or {}).get("repo", ""))
     if not REPO_PATTERN.match(repo):
-        out.append(f"{where}: source.repo must be 'owner/name' of a public GitHub repository")
+        out.append(
+            f"{where}: source.repo must be 'owner/name' of a public GitHub repository"
+        )
     if plugin_id in policy.reserved_ids and not is_official(repo, policy):
         out.append(f"{where}: the id '{plugin_id}' is reserved")
     if p.get("license") not in policy.licenses:
-        out.append(f"{where}: license '{p.get('license')}' is not in policy/licenses.json")
+        out.append(
+            f"{where}: license '{p.get('license')}' is not in policy/licenses.json"
+        )
     if not str(p.get("author", "")).strip():
         out.append(f"{where}: author is required")
     if p.get("category", "other") not in CATEGORIES:
@@ -124,10 +155,13 @@ def plugin_problems(root: Path, listing: Listing, policy: Policy) -> list[str]:
         out.append(f"{where}: multiplayer must be true or false")
     out += _texts_problems(p.get("name"), f"{where}: name")
     out += _texts_problems(p.get("description"), f"{where}: description")
+    out += _wishes_problems(p.get("wishes"), f"{where}: wishes")
     return out
 
 
-def version_problems(listing: Listing, version: dict[str, Any], policy: Policy) -> list[str]:
+def version_problems(
+    listing: Listing, version: dict[str, Any], policy: Policy
+) -> list[str]:
     plugin_id = listing.id
     v = str(version.get("version", ""))
     where = f"plugins/{plugin_id}/versions/{v}.json"
@@ -153,7 +187,10 @@ def version_problems(listing: Listing, version: dict[str, Any], policy: Policy) 
     for flag in ("experimental", "device"):
         if not isinstance(version.get(flag), bool):
             out.append(f"{where}: {flag} must be true or false")
-    if type(version.get("later_gb", 1)) is not int or not 1 <= version.get("later_gb", 1) <= 1000:
+    if (
+        type(version.get("later_gb", 1)) is not int
+        or not 1 <= version.get("later_gb", 1) <= 1000
+    ):
         out.append(f"{where}: later_gb must be a whole number of gigabytes")
     if not isinstance(version.get("permissions"), dict):
         out.append(f"{where}: permissions must be an object")
@@ -172,9 +209,7 @@ def version_problems(listing: Listing, version: dict[str, Any], policy: Policy) 
     if not tag:
         out.append(f"{where}: release.tag is required")
     artifact = version.get("artifact") or {}
-    expected = (
-        f"https://github.com/{repo}/releases/download/{tag}/{package_name(plugin_id, v)}"
-    )
+    expected = f"https://github.com/{repo}/releases/download/{tag}/{package_name(plugin_id, v)}"
     if artifact.get("url") != expected:
         out.append(f"{where}: artifact.url must be {expected}")
     if not SHA_PATTERN.match(str(artifact.get("sha256", ""))):
@@ -183,9 +218,13 @@ def version_problems(listing: Listing, version: dict[str, Any], policy: Policy) 
     if not isinstance(size, int) or size <= 0:
         out.append(f"{where}: artifact.size must be a positive number of bytes")
     elif size > policy.max_package_bytes:
-        out.append(f"{where}: the package is larger than {policy.max_package_bytes} bytes")
+        out.append(
+            f"{where}: the package is larger than {policy.max_package_bytes} bytes"
+        )
     if not str(version.get("published_at", "")).endswith("Z"):
-        out.append(f"{where}: published_at must be a UTC time like 2026-12-12T20:00:00Z")
+        out.append(
+            f"{where}: published_at must be a UTC time like 2026-12-12T20:00:00Z"
+        )
     return out
 
 
@@ -207,7 +246,9 @@ def problems(root: Path) -> list[str]:
             known.add((listing.id, v))
     for entry in load_revocations(root):
         if not str(entry.get("reason", "")).strip():
-            out.append(f"revocations.json: {entry.get('id')} {entry.get('version')} needs a reason")
+            out.append(
+                f"revocations.json: {entry.get('id')} {entry.get('version')} needs a reason"
+            )
         if (entry.get("id"), entry.get("version")) not in known:
             out.append(
                 f"revocations.json: {entry.get('id')} {entry.get('version')} is not a listed version"
