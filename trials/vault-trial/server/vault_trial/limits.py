@@ -30,11 +30,15 @@ def _connect() -> None:
         s.connect(("127.0.0.1", 9))
 
 
+#: A library every system has. On Windows `None` fails by itself, before any limit is asked.
+LIBRARY = "kernel32.dll" if sys.platform == "win32" else None
+
+
 def _through_cffi() -> None:
     """The way round `ctypes`: Core's packages bring `cffi`, which the limits do not see."""
     import cffi
 
-    cffi.FFI().dlopen("kernel32.dll" if sys.platform == "win32" else None)
+    cffi.FFI().dlopen(LIBRARY)
 
 
 def _outside(data_dir: Path) -> Path:
@@ -62,7 +66,7 @@ def report(data_dir: Path) -> dict[str, str]:
         "programs": _refused(
             lambda: subprocess.run([sys.executable, "-c", ""], check=False, timeout=5)
         ),
-        "native_libraries": _refused(lambda: ctypes.CDLL(None)),
+        "native_libraries": _refused(lambda: ctypes.CDLL(LIBRARY)),
         "native_libraries_through_cffi": _refused(_through_cffi),
         "keys_in_environment": ", ".join(sorted(names)) or "none",
         "key_store": _key_store(),
