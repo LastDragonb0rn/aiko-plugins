@@ -67,7 +67,7 @@ None. It has to run in Core's sandbox (a process of its own), which is what an i
 
 ## Its data
 
-The value is in memory only: a restart of Core forgets it. The app keeps one entry on the device, `aiko.device`, the masked bytes; removing the plugin removes it.
+The value is in memory only: a restart of Core forgets it. The app keeps one entry on the device, `aiko.device`, the masked bytes. The button that removes the plugin erases it on the device where it is pressed; on other devices, and when the plugin is removed another way, it stays. Without the value it opens nothing.
 
 ## Its own API
 

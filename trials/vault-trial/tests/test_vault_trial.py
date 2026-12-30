@@ -180,3 +180,10 @@ def test_it_never_reaches_the_store():
     registry = ROOT.parents[1]
     assert not (registry / "plugins" / "vault-trial").exists()
     assert not (registry / "official" / "vault-trial").exists()
+
+
+def test_the_library_check_names_a_real_library_on_windows():
+    """Seen on Windows, 2026-12-30: `CDLL(None)` failed by itself there and was shown as «allowed»."""
+    source = (ROOT / "server" / "vault_trial" / "limits.py").read_text("utf-8")
+    assert 'LIBRARY = "kernel32.dll" if sys.platform == "win32"' in source
+    assert "CDLL(LIBRARY)" in source and "CDLL(None)" not in source

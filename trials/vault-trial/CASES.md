@@ -5,7 +5,11 @@ does not touch the real vault, its store entries or the devices let into it.
 
 Checked in the cloud on 2026-12-30: VT1-VT5 with a real Core on Linux and the app's own build in
 Chromium 159 (PC and phone size); the page alone in WebKitGTK 2.52 under a `tauri://` address (VT1, VT2, VT4, VT5).
-Not checked yet: Windows, Android, iOS, macOS.
+
+Checked on the home PC on 2026-12-30 with version 0.1.1, on Windows and in the Android emulator (WebView 124):
+VT1-VT4 and VT6 pass; the code mask takes about 150 ms on both; the key store is named `WinVaultKeyring`. In VT5
+the line «native libraries» said «allowed (TypeError)»: a mistake of the check, not of the limits, put right in 0.1.2.
+VT6 did not look into the emulator's own files. Not checked yet: a real phone, iOS, macOS.
 
 | ID | Case | Do | Must happen | Devices | On the real Core |
 |---|---|---|---|---|---|

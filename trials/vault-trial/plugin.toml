@@ -3,7 +3,7 @@
 [plugin]
 id = "vault-trial"
 name = "Vault trial"
-version = "0.1.1"
+version = "0.1.2"
 author = "aiko"
 description = "A trial of sealed messages between a plugin's page and its own process. It keeps nothing: never type a real password into it."
 aiko_api = ">=1.27,<2.0"
