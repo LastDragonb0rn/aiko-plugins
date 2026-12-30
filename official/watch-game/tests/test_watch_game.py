@@ -401,8 +401,8 @@ def _match(place, landing="", squad="", *, ended=1000.0, where="Isle", **fields)
             + [_match(p, "Lake") for p in (15, 14, 18)]
             + [_match(p, "Fort") for p in (8, 9, 7, 8)],
             {"map": "isle"},
-            ["«Mill» on isle goes better: usual place 3 in 3 matches, 9 elsewhere",
-             "«Lake» on isle goes worse: usual place 15 in 3 matches, 7 elsewhere"],
+            ["«Mill» on isle it goes better, usual place 3 in 3 matches, 9 elsewhere",
+             "«Lake» on isle it goes worse, usual place 15 in 3 matches, 7 elsewhere"],
         ),
         # Too few matches, another map, or places next to each other: nothing.
         ([_match(p, "Mill") for p in (1, 1, 1)] + [_match(20, "Lake")] * 6, {"map": "Isle"}, []),
@@ -412,7 +412,7 @@ def _match(place, landing="", squad="", *, ended=1000.0, where="Isle", **fields)
         (
             [_match(3, squad="Cook, Digger")] * 5 + [_match(12, squad="Digger, Fisher")] * 5,
             {"squad": "Cook, Fisher, Singer"},
-            ["With Cook in the squad it goes better: usual place 3 in 5 matches, 12 without"],
+            ["With «Cook» in the squad it goes better: usual place 3 in 5 matches, 12 without"],
         ),
     ],
 )
@@ -425,7 +425,7 @@ async def test_what_earlier_matches_show(made, matches, known, said):
     lines = past("Made-up Quest", known).splitlines()
     assert len(lines) == len(said) and all(s in line for s, line in zip(said, lines, strict=True))
     assert past("Another Game", known) == ""
-    assert "Landing" not in past("Made-up Quest", {**known, "landing": "Fort"})
+    assert "land" not in past("Made-up Quest", {**known, "landing": "Fort"})
     it.watching.keeps = False
     assert past("Made-up Quest", known) == ""
 

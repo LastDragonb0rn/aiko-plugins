@@ -73,7 +73,7 @@ def _landings(matches: Matches, where: str) -> list[str]:
             said.append(
                 (
                     gap,
-                    f"- Landing at «{_text(same[-1], 'landing')}»{where} goes {better}: usual place "
+                    f"- Where to land: at «{_text(same[-1], 'landing')}»{where} it goes {better}, usual place "
                     f"{_usual(here)} in {len(here)} matches, {_usual(others)} elsewhere.",
                 )
             )
@@ -94,7 +94,7 @@ def _characters(matches: Matches, squad: str) -> list[str]:
             continue
         if _usual(others) - _usual(here) >= APART:
             said.append(
-                f"- With {name} in the squad it goes better: usual place {_usual(here)} "
+                f"- With «{name}» in the squad it goes better: usual place {_usual(here)} "
                 f"in {len(here)} matches, {_usual(others)} without."
             )
     return said
