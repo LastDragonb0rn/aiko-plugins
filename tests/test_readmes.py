@@ -18,6 +18,8 @@ from aiko_registry.pack import collect
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGINS = sorted(p.parent for p in (ROOT / "official").glob("*/plugin.toml"))
+# Trials are never released, but open source is read all the same.
+EXPLAINED = PLUGINS + sorted(p.parent for p in (ROOT / "trials").glob("*/plugin.toml"))
 HEADINGS = [
     "## What it does",
     "## How it works",
@@ -88,7 +90,7 @@ def requests(plugin: Path) -> set[str]:
 
 def readme(plugin: Path) -> str:
     path = plugin / "README.md"
-    assert path.is_file(), f"official/{plugin.name} has no README.md: say how it works before it is released"
+    assert path.is_file(), f"{plugin.parent.name}/{plugin.name} has no README.md: say how it works before it is released"
     return path.read_text("utf-8")
 
 
@@ -97,7 +99,7 @@ def named(text: str) -> set[str]:
     return {re.split(r"[(\s=]", code)[0] for code in re.findall(r"`([^`\n]+)`", text)}
 
 
-@pytest.mark.parametrize("plugin", PLUGINS, ids=lambda p: p.name)
+@pytest.mark.parametrize("plugin", EXPLAINED, ids=lambda p: p.name)
 class TestReadme:
     def test_it_has_every_part_and_a_diagram(self, plugin):
         text = readme(plugin)
@@ -126,7 +128,7 @@ class TestReadme:
         assert (asked | kept) - named(text) - set(re.findall(r'"([^"\n]+)"', text)) == set()
 
 
-@pytest.mark.parametrize("plugin", PLUGINS, ids=lambda p: p.name)
+@pytest.mark.parametrize("plugin", EXPLAINED, ids=lambda p: p.name)
 def test_its_links_lead_somewhere(plugin):
     """Files beside it, and files of this repository by their full address."""
     targets = re.findall(r"\]\(([^)#\s]+)\)", readme(plugin))

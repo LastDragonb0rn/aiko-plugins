@@ -124,25 +124,34 @@ def test_every_official_listing_speaks_spanish_and_japanese():
 def test_wishes_are_optional_but_checked_when_present(registry):
     # A plugin may name the wishes it answers (E40); none is fine.
     write(
-        registry / "plugins/vault/plugin.json",
+        registry / "plugins/password-box/plugin.json",
         plugin_file(
-            "vault", wishes={"en": ["keep my passwords"], "ru": ["хранить пароли"]}
+            "password-box", wishes={"en": ["keep my passwords"], "ru": ["хранить пароли"]}
         ),
     )
     write(
-        registry / "plugins/vault/versions/1.0.0.json", version_file("vault", "1.0.0")
+        registry / "plugins/password-box/versions/1.0.0.json", version_file("password-box", "1.0.0")
     )
     assert problems(registry) == []
 
     # A phrase that is empty, or a language that is not ours, is a problem.
     write(
-        registry / "plugins/vault/plugin.json",
-        plugin_file("vault", wishes={"en": [""]}),
+        registry / "plugins/password-box/plugin.json",
+        plugin_file("password-box", wishes={"en": [""]}),
     )
     assert any("wishes.en has an empty phrase" in p for p in problems(registry))
 
     write(
-        registry / "plugins/vault/plugin.json",
-        plugin_file("vault", wishes={"fr": ["x"]}),
+        registry / "plugins/password-box/plugin.json",
+        plugin_file("password-box", wishes={"fr": ["x"]}),
     )
     assert any("wishes: 'fr' is not one of" in p for p in problems(registry))
+
+
+def test_the_vault_can_only_come_from_us(registry):
+    """aisuka E41: a look-alike must not take the id that will hold people's passwords."""
+    write(registry / "plugins/vault/plugin.json", plugin_file("vault"))
+    write(
+        registry / "plugins/vault/versions/1.0.0.json", version_file("vault", "1.0.0")
+    )
+    assert any("'vault' is reserved" in p for p in problems(registry))
