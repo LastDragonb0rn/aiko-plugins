@@ -13,6 +13,7 @@ import importlib
 import json
 import re
 import sys
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -253,7 +254,8 @@ async def test_it_starts_with_a_game_only_when_chosen_and_not_after_enough(made)
     # Another window for a moment, or no game told of while the picture changes, is not
     # leaving it: on 2026-12-29 OBS was back 3 s after «stop watching» (WG22).
     now = [0.0]
-    it.watching._clock = lambda: now[0]
+    began = time.time()
+    it.watching._clock, it.watching._wall = lambda: now[0], lambda: began + now[0]
     for now[0], playing in ((1, None), (4, GAMES[0]), (7, None), (300, None), (303, GAMES[0])):
         it.screen.playing = playing
         await it.watching.tick()
@@ -262,6 +264,32 @@ async def test_it_starts_with_a_game_only_when_chosen_and_not_after_enough(made)
         it.screen.playing = playing
         await it.watching.tick()
     assert it.watching.step == "watching"
+
+
+async def test_obs_does_not_come_back_by_itself_in_the_same_minutes(made):
+    """WG30: closed by an update, it was back 14 s later, and the game fell to 30 frames."""
+    it = made({"step": "watching", "game": "Made-up Quest"})
+    await it.pc.says(step="off")
+    await it.watching.call({"op": "set", "setting": "auto", "value": True})
+    it.screen.playing = GAMES[0]
+    await it.watching.tick()
+    assert it.watching.step == "watching"
+    # The plugin again, after its update: another object, the same folder.
+    began = time.time()
+    now = [14.0]
+    again = plugin.GameWatching(it.ctx, wall=lambda: began + now[0])
+    again.step = "off"
+    before = len(it.pc.got)
+    await again.tick()
+    assert len(it.pc.got) == before
+    now[0] = plugin.REST_S + 5
+    await again.tick()
+    assert it.pc.got[-1]["do"] == "watch"
+    # Asked for, it comes at once.
+    now[0] = 14.0
+    before = len(it.pc.got)
+    await again.start()
+    assert len(it.pc.got) == before + 1
 
 
 async def test_a_game_that_has_only_just_started_is_not_started_again(made):
