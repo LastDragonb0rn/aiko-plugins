@@ -1,0 +1,23 @@
+{
+  "schema": "aiko.registry.version/1",
+  "id": "apex-pack",
+  "version": "1.2.1",
+  "published_at": "2026-12-30T07:09:00Z",
+  "review": "reviewed",
+  "release": {
+    "repo": "LastDragonb0rn/aiko-plugins",
+    "tag": "apex-pack-v1.2.1",
+    "commit": "1e48107ae3dd29924533cfea39d7ddf5e915e3a8"
+  },
+  "artifact": {
+    "url": "https://github.com/LastDragonb0rn/aiko-plugins/releases/download/apex-pack-v1.2.1/apex-pack-1.2.1.aiko",
+    "sha256": "5f210dbba6c846ab3641f38c67a7c35c2c840b4276c4c63f74941eb997940887",
+    "size": 5210
+  },
+  "aiko_api": ">=1.33,<2.0",
+  "kind": "declarative",
+  "experimental": true,
+  "device": false,
+  "permissions": {},
+  "findings": []
+}
