@@ -60,11 +60,13 @@ shown at least twice, and offers one plan when a match begins. `# Start` needs
 names, from what she saw, and Watches you play keeps it in the journal of matches.
 A thing she did not see stays empty, so name only what the screen shows at some
 moment, and say under `# Screen` where. The page shows these names in the person's
-language: map, mode, character, squad, place, kills, damage, landing, cause, habit.
+language: map, mode, character, squad, place, kills, damage,
+own_kills, own_damage, landing, cause, habit.
 Any other name is shown as you wrote it. Kills and damage are those of the squad
-together: a page of results names the players, and nobody can tell whose is whose.
-Aiko fills in seven of them herself, from what stood on the screen: map, mode, squad,
-place, kills, damage, landing. For the others say what to look for in the course.
+together. `own_kills` and `own_damage` are the player's alone: Aiko finds them on the
+page of results by the nickname on the player's card in her app (People, Accounts), and
+leaves them empty without it. She fills in nine of these herself, from what stood on the
+screen: map, mode, squad, place, kills, damage, own_kills, own_damage, landing. For the others say what to look for in the course.
 
 `# Characters` needs 1.33 too. It is never sent to a model: by it Aiko tells a character
 from a player's nickname, and drops the nickname. Without it she keeps every name she read.

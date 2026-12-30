@@ -407,12 +407,46 @@ def _ask_to_close(process: subprocess.Popen) -> None:
     if sys.platform != "win32":
         process.terminate()
         return
+    # `taskkill` asked a small helper window of OBS in 10 closes of 14, and OBS was
+    # ended by force 6 s later (2026-12-30).
+    if _ask_the_main_window(process.pid):
+        return
     subprocess.run(
         ["taskkill", "/PID", str(process.pid)],
         capture_output=True,
         check=False,
         creationflags=subprocess.CREATE_NO_WINDOW,
     )
+
+
+def _ask_the_main_window(pid: int) -> bool:
+    """Ask OBS's own window to close, by its title; False when it has none."""
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32")
+    visit = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    user32.EnumWindows.argtypes = [visit, wintypes.LPARAM]
+    user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.c_void_p]
+    user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    user32.PostMessageW.argtypes = [
+        wintypes.HWND,
+        wintypes.UINT,
+        wintypes.WPARAM,
+        wintypes.LPARAM,
+    ]
+    asked = []
+
+    def see(hwnd, _more) -> bool:
+        owner, title = wintypes.DWORD(), ctypes.create_unicode_buffer(64)
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+        if owner.value == pid and user32.GetWindowTextW(hwnd, title, len(title)):
+            if title.value.startswith("OBS ") and user32.PostMessageW(hwnd, 0x0010, 0, 0):
+                asked.append(hwnd)  # WM_CLOSE
+        return True
+
+    user32.EnumWindows(visit(see), 0)
+    return bool(asked)
 
 
 # Kept open for as long as this process lives: Windows closes OBS with it.

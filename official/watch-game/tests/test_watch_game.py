@@ -254,6 +254,13 @@ async def test_it_starts_with_a_game_only_when_chosen_and_not_after_enough(made)
     assert it.watching.step == "watching"
 
 
+async def test_a_game_that_has_only_just_started_is_not_started_again(made):
+    it = made({"step": "waiting", "game": "Made-up Quest"})
+    answer = await use(it, "get_ready_to_play", game="Made-up Quest")
+    assert answer["ready"] and "open_on_pc" not in answer["note"]
+    assert "Do not start it again" in answer["note"]
+
+
 async def test_what_was_known_before_is_not_taken_for_an_answer(made):
     """2026-12-29: «watching» came 4 ms after the question, seconds before there was a picture."""
     it = made({"step": "starting"}, {"step": "watching", "game": "Hades"})
