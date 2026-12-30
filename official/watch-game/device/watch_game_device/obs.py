@@ -64,13 +64,6 @@ DOOR = Path(__file__).with_name("door.lua")
 Say = Callable[[str, float | None], None]
 
 
-# A program may take the front for some seconds after it was created, and the hidden
-# window of OBS did: the game heard that it was left, and was back 0.1 s later. Created
-# asleep and woken after this long it never did (20 starts of 20, 2026-12-30, WG25).
-ASLEEP_S = 8.0
-CREATE_SUSPENDED = 0x4
-
-
 class ObsError(Exception):
     """What went wrong, as a code for the page: `disk`, `download`, `changed`,
     `start`, `lost`, `no_window`."""
@@ -233,7 +226,6 @@ class Obs:
         self._asked = 0
         self._turn = asyncio.Lock()
         self._kind = ""
-        self._asleep = False
 
     @property
     def running(self) -> bool:
@@ -265,19 +257,11 @@ class Obs:
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
-                creationflags=CREATE_SUSPENDED if sys.platform == "win32" else 0,
             )
         except OSError as e:
             await self.close()
             raise ObsError("start", str(e)) from e
         _leave_with_us(self._process)
-        if sys.platform == "win32":
-            self._asleep = True
-            await asyncio.sleep(ASLEEP_S)
-            if not _wake(self._process):
-                await self.close()
-                raise ObsError("start", "it could not be woken")
-            self._asleep = False
         try:
             async with asyncio.timeout(START_S):
                 while not called.is_set():
@@ -396,10 +380,7 @@ class Obs:
         process = self._process
         if process is None or process.poll() is not None:
             return
-        if self._asleep:  # it hears nothing, and has nothing to put away
-            process.kill()
-        else:
-            await asyncio.to_thread(_ask_to_close, process)
+        await asyncio.to_thread(_ask_to_close, process)
         try:
             await asyncio.to_thread(process.wait, CLOSE_S)
         except subprocess.TimeoutExpired:
@@ -420,16 +401,6 @@ def _front() -> int:
 
 def _plain(text: str) -> str:
     return text.replace("#3A", ":").replace("#22", "#")
-
-
-def _wake(process: subprocess.Popen) -> bool:
-    """Let a program run that was created asleep."""
-    import ctypes
-    from ctypes import wintypes
-
-    ntdll = ctypes.WinDLL("ntdll")
-    ntdll.NtResumeProcess.argtypes = [wintypes.HANDLE]
-    return ntdll.NtResumeProcess(int(process._handle)) >= 0  # type: ignore[attr-defined]
 
 
 def _ask_to_close(process: subprocess.Popen) -> None:

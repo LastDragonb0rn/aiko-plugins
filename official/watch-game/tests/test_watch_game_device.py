@@ -13,14 +13,12 @@ import base64
 import hashlib
 import io
 import json
-import subprocess
 import sys
 import threading
 import zipfile
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -245,45 +243,6 @@ async def test_it_starts_answers_and_closes(root):
     assert process.poll() is not None and not obs.running
     with pytest.raises(ObsError):
         await obs.picture(640)
-
-
-async def test_it_is_created_asleep_and_woken_later(root, monkeypatch):
-    """WG25: a new program may take the front from the game for some seconds."""
-    order, popen = [], subprocess.Popen
-
-    def created(*args, creationflags=0, **more):
-        order.append(("created", creationflags))
-        return popen(*args, **more)
-
-    def wake(_process):
-        order.append("woken")
-        return True
-
-    fake = SimpleNamespace(platform="win32", executable=sys.executable)
-    monkeypatch.setattr(obs_module, "sys", fake)
-    monkeypatch.setattr(obs_module, "_front", lambda: 0)
-    monkeypatch.setattr(obs_module, "_leave_with_us", lambda _process: None)
-    monkeypatch.setattr(obs_module, "_wake", wake)
-    monkeypatch.setattr(obs_module, "ASLEEP_S", 0.05)
-    monkeypatch.setattr(obs_module, "_ask_to_close", lambda process: process.terminate())
-    monkeypatch.setattr(obs_module.subprocess, "Popen", created)
-    obs = Obs(root, command=fake_command)
-    await obs.start()
-    assert order == [("created", obs_module.CREATE_SUSPENDED), "woken"]
-    await obs.close()
-    # Stopped while it sleeps: it cannot answer an ask, so it is ended at once.
-    monkeypatch.setattr(obs_module, "ASLEEP_S", 30.0)
-    monkeypatch.setattr(obs_module, "_ask_to_close", lambda _process: pytest.fail("asked"))
-    obs = Obs(root, command=fake_command)
-    starting = asyncio.create_task(obs.start())
-    async with asyncio.timeout(5):
-        while not obs._asleep:
-            await asyncio.sleep(0.01)
-    process = obs._process
-    starting.cancel()
-    await asyncio.gather(starting, return_exceptions=True)
-    await obs.close()
-    assert process.poll() is not None and order.count("woken") == 1
 
 
 async def test_another_program_on_this_pc_is_not_let_in(root):
