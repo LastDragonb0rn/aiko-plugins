@@ -45,6 +45,8 @@ def test_a_sealed_talk_with_a_process_of_its_own(running, pages, loop, tmp_path,
         "aiko_files": "refused",
         "programs": "refused",
         "native_libraries": "refused",
+        # Not what we want (aisuka's sandbox case): when Core closes it, this turns to "refused".
+        "native_libraries_through_cffi": "allowed",
         "keys_in_environment": "none",
     }
 
