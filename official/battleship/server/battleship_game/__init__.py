@@ -147,18 +147,19 @@ class Battleship(TableGame):
         if b is None:
             return "No game of Battleship is going on."
         side = b.side_of(seat)
-        names = {
-            s.id: ("you" if s.id == seat else s.name or "the owner")
-            for s in self.table.seats
-        }
-        if side < 0:
+        playing = side >= 0
+        # Third person throughout, and first person ("My fleet", "I am ahead", "me") for
+        # her own side — never "your"/"this side", which the model, speaking to the person,
+        # read as the person's and so swapped the counts (D180).
+        names = {s.id: (s.name or "the owner") for s in self.table.seats}
+        if not playing:
             sides = [
                 " and ".join(names.get(x, x) for x in members) for members in b.sides
             ]
             side, own, other = 0, f"{sides[0]}'s fleet", f"{sides[1]}'s fleet"
         else:
             other_names = " and ".join(names.get(x, x) for x in b.sides[1 - side])
-            own, other = "Your side's fleet", f"{other_names}'s fleet"
+            own, other = "My fleet", f"{other_names}'s fleet"
 
         def line(label: str, st: dict) -> str:
             text = (
@@ -190,10 +191,11 @@ class Battleship(TableGame):
                 if lead <= -0.1
                 else "about even"
             )
-            parts.append(f"This side is {word}.")
+            parts.append(f"I am {word}." if playing else f"This side is {word}.")
             shooter = b.waiting()
             if shooter:
-                parts.append(f"Next to fire: {names.get(shooter[0], shooter[0])}.")
+                who = "me" if playing and shooter[0] == seat else names.get(shooter[0], shooter[0])
+                parts.append(f"Next to fire: {who}.")
         return " ".join(parts)
 
     def tell(self, text: str, speak: bool) -> None:
@@ -211,26 +213,26 @@ class Battleship(TableGame):
             return [], False
         self.told = key
         her_side = b.side_of(HER)
-        names = {s.id: ("you" if s.id == HER else s.name) for s in self.table.seats}
+        names = {s.id: ("I" if s.id == HER else s.name) for s in self.table.seats}
         last = b.last
         lines: list[str] = []
         big = False
         if last["result"] == "sunk":
             if last["side"] == her_side:
                 lines.append(
-                    f"{names.get(last['seat'], 'your side').capitalize()} sank a ship of the other side."
+                    f"{names.get(last['seat'], 'my side').capitalize()} sank a ship of the other side."
                 )
             elif her_side >= 0:
                 lines.append(
-                    f"{names.get(last['seat'], 'they')} sank one of your ships."
+                    f"{names.get(last['seat'], 'they')} sank one of my ships."
                 )
             big = True
         if b.over:
             won = b.winner == her_side
             lines.append(
-                "The game is over: your side won."
+                "The game is over: I won."
                 if won
-                else "The game is over: your side lost."
+                else "The game is over: I lost."
             )
             big = True
         return lines, big

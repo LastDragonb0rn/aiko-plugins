@@ -264,16 +264,17 @@ def test_she_knows_how_the_battle_stands_in_every_line_and_when_asked():
         owner_sea.shots |= set(four) | set(one)
         text = game.situation("her")
         assert "Nazar's fleet: 8 of 10 ships afloat, 15 of 20 decks not hit." in text
-        assert (
-            "Your side's fleet: 10 of 10 ships afloat, 20 of 20 decks not hit." in text
-        )
-        assert "This side is ahead." in text
+        assert "My fleet: 10 of 10 ships afloat, 20 of 20 decks not hit." in text
+        assert "I am ahead." in text
+        # Her own side is first person, never "your"/"this side" — the model read those as
+        # the person's and swapped the counts (D180).
+        assert "your" not in text.lower() and "this side" not in text.lower()
         assert b.lead(her) == 0.25 and game.view({"owner"})["lead"][her] == 0.25
         game.tell("At the Battleship table: You fired at А1.", False)
         await game.settled()
         assert (
             told
-            and "Now: Your side's fleet" in told[-1]
+            and "Now: My fleet" in told[-1]
             and "Nazar's fleet: 8 of 10" in told[-1]
         )
 
