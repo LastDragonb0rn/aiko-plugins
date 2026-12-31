@@ -559,6 +559,18 @@ async def test_her_answer_goes_by_what_was_counted(made):
     assert "- Isle: usual place 4 in 3 matches." in told["counted"]["Made-up Quest"]
 
 
+async def test_the_journal_is_read_page_by_page(made):
+    """WG36: a wide window asks for as many matches as it holds."""
+    it = made()
+    for place in range(1, 6):
+        it.watching.on_match(_match(str(place)))
+    pages = [
+        [m["id"] for m in (await it.watching.call({"op": "matches", "most": 2, "skip": skip}))["matches"]]
+        for skip in (0, 2, 4, 6)
+    ]
+    assert pages == [[5, 4], [3, 2], [1], []]
+
+
 async def test_a_broken_journal_is_set_aside(made):
     it = made()
     it.watching.on_match(FIFTH)

@@ -271,15 +271,22 @@ class GameWatching:
             return
         self._ctx.log.info(f"Watch game: a word about the evening -> {'told' if told else 'not told'}")
 
-    def matches(self, game: str = "", most: int = MATCHES_SHOWN) -> dict[str, Any]:
-        """The journal for the page: the games there are, and one's last matches."""
+    def matches(self, game: str = "", most: int = MATCHES_SHOWN, skip: int = 0) -> dict[str, Any]:
+        """The journal for the page: the games there are, and some of one's matches, newest first."""
         games = self.journal.games()
         shown = game if game in games else next(iter(games), "")
         return {
             "games": [{"name": name, "matches": n} for name, n in games.items()],
             "game": shown,
-            "matches": self.journal.last(shown, most) if shown else [],
+            "matches": self.journal.last(shown, most, skip) if shown else [],
         }
+
+    def _asked_matches(self, request: dict[str, Any]) -> dict[str, Any]:
+        return self.matches(
+            str(request.get("game") or ""),
+            int(request.get("most") or MATCHES_SHOWN),
+            int(request.get("skip") or 0),
+        )
 
     # ---- the PC with the game ---------------------------------------------------------
 
@@ -480,13 +487,13 @@ class GameWatching:
         elif op == "peek":
             return {**self.view(), "picture": await self.peek()}
         elif op == "matches":
-            return self.matches(str(request.get("game") or ""), int(request.get("most") or MATCHES_SHOWN))
+            return self._asked_matches(request)
         elif op == "forget_match":
             try:
                 self.journal.forget(int(request["id"]))
             except ValueError:
                 pass  # two pages open: it is gone already, as wished
-            return self.matches(str(request.get("game") or ""), int(request.get("most") or MATCHES_SHOWN))
+            return self._asked_matches(request)
         elif op == "forget_game":
             self.journal.forget_game(str(request["game"]))
             return self.matches()
