@@ -4,8 +4,8 @@ This part runs in Core. The other one (`device/`) runs on the PC with the
 game: it keeps a copy of OBS of its own, finds the game's window and tells
 when something has happened in it. Here:
 
-- "let's play" (`get_ready_to_play`) starts it all, for any game, and "that's
-  enough" stops it;
+- "let's play" (`get_ready_to_play`) starts it all, for any game, and "stop
+  watching" stops it;
 - a moment goes to `ctx.watch`: Core decides whether it is worth a word;
 - the page: one button to set it up, what she sees now, how often she speaks.
   She changes these herself when asked (`change_game_watching`), with the
@@ -618,8 +618,9 @@ def register(ctx: PluginContext) -> None:
     async def stop_watching_play(params):
         """Stop watching the user play and close OBS.
 
-        Call it for "enough", "stop watching my game", «перестань смотреть», «не
-        смотри», «хватит смотреть»: to say that you stop does not stop anything.
+        Call it only for words about watching: "stop watching my game", «перестань смотреть», «не
+        смотри», «хватит смотреть»: to say that you stop does not stop anything. A
+        bare «хватит», «стоп» or "enough" is about your talking, not about this.
         """
         if not is_owner(params):
             await params.result_callback({"error": "only your owner can stop this"})

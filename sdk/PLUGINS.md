@@ -74,6 +74,13 @@ map = [0.026, 0.046, 0.152, 0.269]  # the map's frame: left, top, right, bottom,
 player = [0.0885, 0.1574]           # where the line starts, in parts of a 16:9 picture
 line = "orange"
 frame = "white"                     # without this frame there is no map on the screen
+north = "top"                       # SDK 1.38: the map does not turn with the player
+
+[game.numbers.timer]                # optional (SDK 1.38); so are `closing` and `heading`
+box = [0.0771, 0.2907, 0.1323, 0.3194]  # where it stands: left, top, right, bottom
+count = 4                           # how many digits it always has; 0 = any
+[game.numbers.timer.digits]
+0 = "20 000000000007fe01fff8..."     # a sample of each digit: its width, then its rows
 ```
 
 **Game pack.** A plugin with a `[game]` table brings `game.md`, a text about one
@@ -85,7 +92,11 @@ is` for each thing), 1,500 more. Most packs need no code: `kind = "declarative"`
 used fails the plugin with the reason on its card. Some games draw a line on the small map from
 the player to the next safe area, and only while the player is outside it:
 `[game.next_area]` says where, and Core finds it by its pixels
-(`companion/vision/pointer.py`), since a model mostly does not see it. The manual, written for people
+(`companion/vision/pointer.py`), since a model mostly does not see it. With `north` she
+also says which way of the compass the area lies. `[game.numbers]` lets Core read three numbers by
+their pixels (`companion/vision/digits.py`): `timer`, until the next area starts to close, `closing`,
+what is there while it closes, and `heading`, the degrees the player looks to. Then she speaks of the
+area in time and never while it closes, and says «ahead», «right», «behind» or «left». The manual, written for people
 who do not program, is `docs/GAME_PACKS.md` of the aiko-plugins repository.
 
 **Who runs in the sandbox.** The store's reviewed plugins and packages signed by a trusted key

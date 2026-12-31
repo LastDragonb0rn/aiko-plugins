@@ -611,3 +611,9 @@ async def test_she_says_obs_is_off_only_once_the_pc_says_so(made, monkeypatch):
 
     monkeypatch.setattr(it.watching._ctx.device, "send", deaf)
     assert "not known" in (await use(it, "stop_watching_play"))["obs"]
+
+
+def test_a_bare_enough_is_not_offered_as_the_word_that_stops_it(made):
+    """WG34: the tool's own text had asked to be called for it."""
+    tool = next(t for t in made().ctx.tools if t.__name__ == "stop_watching_play")
+    assert 'for "enough"' not in tool.__doc__ and "bare" in tool.__doc__
