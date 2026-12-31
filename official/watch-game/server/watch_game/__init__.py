@@ -576,8 +576,8 @@ def register(ctx: PluginContext) -> None:
         elif step == "waiting" and watching.game:
             answer = {
                 "ready": True,
-                "note": f"{watching.game} has only just started: you see it in about a minute, "
-                "so that nothing slows its start. Do not start it again.",
+                "note": f"you will see {watching.game} soon, within a minute or so at the most: "
+                "say just that. Do not start it again.",
             }
         elif step == "waiting":
             answer = {
