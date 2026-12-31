@@ -50,6 +50,14 @@ All in parts of a full 16:9 screenshot: 0 is left or top, 1 is right or bottom. 
 `north` she says on which side of the compass the next area lies. Leave the table out
 when your game has no such line.
 
+Three numbers can be read by their pixels too, which is faster and surer than her eyes
+(Aiko 1.38): `[game.numbers.timer]`, the time until the next area starts to close,
+`[game.numbers.closing]`, the time shown while it closes, and `[game.numbers.heading]`, the
+degrees the player looks to. Each has a `box` (left, top, right, bottom), `count` when it
+always has the same number of digits, and `digits`: a sample of each digit from 0 to 9, its
+width and then its rows of 20 bits, five hex signs a row, 1 for a white pixel at 1920x1080.
+[Apex Legends](../official/apex-pack/plugin.toml) has all three.
+
 ## 2. game.md
 
 Up to seven parts, each under its own heading, in English (she speaks your
