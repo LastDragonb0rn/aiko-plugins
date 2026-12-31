@@ -285,19 +285,21 @@ def test_every_line_she_hears_carries_the_real_race():
     g = game.game
     mine = g.side_of("her")
     text = game.situation("her")
-    assert f"Your side (you and Nazar): {g.pos.off[mine]} of 15 checkers borne off" in text
+    assert f"My side (I and Nazar): {g.pos.off[mine]} of 15 checkers borne off" in text
     assert f"Pasha's side: {g.pos.off[1 - mine]} of 15 checkers borne off" in text
     assert f"{_pips(g, mine)} pips left to go" in text and f"{_pips(g, 1 - mine)} pips left to go" in text
     gap = _pips(g, 1 - mine) - _pips(g, mine)
     if gap:
-        leader = "Your side" if gap > 0 else "Pasha's side"
+        leader = "My side" if gap > 0 else "Pasha's side"
         assert f"{leader} is ahead in the race by {abs(gap)} pip" in text
     else:
         assert "The race is even." in text
-    who = {"her": "you", "owner": "Nazar", "guest:a1": "Pasha"}[g.player()]
+    who = {"her": "I", "owner": "Nazar", "guest:a1": "Pasha"}[g.player()]
     assert f"Next to move: {who}, with {g.rolled[0]}-{g.rolled[1]} rolled." in text
+    # Her own side is first person, never "you"/"your" (aisuka D180, BG17).
+    assert "you" not in text.lower() and "your" not in text.lower()
     lines = [t for t in ctx.told if t.startswith(("At the nardy table", "A game of nardy starts"))]
-    assert lines and all(" Now: Your side (you and Nazar): " in t for t in lines)
+    assert lines and all(" Now: My side (I and Nazar): " in t for t in lines)
 
 
 def test_the_situation_is_told_from_each_players_side():
@@ -307,9 +309,9 @@ def test_the_situation_is_told_from_each_players_side():
     pasha = g.side_of("guest:a1")
     for_owner = game.situation("owner")
     for_pasha = game.situation("guest:a1")
-    assert "Your side (you and Aiko):" in for_owner and "Pasha's side:" in for_owner
-    assert f"Your side: {g.pos.off[pasha]} of 15" in for_pasha and "Nazar and Aiko's side:" in for_pasha
-    assert "you and" not in for_pasha
+    assert "My side (I and Aiko):" in for_owner and "Pasha's side:" in for_owner
+    assert f"My side: {g.pos.off[pasha]} of 15" in for_pasha and "Nazar and Aiko's side:" in for_pasha
+    assert "I and" not in for_pasha
 
 
 def test_the_end_of_the_game_names_the_winner_and_a_mars():
@@ -317,7 +319,7 @@ def test_the_end_of_the_game_names_the_winner_and_a_mars():
     g = game.game
     g.winner, g.mars = g.side_of("guest:a1"), True
     g.pos.off[g.winner] = 15
-    assert "The game is over: your side won with a «марс»" in game.situation("guest:a1")
+    assert "The game is over: my side won with a «марс»" in game.situation("guest:a1")
     assert "The game is over: Pasha's side won with a «марс»" in game.situation("her")
 
 

@@ -238,7 +238,7 @@ def test_she_hears_who_does_what_next():  # case CD19
     e = room.engine = _last_beat()
     room.on = True
     room.table.seats = [Seat("owner", "NZ", "person", "owner"), Seat("her", "Aiko", "companion", "owner")]
-    assert room.next_step("her") == "Next to move: You, to beat the seven of spades or take the cards."
+    assert room.next_step("her") == "Next to move: I, to beat the seven of spades or take the cards."
     e.player("owner").hand += ["8h"]
     e.act("her", "defend", "8s", 1)
     assert room.next_step("her") == (
@@ -246,7 +246,7 @@ def test_she_hears_who_does_what_next():  # case CD19
     )
     e.act("owner", "pass")
     assert room.next_step("her") == (
-        "No card is on the table. Next to move: You, with a new attack; it is your own turn, not theirs."
+        "No card is on the table. Next to move: I, with a new attack; it is my own turn, not theirs."
     )
     assert room.next_step("owner") == (
         "No card is on the table. Next to move: Aiko, with a new attack; they have not put a card down yet."
@@ -259,8 +259,8 @@ def test_she_hears_who_does_what_next():  # case CD19
 @pytest.mark.parametrize(
     ("durak", "end"),
     [
-        ("owner", "you won, you got rid of your cards; NZ lost and is the durak (the fool)."),
-        ("her", "you lost and are the durak (the fool)."),
+        ("owner", "I won, I got rid of my cards; NZ lost and is the durak (the fool)."),
+        ("her", "I lost and am the durak (the fool)."),
         ("", "a draw, nobody is the durak."),
     ],
 )
@@ -476,13 +476,16 @@ def test_poker_every_line_she_hears_carries_the_real_chips():
     e = room.engine
     text = room.situation("her")
     stacks = {p.seat: p.stack for p in e.players}
-    assert text.startswith(f"Chips (not counting the pot): you {stacks['her']}")
+    assert text.startswith(f"Chips (not counting the pot): I {stacks['her']}")
     assert f"Назар {stacks['owner']}" in text and f"Паша {stacks['guest:a1']}" in text
+    # Her own side is first person, never "you"/"your" — the model read those as the
+    # person's and swapped the counts (aisuka D180, CD20).
+    assert "you" not in text.lower() and "your" not in text.lower()
     if e.in_progress:
         assert f"the pot is {e.pot()} chip" in text and f"Hand {e.hand_no}, {e.street}" in text
     _no_card_in_any_hand(text, [p.cards for p in e.players])
     lines = [t for t in ctx.told if t.startswith(("At the poker table", "A game of poker starts"))]
-    assert lines and all(" Now: Chips (not counting the pot): you " in t for t in lines)
+    assert lines and all(" Now: Chips (not counting the pot): I " in t for t in lines)
     for t in lines:
         _no_card_in_any_hand(t.split(" Now: ")[1], [p.cards for p in e.players])
 
@@ -490,9 +493,9 @@ def test_poker_every_line_she_hears_carries_the_real_chips():
 def test_poker_situation_is_told_from_each_players_side_and_hides_every_hand():
     room = _seated("poker", None, 12)
     e = room.engine
-    for seat, first in (("owner", "Chips (not counting the pot): you "), ("guest:a1", "Chips (not counting the pot): you "), ("her", "Chips (not counting the pot): you ")):
+    for seat in ("owner", "guest:a1", "her"):
         text = room.situation(seat)
-        assert text.startswith(first + str(e.player(seat).stack))
+        assert text.startswith("Chips (not counting the pot): I " + str(e.player(seat).stack))
         _no_card_in_any_hand(text, [p.cards for p in e.players])
     assert "Айко" in room.situation("owner") and "Назар" in room.situation("guest:a1")
     assert "Next to act: " in room.situation("owner")
@@ -503,11 +506,11 @@ def test_poker_says_who_leads_and_who_won():
     e = room.engine
     e.player("guest:a1").stack += 500
     assert "Most chips: Паша." in room.situation("her")
-    assert "Most chips: you." in room.situation("guest:a1")
+    assert "Most chips: I." in room.situation("guest:a1")
     for p in e.players:
         p.stack, p.cards, p.folded = (3000 if p.seat == "her" else 0), [], False
     e.street = "showdown"
-    assert "The game is over: you won every chip." in room.situation("her")
+    assert "The game is over: I won every chip." in room.situation("her")
     assert "The game is over: Айко won every chip." in room.situation("owner")
 
 
@@ -518,13 +521,15 @@ def test_durak_every_line_she_hears_carries_the_real_table():
     e = room.engine
     text = room.situation("her")
     n = {p.seat: len(p.hand) for p in e.players}
-    assert text.startswith(f"Cards in hand: you {n['her']}, Назар {n['owner']}, Паша {n['guest:a1']}.")
+    assert text.startswith(f"Cards in hand: I {n['her']}, Назар {n['owner']}, Паша {n['guest:a1']}.")
     assert f"Trumps are {cards.SUIT_NAMES[e.trump]}" in text
     if e.deck:
         assert f"The deck has {len(e.deck)} card" in text
+    # Her own side is first person, never "you"/"your" (aisuka D180, CD20).
+    assert "you" not in text.lower() and "your" not in text.lower()
     _no_card_in_any_hand(text, [p.hand for p in e.players])
     lines = [t for t in ctx.told if t.startswith(("At the durak table", "A game of durak starts"))]
-    assert lines and all(" Now: Cards in hand: you " in t for t in lines)
+    assert lines and all(" Now: Cards in hand: I " in t for t in lines)
     for t in lines[-1:]:
         _no_card_in_any_hand(t.split(" Now: ")[1], [p.hand for p in e.players])
 
@@ -534,19 +539,19 @@ def test_durak_situation_is_told_from_each_players_side_and_hides_every_hand():
     e = room.engine
     for seat in ("owner", "guest:a1", "her"):
         text = room.situation(seat)
-        assert text.startswith(f"Cards in hand: you {len(e.player(seat).hand)}, ")
+        assert text.startswith(f"Cards in hand: I {len(e.player(seat).hand)}, ")
         _no_card_in_any_hand(text, [p.hand for p in e.players])
     attacker = room.situation(e.attacker)
-    assert "You attack, " in attacker
+    assert "I attack, " in attacker
 
 
 def test_durak_names_the_durak_at_the_end():
     room = _seated("durak", None, 23)
     e = room.engine
     e.over, e.durak, e.order = True, "owner", ["her", "guest:a1"]
-    assert "The game is over: you are the durak." in room.situation("owner")
+    assert "The game is over: I am the durak." in room.situation("owner")
     assert "The game is over: Назар is the durak." in room.situation("her")
-    assert "Out of the game (no cards left): you, Паша." in room.situation("her")
+    assert "Out of the game (no cards left): I, Паша." in room.situation("her")
 
 
 def test_her_situation_tools_answer_from_the_tables():
@@ -559,7 +564,7 @@ def test_her_situation_tools_answer_from_the_tables():
     cards.ROOMS["durak"] = _seated("durak", None, 24)
     run(cards.durak_situation(params))
     e = cards.ROOMS["durak"].engine
-    assert params.value["situation"].startswith(f"Cards in hand: you {len(e.player('her').hand)}, Назар 6, Паша 6.")
+    assert params.value["situation"].startswith(f"Cards in hand: I {len(e.player('her').hand)}, Назар 6, Паша 6.")
     cards.ROOMS.clear()
 
 
