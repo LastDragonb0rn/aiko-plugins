@@ -446,6 +446,12 @@ def _save_game() -> None:
 
 
 def _load_game() -> None:
+    # A plain plugin reload re-runs register() in the SAME module, so the live
+    # game is already in memory and a move may be on its way. Keep it: replacing
+    # the board would strand that in-flight move, leaving the board on "Thinking…"
+    # for good (D174b).
+    if _state["board"] is not None:
+        return
     path = _game_file()
     try:
         if path is None or not path.exists():
@@ -823,8 +829,11 @@ PLACES = {
 
 def register(ctx: PluginContext) -> None:
     """Entry point named in plugin.toml."""
-    global _ctx
+    global _ctx, _resumed
     _ctx = ctx
+    # On a plain reload the module kept _resumed True from last time; clear it so
+    # the first poll after the reload re-kicks her move if one is owed (D174b).
+    _resumed = False
     _load_settings()
     _load_game()
     ctx.add_tool(checkers_new_game)
