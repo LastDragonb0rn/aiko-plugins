@@ -375,7 +375,8 @@
         button('⌫', erase, '', { 'aria-label': t('Erase a digit') }),
       );
       const box = el('div', { className: 'window', role: 'dialog', tabIndex: -1, 'aria-modal': 'true', 'aria-labelledby': 'code-title' }, title, ...about, stages[0] === 'old' && wrongs(state), hint, boxes, note, pad, button(t('Cancel'), () => end(false), ''));
-      const over = el('div', { className: 'over' }, box);
+      // For a secret asked for it is all there is: the secret comes in its place.
+      const over = el('div', { className: giving ? 'over alone' : 'over' }, box);
       closeWindow = () => end(false);
       document.getElementById('over').replaceChildren(over);
       draw();
@@ -403,7 +404,8 @@
   // ---- a secret asked for in the conversation ------------------------------------------------
 
   /**
-   * The app opened this page for it (`request`): the code, then the value for half a minute.
+   * The app opened this page for it (`request`): the code alone, and only after the right one
+   * the secret, for half a minute.
    * Another page of the vault that was open before leaves it alone.
    */
   let giving = null;
@@ -419,6 +421,7 @@
     let done = false;
     let note = '';
     if (byKey()) {
+      main.replaceChildren(el('h1', {}, name), line(t('Confirm it is you')));
       try {
         // Asked for aloud, it is also said; the switch for that is in the code's window.
         ({ value } = await signed({ id }, name));
@@ -431,6 +434,7 @@
         }
       }
     }
+    main.replaceChildren();
     done ||= await codeWindow(['old'], async (code) => {
       ({ value } = await proven({ op: 'give', id, code, quiet: aloud && !say.checked }));
     }, about, note);
@@ -702,7 +706,6 @@
     // On a device that does not open the vault yet, it says so instead.
     if (!known() && !byKey()) return undefined;
     giving = { ...state.request, wrong: state.wrong, wrong_at: state.wrong_at };
-    draw();
     return give();
   };
   void start();

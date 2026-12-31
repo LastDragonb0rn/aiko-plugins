@@ -40,6 +40,7 @@ Every call is described in the [SDK reference](https://github.com/LastDragonb0rn
 | `ctx.add_widget` | the tile `game`: whose move, the last moves | a request to draw it |
 | `ctx.data_dir` | nothing | the plugin's folder |
 | `ctx.add_sensor` | a sensor that only waits | the right to `ctx.publish` during a conversation |
+| `ctx.on_unload` | what to do when it is turned off or updated: drop the move she is thinking about | a call at that moment |
 
 ## What leaves the computer
 
