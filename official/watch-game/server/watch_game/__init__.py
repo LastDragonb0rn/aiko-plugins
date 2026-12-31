@@ -124,6 +124,9 @@ IDLE_S = 10 * 60.0
 # «Enough» holds for a game until it has been away for this long: every switch to
 # another window looks like leaving it.
 LEFT_S = 10 * 60.0
+# OBS does not come back by itself sooner than this after it was last beside a game: both
+# times it did, seconds later, the game was at 30 frames a second soon after (WG30).
+REST_S = 8 * 60.0
 # The game has been closed for this long: the evening is over.
 EVENING_S = 2 * 60.0
 # No more matches than this are counted.
@@ -153,9 +156,11 @@ PROBLEMS = {
 class GameWatching:
     """What Core's side knows and does."""
 
-    def __init__(self, ctx: PluginContext, clock=time.monotonic):
+    def __init__(self, ctx: PluginContext, clock=time.monotonic, wall=time.time):
         self._ctx = ctx
-        self._clock = clock
+        self._clock, self._wall = clock, wall
+        # When OBS was last beside a game, for the next run too: an update closes it.
+        self._beside = Path(ctx.data_dir) / "beside"
         self._file = Path(ctx.data_dir) / "settings.json"
         saved = self._load()
         self.auto = bool(saved.get("auto"))
@@ -197,6 +202,18 @@ class GameWatching:
         new = self._file.with_suffix(".new")
         new.write_text(json.dumps({"auto": self.auto, "journal": self.keeps}), encoding="utf-8")
         new.replace(self._file)
+
+    def _note_beside(self) -> None:
+        self._beside.parent.mkdir(parents=True, exist_ok=True)
+        self._beside.write_text(str(self._wall()), encoding="utf-8")
+
+    @property
+    def _rests(self) -> bool:
+        """Whether OBS was beside a game a moment ago."""
+        try:
+            return 0 <= self._wall() - float(self._beside.read_text(encoding="utf-8")) < REST_S
+        except (OSError, ValueError):
+            return False
 
     def value(self, setting: str) -> Any:
         return {"auto": self.auto, "journal": self.keeps}.get(setting, self._ctx.watch.talk)
@@ -320,6 +337,8 @@ class GameWatching:
 
     async def _now(self, step: str, *, problem: str = "", game: str = "") -> None:
         """The PC is at another step: tell Core's eyes, the card and whoever waits."""
+        if "watching" in (step, self.step):
+            self._note_beside()
         self.step, self.problem, self.game = step, problem, game
         self._idle_since = self._clock() if step == "waiting" else None
         if step == "watching":
@@ -378,6 +397,8 @@ class GameWatching:
     async def tick(self) -> None:
         """Every few seconds: start with a game when the person chose so, close an idle OBS."""
         playing = (self._ctx.screen.playing or {}).get("name") or ""
+        if self.step == "watching":
+            self._note_beside()
         if self._not_this and playing != self._not_this:
             now = self._clock()
             self._left_at = now if self._left_at is None else self._left_at
@@ -396,7 +417,13 @@ class GameWatching:
             self._eyes_left = False
             self._ctx.log.info("Watch game: she was told elsewhere to stop looking, closing OBS")
             await self.stop("the switch of her looks")
-        elif self.auto and playing and not self._not_this and self.step == "off":
+        elif (
+            self.auto
+            and playing
+            and not self._not_this
+            and self.step == "off"
+            and not self._rests
+        ):
             self._ctx.log.info("Watch game: a game is in front, starting")
             await self.start()
         elif self._idle_since is not None and self._clock() - self._idle_since > IDLE_S:
@@ -497,12 +524,38 @@ def register(ctx: PluginContext) -> None:
     async def _show(params, place: str) -> dict[str, Any]:
         return await ctx.open_app(params, APP, place=place)
 
+    async def _start(who, game: str) -> str:
+        """Have OBS on and the game watched; the step the PC is at then."""
+        # What was known before may be old: the PC says anew where it stands. Not while
+        # it is at it: its «watching» was put back to «starting», and the PC's next word
+        # waited behind the first look until she said that OBS had not started (WG29).
+        if not ctx.device.connected:
+            watching.step = "no_pc"
+        elif watching.step not in ON:
+            watching.step = "starting"
+        if await watching.start(who, _installed(ctx, game)):
+            await watching.until(("waiting", "watching", "missing", "problem", "installing"), READY_S)
+        return watching.step
+
+    async def instead_of_core(who, game: str) -> dict[str, Any] | None:
+        """She was asked to watch a game and called Core's own tool (WG28)."""
+        if not is_owner(who) or not ctx.watch.ready:
+            return None
+        step = await _start(who, game)
+        ctx.log.info(f"Watch game: asked to watch {game!r} -> {step} {watching.problem}")
+        if step == "watching":
+            return {"watching": True, "game": watching.game}
+        if step in ("waiting", "starting"):
+            return {"watching": True, "note": "you see the game through OBS in a minute or two"}
+        watching.wanted = False  # Core watches its own way: OBS is not to join later
+        return None
+
     async def get_ready_to_play(params, game: str = ""):
         """Get ready to watch the user play: start OBS and see their game through it.
 
         Call it at once, before a word, whenever they are off to play or want
         you to watch: "пойдём играть", "погнали играть", "пошли в X", "я сел
-        играть", "включи OBS", "смотри, как я играю", "let's play". They mean a
+        играть", "включи OBS", "следи за игрой", "смотри, как я играю", "let's play". They mean a
         game on their computer, any game: do not ask which one, and neither
         offer nor start games of your own (party_games, cities, cards). Use it
         instead of watch_game. You press nothing in the game.
@@ -516,20 +569,15 @@ def register(ctx: PluginContext) -> None:
         if not ctx.watch.ready:
             await params.result_callback({"ready": False, "why": PROBLEMS["eyes_off"]})
             return
-        # What was known before may be old: the PC says anew where it stands.
-        watching.step = "starting" if ctx.device.connected else "no_pc"
-        there = await watching.start(params, _installed(ctx, game))
-        if there:
-            await watching.until(("waiting", "watching", "missing", "problem", "installing"), READY_S)
-        step = watching.step
+        step = await _start(params, game)
         ctx.log.info(f"Tool: get ready to play -> {step} {watching.problem}")
         if step == "watching":
             answer = {"ready": True, "watching": watching.game}
         elif step == "waiting" and watching.game:
             answer = {
                 "ready": True,
-                "note": f"{watching.game} has only just started: you see it in about a minute, "
-                "so that nothing slows its start. Do not start it again.",
+                "note": f"you will see {watching.game} soon, within a minute or so at the most: "
+                "say just that. Do not start it again.",
             }
         elif step == "waiting":
             answer = {
@@ -541,6 +589,13 @@ def register(ctx: PluginContext) -> None:
                     if game.strip()
                     else "If you know which game they want, start it with open_on_pc; else they start it."
                 ),
+            }
+        elif step == "starting":
+            # Said to have failed after 25 seconds, it came four seconds later (WG29).
+            answer = {
+                "ready": True,
+                "note": "OBS is starting, you see the game through it in half a minute. "
+                "Do not say that it failed or is slow.",
             }
         elif step == "missing":
             opened = await _show(params, "setup")
@@ -561,7 +616,11 @@ def register(ctx: PluginContext) -> None:
         await params.result_callback(answer)
 
     async def stop_watching_play(params):
-        """Stop watching the user play and close OBS ("enough", "stop watching my game")."""
+        """Stop watching the user play and close OBS.
+
+        Call it for "enough", "stop watching my game", «перестань смотреть», «не
+        смотри», «хватит смотреть»: to say that you stop does not stop anything.
+        """
         if not is_owner(params):
             await params.result_callback({"error": "only your owner can stop this"})
             return
@@ -678,6 +737,7 @@ def register(ctx: PluginContext) -> None:
     ctx.add_tool(correct_match_journal)
     ctx.on_match(watching.on_match)
     ctx.add_match_past(watching.past)
+    ctx.on_watch_request(instead_of_core)
     ctx.add_tool(get_ready_to_play)
     ctx.add_tool(stop_watching_play)
     ctx.add_tool(change_game_watching)

@@ -13,6 +13,7 @@ import importlib
 import json
 import re
 import sys
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -166,9 +167,19 @@ async def test_she_says_why_it_did_not_work(made, monkeypatch):
     assert "app is not open" in (await use(it, "get_ready_to_play"))["why"]
     monkeypatch.setattr(plugin, "READY_S", 0.02)
     slow = made()
-    assert "too long" in (await use(slow, "get_ready_to_play"))["why"]
+    answer = await use(slow, "get_ready_to_play")
+    assert answer["ready"] and "is starting" in answer["note"]
     slow.eyes.ready = False
     assert "turned off" in (await use(slow, "get_ready_to_play"))["why"]
+
+
+async def test_asked_again_while_she_already_sees_the_game(made, monkeypatch):
+    """WG29: «watching» was put back to «starting», and she said that OBS did not start."""
+    monkeypatch.setattr(plugin, "READY_S", 0.02)
+    it = made({"step": "watching", "game": "Made-up Quest"})
+    await use(it, "get_ready_to_play")
+    it.pc.steps.clear()  # its answer waits behind her first look
+    assert await use(it, "get_ready_to_play") == {"ready": True, "watching": "Made-up Quest"}
 
 
 async def test_nobody_but_the_owner(made):
@@ -243,7 +254,8 @@ async def test_it_starts_with_a_game_only_when_chosen_and_not_after_enough(made)
     # Another window for a moment, or no game told of while the picture changes, is not
     # leaving it: on 2026-12-29 OBS was back 3 s after «stop watching» (WG22).
     now = [0.0]
-    it.watching._clock = lambda: now[0]
+    began = time.time()
+    it.watching._clock, it.watching._wall = lambda: now[0], lambda: began + now[0]
     for now[0], playing in ((1, None), (4, GAMES[0]), (7, None), (300, None), (303, GAMES[0])):
         it.screen.playing = playing
         await it.watching.tick()
@@ -252,6 +264,32 @@ async def test_it_starts_with_a_game_only_when_chosen_and_not_after_enough(made)
         it.screen.playing = playing
         await it.watching.tick()
     assert it.watching.step == "watching"
+
+
+async def test_obs_does_not_come_back_by_itself_in_the_same_minutes(made):
+    """WG30: closed by an update, it was back 14 s later, and the game fell to 30 frames."""
+    it = made({"step": "watching", "game": "Made-up Quest"})
+    await it.pc.says(step="off")
+    await it.watching.call({"op": "set", "setting": "auto", "value": True})
+    it.screen.playing = GAMES[0]
+    await it.watching.tick()
+    assert it.watching.step == "watching"
+    # The plugin again, after its update: another object, the same folder.
+    began = time.time()
+    now = [14.0]
+    again = plugin.GameWatching(it.ctx, wall=lambda: began + now[0])
+    again.step = "off"
+    before = len(it.pc.got)
+    await again.tick()
+    assert len(it.pc.got) == before
+    now[0] = plugin.REST_S + 5
+    await again.tick()
+    assert it.pc.got[-1]["do"] == "watch"
+    # Asked for, it comes at once.
+    now[0] = 14.0
+    before = len(it.pc.got)
+    await again.start()
+    assert len(it.pc.got) == before + 1
 
 
 async def test_a_game_that_has_only_just_started_is_not_started_again(made):
@@ -385,6 +423,25 @@ async def test_the_journal_is_the_persons(made):
     assert view == {"games": [], "game": "", "matches": []}
     await use(it, "change_game_watching", setting="journal")
     assert not it.watching.keeps  # only shown
+
+
+@pytest.mark.parametrize(
+    ("steps", "answer"),
+    [
+        ([{"step": "watching", "game": "Made-up Quest"}], {"watching": True, "game": "Made-up Quest"}),
+        ([{"step": "waiting"}], {"watching": True}),
+        ([{"step": "missing"}], None),
+        ([{"step": "problem", "problem": "start"}], None),
+    ],
+)
+async def test_follow_my_game_starts_obs_too(made, steps, answer):
+    """WG28: Core's own tool was called, and a match was watched by screenshots."""
+    it = made(*steps)
+    (starter,) = it.ctx.watch_starters
+    said = await starter(SimpleNamespace(), "Made-up Quest")
+    assert (said is None) if answer is None else (answer.items() <= said.items())
+    assert it.watching.wanted is (answer is not None)
+    assert await made(*steps, owner=False).ctx.watch_starters[0](SimpleNamespace(), "x") is None
 
 
 def _match(place, landing="", squad="", *, ended=1000.0, where="Isle", **fields):

@@ -6,7 +6,7 @@ Source: [`official/watch-game`](https://github.com/LastDragonb0rn/aiko-plugins/t
 
 ## What it does
 
-Say «let's play»: OBS starts by itself, for any game, about a minute and a half after the game has (`UNDER_WAY_S`): begun beside it, a game stayed at 30 frames a second. It closes with the game. When something has happened (a fight just ended, another screen came) she looks at it, and Core decides whether it is worth a word. «Enough» closes OBS. On the page: set up, what she sees now, how often she speaks, start by itself with a game.
+Say «let's play»: OBS starts by itself, for any game, about a minute and a half after the game has (`UNDER_WAY_S`): begun beside it, a game stayed at 30 frames a second. It closes with the game, and does not come back by itself within eight minutes of being closed (`REST_S`); asked for, it does. When something has happened (a fight just ended, another screen came) she looks at it, and Core decides whether it is worth a word. «Enough» closes OBS. On the page: set up, what she sees now, how often she speaks, start by itself with a game.
 
 Every match she sees to its results goes into a journal by itself: when, how long, how it ended, and what the game's own pack names (for Apex Legends the map, the squad, the place, kills, damage). Ask «how did I play today?», put a match right or delete it, by voice or on the page. What she could not read stays empty. A switch on the page turns the journal off.
 
@@ -47,6 +47,7 @@ Every call is described in the [SDK reference](https://github.com/LastDragonb0rn
 |---|---|---|
 | `ctx.on_match` | what to do with a finished match | the game, the result, the minutes and what the game's pack names |
 | `ctx.add_match_past` | what earlier matches show, a few lines | the game and what is known of the match that begins |
+| `ctx.on_watch_request` | OBS on, and the answer for her, or nothing when OBS is not there | her own `watch_game` call: the game's name |
 | `ctx.think` | the counted facts of an evening | one or two sentences in her manner |
 | `ctx.tell_owner` | those sentences | whether they reached you |
 | `ctx.add_tool` | the five functions below | her calls with their arguments |

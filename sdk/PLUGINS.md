@@ -79,7 +79,16 @@ is` for each thing), 1,500 more. Most packs need no code: `kind = "declarative"`
 used fails the plugin with the reason on its card. The manual, written for people
 who do not program, is `docs/GAME_PACKS.md` of the aiko-plugins repository.
 
-**Sandbox.** With `sandbox: true` in the plugin's settings (`aiko.yaml` /
+**Who runs in the sandbox.** The store's reviewed plugins and packages signed by a trusted key
+run inside Core, every other installed one in the sandbox. That is noted in
+`~/.aiko/plugin-sandbox.json` (`pluginhost/boxes.py`), outside the profiles and outside the
+backup copies, so another profile or a restored one lets nothing out. A sandboxed plugin is
+exported unsigned. Plugins from a backup copy start in the sandbox; the same version from the
+store takes their place in a quiet moment. A package may hold only plain paths that stay inside
+its folder on Windows too (`companion/safe_names.py`), no two names that differ in case alone,
+and no compiled Python.
+
+**Sandbox.** There, or with `sandbox: true` in its settings (`aiko.yaml` /
 `~/.aiko`), the plugin runs in a Python process of its own
 (`companion/pluginhost/sandbox/`): it can import `aiko.sdk` and its own
 packages, never `companion`, and Core talks to it in JSON lines over the
@@ -108,8 +117,30 @@ rename and delete only in `ctx.data_dir` (its temporary files go to
 `ctx.data_dir/.tmp`); start no other program and load no native library
 through `ctypes`; and use at most 2 GB of memory (a POSIX limit, or a
 Windows job object that also stops child processes and ends the plugin with
-Core). Audit hooks do not stop compiled code, which is why the registry
+Core). Audit hooks do not stop compiled code (`cffi`, which comes with Core's
+packages, gets past them: case R26), which is why the registry
 refuses `native-code` plugins.
+
+On Windows the system itself puts a wall around the process
+(`sandbox/wall.py`): an AppContainer, one per plugin, no administrator needed.
+Whatever the code calls, it reads only Python code, its own folder and its data,
+writes only its data, reaches no credential store, and goes online only when its
+manifest names a host. The wall knows no names of hosts: which ones, `guard.py`
+alone holds. A plugin behind it reaches no server on the same computer
+(`localhost`), whatever its manifest says. When the wall cannot be put up, the
+plugin does not start. The first start of a sandboxed plugin takes longer: every
+container is given the right to read Core's Python packages (noted in
+`~/.aiko/sandbox-code.json`). On Linux and macOS there is no such wall yet.
+
+One id has a place of its own: `vault` (`pluginhost/vault_place.py`, roadmap
+E41). It always runs in its own process, never inside Core, with no network
+whatever its manifest says, and the system's credential store is open to it, so
+on Windows it stays outside the wall. It installs only from the store as an
+official plugin; a file or a link with that id is refused, and a copy whose files
+differ from what the store gave does not start. It may also read Core's logs, memory
+and chats, never the files with its keys, to look whether a value was left there.
+Its page alone is told in `request["from"]` which device opened it (`device`, `names`) and
+whether over a protected way (`secure`). Installed and turned on it takes the place of the vault inside Core, on the same entries; turned off or removed, that one is back.
 
 **Python packages.** `[dependencies] python` lists every package the plugin
 needs that Core does not ship, its own dependencies included, each pinned
@@ -314,7 +345,45 @@ SDK 1.8 lets a plugin bring an app of its own into the Aiko app:
 - **`add_app(app_id, title, page, call)`**: `page` is one self-contained
   HTML page; the app lists it under **Apps** (a grid button in the top bar,
   shown only when some plugin has an app) and shows it full screen in a
-  sandboxed frame. The page reaches nothing but its plugin: `await
+  sandboxed frame. The page reaches nothing but its plugin, and a
+  Content-Security-Policy in the frame enforces it: `connect-src 'none'` cuts
+  the page's own `fetch`, WebSocket and remote images, so it cannot send or
+  leak anything over the network (`data:` and `blob:` stay, for a board that
+  builds an image or a worker in the page; a plugin's own online access is its
+  Core-side process, behind its permissions). A CSP inside the page cannot stop
+  the page navigating itself out (`location = 'https://…?secret'`), so the app
+  itself carries `frame-src 'none'` (in `shell/index.html`): a nested frame may
+  load no URL, and when a page tries, the app reloads it so it keeps working
+  (D352). A page that navigates *during its own load* fires only the error
+  page's one load event, which the app would mistake for the page's own, so
+  after each load the app pings the frame's bridge: the real page answers, the
+  error page cannot, and a silent frame is reloaded like any other navigation
+  (D355). Two more egress paths escape a CSP and are closed by a guard script,
+  first in the head, instead (D350): **WebRTC** (`connect-src` does not govern
+  ICE, so a page could point `RTCPeerConnection` at a TURN server and smuggle
+  data in its `username`) is removed. Deleting it in this window is not enough —
+  a page can nest its own `<iframe srcdoc="<script>…">`, whose window has a
+  fresh `RTCPeerConnection`, and neither `frame-src 'none'` nor the sandbox
+  stops that frame's script — so the guard also **removes every nested browsing
+  context** (`iframe`, `frame`, `object`, `embed`) the page adds, before its
+  script runs (D354). It likewise strips **resource-hint `<link>`s**
+  (`preconnect`, `dns-prefetch`, `prefetch`, `preload`, `modulepreload`), which
+  open a connection to an address the CSP would refuse, matching each `rel`
+  token, following shadow roots, and watching `rel` set after insertion.
+  *Residual (D354):* a resource hint is best-effort — the browser starts the
+  connection the moment the hint is parsed, before the observer can remove the
+  element, so a page can still cause one lookup of an attacker-chosen host
+  (e.g. `<data>.evil.example`), a low-bandwidth DNS channel no page-level code
+  can close. The WebView/native layer must block the plugin frame's outbound
+  requests to shut it fully; tracked as an open question for the plugin sandbox
+  (E41). A frame cannot hide in shadow DOM either: the guard forces every
+  `attachShadow` open, routes `setHTMLUnsafe`, `parseHTMLUnsafe` and a
+  `<template shadowrootmode=closed>` through the same opening, matches a prefixed
+  `x:iframe` (made with `createElementNS`) by its `localName`, and captures the
+  browser's own `remove`, `removeChild` and `querySelectorAll` before any plugin
+  code runs so a plugin cannot neuter the walk; it also gives each shadow root
+  its own observer and observes the document node, so a mutation inside a shadow
+  or replacing `<html>` wholesale does not escape it (D357, D375). `await
   aiko.call({...})` goes to `await call(request)` on Core (`POST
   /api/hub/plugins/apps/<plugin>.<id>/call`, 64 KB each way, 10 s), and
   `aiko.lang` is `en`, `uk` or `ru`, and `aiko.character` is `{body, orb}`:
@@ -512,6 +581,15 @@ a plugin that knows which game is on and when something happened in it:
   they show as a new one begins. `past(game, known)` gets what is known by then
   (`map`, `mode`, `squad`) and answers at once with a few short lines of facts it has
   counted itself, or "" when there are too few matches. She may put one into her plan.
+- **`ctx.on_watch_request(starter)`** (SDK 1.36) takes over when she is asked to watch a
+  game and called Core's own `watch_game`, which only takes screenshots.
+  `await starter(params, game)` starts the plugin's picture and returns what to answer
+  her, or None when it cannot watch now: then Core watches its own way.
+- **`ctx.vault.serve(handler)`** (SDK 1.35) is for the plugin `vault` alone; for any other
+  `ctx.vault` raises. Core asks `await handler({"op": ..., ...})` and gets a dict back;
+  the operations are in `vault-plugin/server/aiko_vault/service.py`. `ctx.vault.names` is
+  the list of the secrets' names, the one file in Core's folder that it may write; `ctx.vault.look_in`
+  lists the folders of Core's it may read.
 - **`talk`** and **`await set_talk("rare")`**: how much she talks in games
   (`rare`, `normal`, `often`, `commentary`), the person's own setting.
 

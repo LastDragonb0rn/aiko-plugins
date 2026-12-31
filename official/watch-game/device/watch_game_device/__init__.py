@@ -54,6 +54,12 @@ BLACK_S = 3.0
 UNLISTED_S = 10.0
 # OBS is started beside a game only once that has been running for so long.
 UNDER_WAY_S = 90.0
+# And that window has been in front for so long without a break: the launcher of a game
+# lives for as long, and goes when the game itself comes (WG32).
+IN_FRONT_S = 15.0
+# A game that made its window anew (another video mode) has this long to show it: closed
+# and opened again within seconds, OBS may cost the game its speed (WG30, WG31).
+ANEW_S = 8.0
 BLACK = 6
 # A picture asked for by her own look must come within this.
 LOOK_S = 2.0
@@ -219,7 +225,8 @@ class Watch:
     async def watch(self) -> None:
         if self._watching is not None and not self._watching.done():
             # Something else may have been chosen for her to see since.
-            await self.source.show()
+            if self.step == "watching":
+                await self.source.show()
             await self.ctx.send(self.state())
             return
         if not self.desktop.supported:
@@ -241,9 +248,9 @@ class Watch:
                     await self._start_and_follow()
                 except ObsError as e:
                     self.ctx.log.warning(f"Watch game: OBS stopped ({e.code}: {e})")
+                    await self.source.hide()  # her own view until OBS is back
                     await self._close()
                     if not left or e.code == "start":
-                        await self.source.hide()
                         await self.say("problem", problem=e.code)
                         return
         except asyncio.CancelledError:
@@ -259,8 +266,10 @@ class Watch:
 
         On 2026-12-29 a game begun with OBS open stayed at 30 frames a second, and
         kept its speed when OBS came two minutes later (WG21).
+
+        She is shown its picture only once there is one: shown from the start, she
+        was blind for the minutes before it, over a landing (2026-12-30, WG29).
         """
-        await self.source.show()
         while True:
             window, name = await self._next_game()
             self.game = name
@@ -272,9 +281,11 @@ class Watch:
             await self.obs.start()
             if await self._find(window):
                 self.about = self._about(window)
+                await self.source.show()
                 await self.say("watching")
                 self.ctx.log.info(f"Watch game: watching {window.app} ({self.about})")
                 await self._follow(window)
+            await self.source.hide()
             await self._close()
 
     async def _next_game(self) -> tuple[Window, str]:
@@ -291,11 +302,18 @@ class Watch:
             await asyncio.sleep(FIND_S)
 
     async def _under_way(self, window: Window) -> bool:
-        """Wait until the game has been running for a while; False when it closed meanwhile."""
+        """Wait until this very window is played in for a while; False when it closed meanwhile."""
         seen_at, told = time.monotonic(), False
+        back_at = seen_at
         while self.desktop.window(window.handle) is not None:
-            running = self.desktop.running_s(window.handle)
-            if max(running or 0.0, time.monotonic() - seen_at) >= UNDER_WAY_S:
+            running, now = self.desktop.running_s(window.handle), time.monotonic()
+            front = self.desktop.front()
+            if front is not None and front.handle != window.handle:
+                if game_name(front, self.games):
+                    return False  # that one is looked at from its own beginning
+                back_at = now
+            under_way = max(running or 0.0, now - seen_at) >= UNDER_WAY_S
+            if under_way and now - back_at >= IN_FRONT_S:
                 return True
             if not told:
                 told = True
@@ -347,10 +365,17 @@ class Watch:
             began = time.monotonic()
             now = self.desktop.window(window.handle)
             if now is None:
-                return
+                anew = await self._anew(window, began)
+                if anew is None or not await self._find(anew):
+                    return
+                self.ctx.log.info("Watch game: the game made its window anew, going on")
+                window, black_since = anew, None
+                continue
             front = self.desktop.front()
             in_front = front is not None and front.handle == window.handle
-            if not in_front and game_name(front, self.games) and front.app != window.app:
+            other = None if in_front else game_name(front, self.games)
+            # A launcher or another program of the same game is no other game.
+            if other and other != self.game and front.app != window.app:
                 return
             if in_front and not now.minimized:
                 jpeg = await self.obs.picture(STREAM_W)
@@ -367,6 +392,17 @@ class Watch:
             elif not self.obs.running:
                 raise ObsError("lost", "it closed")
             await asyncio.sleep(max(0.02, EVERY_S - (time.monotonic() - began)))
+
+    async def _anew(self, window: Window, gone_at: float) -> Window | None:
+        """The next window of the same running program, or None when the game was closed."""
+        while time.monotonic() - gone_at < ANEW_S:
+            front = self.desktop.front()
+            if front is not None and front.app == window.app and not front.minimized:
+                # Older than the loss of its window: the program itself never closed.
+                running = self.desktop.running_s(front.handle) or 0.0
+                return front if running >= UNDER_WAY_S else None
+            await asyncio.sleep(FIND_S)
+        return None
 
     async def _seen(self, jpeg: bytes, at: float, moments: Moments) -> None:
         self._kept.append((at, jpeg))

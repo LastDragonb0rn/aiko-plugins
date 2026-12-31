@@ -18,7 +18,7 @@ import threading
 import zipfile
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import numpy as np
 import pytest
@@ -72,6 +72,16 @@ def test_a_game_is_told_by_its_folder_or_by_covering_the_screen(seen, name):
 def test_a_game_folder_that_is_a_whole_drive_makes_nothing_a_game():
     small_window = window(path="D:\\notes\\notes.exe", rect=(0, 0, 10, 10))
     assert game_name(small_window, [{"name": "X", "folder": "D:\\"}]) is None
+
+
+def test_a_game_inside_another_games_folder_has_its_own_name():
+    """WG33: Core said one name, the PC part the other."""
+    inner = window(path=r"D:\Games\Big\mods\Small\small.exe", rect=(0, 0, 800, 600))
+    games = [
+        {"name": "Big", "folder": r"D:\Games\Big"},
+        {"name": "Small", "folder": r"D:\Games\Big\mods\Small"},
+    ]
+    assert game_name(inner, games) == game_name(inner, games[::-1]) == "Small"
 
 
 # ---- the moments ---------------------------------------------------------------------
@@ -340,6 +350,8 @@ class Bench:
 @pytest.fixture
 async def bench(tmp_path, root, monkeypatch):
     monkeypatch.setattr(part, "FIND_S", 0.02)
+    monkeypatch.setattr(part, "ANEW_S", 0.1)
+    monkeypatch.setattr(part, "IN_FRONT_S", 0.0)
     monkeypatch.setattr(part, "EVERY_S", 0.03)
     done = obs_module.folder(tmp_path / "data")
     done.mkdir(parents=True)
@@ -352,7 +364,8 @@ async def bench(tmp_path, root, monkeypatch):
 async def test_it_waits_for_a_game_and_lets_her_see_it(bench):
     await bench.watch.handle({"do": "watch", "games": GAMES})
     await bench.step("waiting")
-    assert bench.shown == [True] and bench.watch.obs is None
+    # WG29: until there is a picture she sees what she was shown before.
+    assert bench.shown == [] and bench.watch.obs is None
     with pytest.raises(NoPicture, match="waits for a game"):
         await asyncio.to_thread(bench.watch.read, 640)
     bench.desktop.show(window(title="Quest: one"))
@@ -384,6 +397,7 @@ async def test_obs_never_runs_while_a_game_starts(bench, monkeypatch):
     obs = bench.watch.obs
     bench.desktop.open.clear()
     await bench.step("waiting")
+    assert bench.shown == [True, False]
     assert not obs.running and bench.watch.obs is None and bench.watch.state()["game"] == ""
     bench.desktop.age = 1.0
     bench.desktop.show(window(8, title="Quest: one"))
@@ -391,6 +405,50 @@ async def test_obs_never_runs_while_a_game_starts(bench, monkeypatch):
     bench.desktop.open.clear()  # closed before it was under way
     await bench.until(lambda: bench.watch.state()["game"] == "")
     assert bench.watch.obs is None and bench.steps().count("starting") == 1
+
+
+@pytest.mark.parametrize("age, stays", [(2609.0, True), (5.0, False)])
+async def test_a_window_made_anew_keeps_obs_and_the_match(bench, monkeypatch, age, stays):
+    """WG31: the same Apex, a new window: OBS closed, was back in 3 s, half a match was kept."""
+    monkeypatch.setattr(part, "ANEW_S", 5.0)
+    bench.desktop.show(window(title="Quest: one"))
+    await bench.watch.handle({"do": "watch", "games": GAMES})
+    await bench.step("watching")
+    obs = bench.watch.obs
+    bench.desktop.open.clear()
+    await asyncio.sleep(0.1)
+    bench.desktop.age = age
+    bench.desktop.show(window(8, title="Quest: one"))
+    if stays:
+        await bench.until(lambda: bench.watch.window.handle == 8)
+        await asyncio.sleep(0.1)
+        assert bench.watch.obs is obs and obs.running and bench.steps()[-1] == "watching"
+        assert bench.shown == [True] and bench.steps().count("starting") == 1
+    else:  # the game was closed and started again
+        await bench.until(lambda: not obs.running)
+
+
+async def test_obs_does_not_join_the_launcher(bench, monkeypatch):
+    """WG32: it had run for 90 s; OBS started, closed with it and was back in 7 s."""
+    monkeypatch.setattr(part, "IN_FRONT_S", 0.3)
+    bench.desktop.show(window(5, title="Quest launcher"))
+    await bench.watch.handle({"do": "watch", "games": GAMES})
+    await bench.until(lambda: bench.watch.state()["game"] == "Made-up Quest")
+    await asyncio.sleep(0.1)
+    del bench.desktop.open[5]
+    bench.desktop.show(window(title="Quest: one"))
+    await bench.step("watching")
+    assert bench.watch.window.handle == 7 and bench.steps().count("starting") == 1
+
+
+async def test_a_launcher_of_the_same_game_is_no_other_game(bench):
+    bench.desktop.show(window(title="Quest: one"))
+    await bench.watch.handle({"do": "watch", "games": GAMES})
+    await bench.step("watching")
+    beside = PureWindowsPath(bench.watch.window.path).with_name("helper.exe")
+    bench.desktop.show(window(9, "Helper", str(beside)))
+    await asyncio.sleep(0.2)
+    assert bench.watch.step == "watching" and bench.steps().count("starting") == 1
 
 
 async def test_a_game_of_unknown_age_is_waited_for_from_when_it_was_seen(bench, monkeypatch):
