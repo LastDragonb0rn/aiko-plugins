@@ -4,9 +4,8 @@ import json
 import sqlite3
 
 import pytest
-from loguru import logger
-
 from aiko_vault import vault_traces as traces
+from loguru import logger
 
 VALUE = "Zq7-«ключ»-4821"
 

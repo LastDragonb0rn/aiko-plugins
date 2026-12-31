@@ -81,8 +81,8 @@ none of the files with her keys.
 
 ## Its data
 
-The locked values lie in the credential store, the names in `vault.json`. An Aiko that has a vault inside her uses this one as soon as it is installed and
-turned on, with the same secrets, code and devices. If you take the vault away, both stay and stay locked: install it again and
+The locked values lie in the credential store, the names in `vault.json`. If you kept secrets in Aiko
+before the vault was a plugin, it opens them with the same code and devices. If you take the vault away, both stay and stay locked: install it again and
 your code opens them. «Erase the vault» on its page, on the home computer, removes them for good.
 
 ## Its own API
