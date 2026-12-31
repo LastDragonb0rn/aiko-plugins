@@ -4,10 +4,10 @@
 [plugin]
 id = "apex-pack"
 name = "Knows Apex Legends"
-version = "1.2.3"
+version = "1.2.4"
 author = "aiko"
 description = "What matters in Apex Legends, for {her|his} hints while you play: where things are on the screen, how to play with the squad you have, what to remind you of, mistakes that come back. Text only. Not made by EA."
-aiko_api = ">=1.37,<2.0"
+aiko_api = ">=1.38,<2.0"
 kind = "declarative"
 experimental = true
 
@@ -21,3 +21,4 @@ map = [0.026, 0.046, 0.152, 0.269]
 player = [0.0885, 0.1574]
 line = "orange"
 frame = "white"
+north = "top"

@@ -52,6 +52,7 @@ The manifest names an entry point, a function that receives a
         ctx.vault.serve(handler)                         # 1.35, the plugin `vault` alone
         ctx.on_watch_request(starter)                    # 1.36: she was asked to watch a game
         # 1.37: `[game.next_area]` in plugin.toml: the line on a map to the next area
+        # 1.38: `north` in it: that map does not turn with the player
 
 See `docs/PLUGINS.md` for the manifest format and a worked example.
 """
@@ -78,7 +79,7 @@ from .watching import GameWatch, Match
 
 # Bumped on any change a plugin could notice. A plugin states the range it
 # was written against in its manifest (`aiko_api = ">=1.0,<2.0"`).
-API_VERSION = "1.37"
+API_VERSION = "1.38"
 
 __all__ = [
     "API_VERSION",

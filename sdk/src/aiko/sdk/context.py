@@ -30,6 +30,8 @@ if TYPE_CHECKING:
 
     from loguru import Logger
 
+    from .songs import Songs
+
 # A stage is built fresh for every session, because a pipeline's processors
 # cannot be shared between two pipelines. So a plugin registers a factory:
 # usually the processor class itself.

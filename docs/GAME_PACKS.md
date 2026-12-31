@@ -43,10 +43,12 @@ map = [0.026, 0.046, 0.152, 0.269]  # the frame of the map: left, top, right, bo
 player = [0.0885, 0.1574]           # where the line starts
 line = "orange"                     # the only colour so far
 frame = "white"                     # the map's frame; without it on the screen nothing is looked for
+north = "top"                       # only if the map does not turn with the player (Aiko 1.38)
 ```
 
-All in parts of a full 16:9 screenshot: 0 is left or top, 1 is right or bottom. Leave the
-table out when your game has no such line.
+All in parts of a full 16:9 screenshot: 0 is left or top, 1 is right or bottom. With
+`north` she says on which side of the compass the next area lies. Leave the table out
+when your game has no such line.
 
 ## 2. game.md
 
