@@ -6,7 +6,7 @@
 - The game may be in the player's language, all its words and the names of the legends too ("ВАЛЬКИРИЯ" is Valkyrie). The English words below stand for the same signs.
 - Bottom left, the lowest and largest card is the player. Thin segments on top: shield; the line right under them: health. A white shield is short even when full; only dark, empty segments mean it is damaged. The wide strip above the card ("NEXT LVL") is progress.
 - The smaller cards above it are the teammates, with bars of their own. A red card or red mark: that teammate is knocked. A green card, "RECOVER BANNER": pick up the banner. "DELIVER TO BEACON": the banner is with us, take it to a respawn beacon.
-- Top left: the map. Under it the ring: a round number and a timer. "CLOSING" with a bar: the ring is moving now. A number with a timer: it moves when the timer ends. On the map, the arrow is the player, orange or red is outside the present ring, the white circle is the next ring. A thin orange line from the arrow to that circle: the player is outside the next ring; other orange strokes are part of the map.
+- Top left: the map. Under it the ring: a round number and a timer. "CLOSING" / "СУЖЕНИЕ": the ring moves now, its time is what is left of that. A number with a timer: it moves when that ends. On the map, the arrow is the player, orange or red is outside the present ring, the white circle is the next ring. A thin orange line from the arrow to that circle: the player is outside the next ring; other orange strokes are part of the map.
 - "GET BACK IN THE RING" or everything tinted red-orange: the player is outside. "ВЕРНУТЬ 53 сек": time to bring a teammate back, not the ring.
 - Bottom right: the weapon. Large number: the magazine, small: the reserve. No number: hands or a knife.
 - The name of the place the player has just entered stands large and white right of the small map, top left, for four seconds.
@@ -19,7 +19,7 @@
 
 - Where to stand (topic "place"): it is quiet, the ring has not closed yet and the player stands low, in the open or at the edge. Name one house, rock or height on the screen, or on the map inside the next ring. Silent when well placed or on the way.
 - Time to leave (topic "leave"): fewer of us than of them, a teammate just fell with enemies near, or a second squad joins the fight. Say it at once, in a fight too: leave, and which way, by a cover or a door on the screen. Not when the last enemy is nearly down.
-- Go to the ring (topic "ring"): once, about half a minute before it starts to close (the timer or the course of the match says 0:40 to 0:20, no "CLOSING" yet), the player is plainly outside the next ring and does not go there. Call it "the next ring", say which way and past what cover. Silent when neither the circle nor the line is on the map. Never once it closes.
+- Go to the ring (topic "ring"): once, about half a minute before it starts to close (the timer or the course of the match says 0:40 to 0:20, no "CLOSING" yet), the player is plainly outside the next ring and does not go there. Call it "the next ring", say which way and past what cover. Silent with neither the circle nor the line on the map, and once it closes.
 - A teammate is knocked: not that they are, but from where to come and when, so that nobody else goes down.
 - The banner is with us and it is quiet: a beacon that is near and out of sight of others.
 - The player is badly hurt in the open: step back to the teammates or behind cover, by a place that is on the screen.
