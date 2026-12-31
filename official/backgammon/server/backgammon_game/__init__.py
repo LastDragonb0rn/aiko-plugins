@@ -35,16 +35,17 @@ _ctx: PluginContext | None = None
 def side_names(table, sides: list[list[str]], seat: str) -> tuple[int, list[str], list[str]]:
     """`seat`'s side (-1 when it does not play), how each side is named to it, and who plays it.
 
-    "your side" for its own, the other side by the names on it; the second
-    list is each side's players as `seat` says them ("you and Aiko").
+    Her own side in the first person ("my side", "I and Aiko"), the other side by the
+    names on it, never "you"/"your side": speaking to the person, the model read "your"
+    as the person's and so swapped the counts (aisuka D180, BG17).
     """
     names = {s.id: s.name or "the owner" for s in table.seats}
     mine = next((i for i, m in enumerate(sides) if seat in m), -1)
     labels, players = [], []
     for i, members in enumerate(sides):
-        said = ["you" for x in members if x == seat] + [names.get(x, x) for x in members if x != seat]
+        said = ["I" for x in members if x == seat] + [names.get(x, x) for x in members if x != seat]
         players.append(" and ".join(said))
-        labels.append("your side" if i == mine else " and ".join(said) + "'s side")
+        labels.append("my side" if i == mine else " and ".join(said) + "'s side")
     return mine, labels, players
 
 
@@ -139,7 +140,7 @@ class NardyGame(TableGame):
         parts = []
         for i in (0, 1):
             home = sum(g.pos.checkers[i][HOME:])
-            who = f" ({players[i]})" if i == side and players[i] != "you" else ""
+            who = f" ({players[i]})" if i == side and players[i] != "I" else ""
             parts.append(
                 f"{cap(labels[i])}{who}: {g.pos.off[i]} of {CHECKERS} checkers borne off, "
                 f"{home} more in the home, {plural(pips[i], 'pip')} left to go."
@@ -158,7 +159,7 @@ class NardyGame(TableGame):
             names = {s.id: s.name for s in self.table.seats}
             mover = g.player()
             dice = "-".join(str(d) for d in g.rolled)
-            parts.append(f"Next to move: {'you' if mover == seat else names.get(mover, mover)}, with {dice} rolled.")
+            parts.append(f"Next to move: {'I' if mover == seat else names.get(mover, mover)}, with {dice} rolled.")
         return " ".join(parts)
 
     def tell(self, text: str, speak: bool) -> None:
@@ -178,7 +179,7 @@ class NardyGame(TableGame):
             return [], False
         won = g.winner == her_side
         mars = " with a «марс» (the other side bore off none)" if g.mars else ""
-        return [f"The game is over: your side {'won' if won else 'lost'}{mars}."], True
+        return [f"The game is over: my side {'won' if won else 'lost'}{mars}."], True
 
 
 GAME: NardyGame | None = None

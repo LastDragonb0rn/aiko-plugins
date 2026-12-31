@@ -102,8 +102,13 @@ class SeesTheTable:
     name: str
 
     def who(self, seat: str, x: str) -> str:
+        # The seat's own self in the first person ("I"), never "you": in her readout
+        # (seat is her) the model, speaking to the person, read "you" as the person's and
+        # so swapped the counts (aisuka D180, CD20). Everyone else keeps their name.
+        if x == seat:
+            return "I"
         names = {s.id: s.name for s in self.table.seats}  # type: ignore[attr-defined]
-        return "you" if x == seat else names.get(x, x)
+        return names.get(x, x)
 
     def tell(self, text: str, speak: bool) -> None:
         # Only lines about this table: not her moves at a friend's, nor news of a friend's game.
@@ -233,11 +238,11 @@ class Poker(SeesTheTable, TableGame):
         self.last_hand = engine.hand_no
         won = engine.last_result.get("won", {})
         names = {s.id: s.name for s in self.table.seats}
-        winners = ", ".join(f"{'you' if s == HER else names.get(s, s)} ({n} chips)" for s, n in won.items())
+        winners = ", ".join(f"{'I' if s == HER else names.get(s, s)} ({n} chips)" for s, n in won.items())
         lines = [f"The hand is over; the pot went to {winners}."]
         big = HER in won or any(n >= 200 for n in won.values())
         if engine.winner:
-            lines.append(f"The game is over: {'you' if engine.winner == HER else names.get(engine.winner)} won every chip.")
+            lines.append(f"The game is over: {'I' if engine.winner == HER else names.get(engine.winner)} won every chip.")
             big = True
         return lines, big
 
@@ -342,18 +347,18 @@ class DurakGame(SeesTheTable, TableGame):
             parts.append(f"Trumps are {trump}. The deck is empty; {len(e.discard)} in the discard.")
         if e.over:
             durak = self.who(seat, e.durak) if e.durak else "nobody"
-            parts.append(f"The game is over: {durak} {'are' if durak == 'you' else 'is'} the durak.")
+            parts.append(f"The game is over: {durak} {'am' if durak == 'I' else 'is'} the durak.")
             return " ".join(parts)
         bout = []
         for pair in e.table:
             attack = card_words(pair.attack)
             bout.append(f"{attack} beaten by {card_words(pair.defend)}" if pair.defend else f"{attack} not beaten yet")
         attacker, defender = self.who(seat, e.attacker), self.who(seat, e.defender)
-        parts.append(f"{attacker[:1].upper() + attacker[1:]} attack{'' if attacker == 'you' else 's'}, {defender} defend{'' if defender == 'you' else 's'}.")
+        parts.append(f"{attacker[:1].upper() + attacker[1:]} attack{'' if attacker == 'I' else 's'}, {defender} defend{'' if defender == 'I' else 's'}.")
         if bout:
             parts.append("On the table: " + ", ".join(bout) + ".")
         if e.taking:
-            parts.append(f"{defender[:1].upper() + defender[1:]} {'are' if defender == 'you' else 'is'} taking the cards.")
+            parts.append(f"{defender[:1].upper() + defender[1:]} {'am' if defender == 'I' else 'is'} taking the cards.")
         if not e.deck:
             fewest = min(len(p.hand) for p in playing)
             closest = [p.seat for p in playing if len(p.hand) == fewest]
@@ -372,7 +377,7 @@ class DurakGame(SeesTheTable, TableGame):
         who = who[:1].upper() + who[1:]
         if not e.table:
             # «Хороший заход» was said to an empty table, «твой ход» on her own turn (CD19).
-            whose = "it is your own turn, not theirs" if waiting == [seat] else "they have not put a card down yet"
+            whose = "it is my own turn, not theirs" if waiting == [seat] else "they have not put a card down yet"
             return f"No card is on the table. Next to move: {who}, with a new attack; {whose}."
         if waiting == [e.defender]:
             cards = " and ".join(card_words(p.attack) for p in e.table if not p.defend)
@@ -387,11 +392,11 @@ class DurakGame(SeesTheTable, TableGame):
         names = {s.id: s.name for s in self.table.seats}
         loser = self.engine.durak
         if loser == HER:
-            end = "you lost and are the durak (the fool)."
+            end = "I lost and am the durak (the fool)."
         elif not loser:
             end = "a draw, nobody is the durak."
         else:
-            won = "you won, you got rid of your cards; " if HER in names else ""
+            won = "I won, I got rid of my cards; " if HER in names else ""
             end = f"{won}{names.get(loser, 'nobody')} lost and is the durak (the fool)."
         return [f"The game is over: {end}"], True
 
