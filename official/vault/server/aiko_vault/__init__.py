@@ -19,7 +19,9 @@ def start(ctx: PluginContext, store=None) -> None:
     """Serve Core; `store` is the system's credential store unless a test gives its own."""
     # An error's variables could hold a value: never in the log.
     logger.remove()
-    logger.add(sys.stderr, format="{message}", level="INFO", backtrace=False, diagnose=False)
+    # Core reads the level at the start of a line, so a warning is one in its log too.
+    line = "{level}: {message}"
+    logger.add(sys.stderr, format=line, level="INFO", backtrace=False, diagnose=False)
     service = Service(ctx.vault.names, ctx.vault.look_in, store)
     ctx.vault.serve(service.answer)
     ctx.add_app("vault", TITLE, page(), Pages(service).call)
