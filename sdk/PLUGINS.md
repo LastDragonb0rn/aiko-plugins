@@ -107,6 +107,8 @@ whose manifest asks for `characters`, `device`, `gpu`, `memory = ["notes"]`,
 `screen` or `songs` is not started either, and its card says to install it
 from the store: Core hands those only to a reviewed plugin (roadmap 6.2.3).
 Sandboxed plugins start side by side, one per processor core, up to eight.
+A line of its log that begins with a level (`WARNING: ...`, or as `loguru` writes it) has that
+level in Core's log; any other is INFO.
 
 Limits (`sandbox/guard.py`, Python audit hooks, before the plugin's code
 runs): it may connect only to the hosts in its manifest's `[permissions]
