@@ -1,0 +1,13 @@
+# An official plugin of the Aiko plugin registry (LastDragonb0rn/aiko-plugins).
+
+[plugin]
+id = "vault"
+name = "Vault"
+version = "0.1.0"
+author = "aiko"
+description = "Keeps your passwords and codes. Aiko gives them to you and never knows them."
+aiko_api = ">=1.35,<2.0"
+kind = "code"
+
+[entry]
+server = "aiko_vault:register"

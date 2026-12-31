@@ -1,0 +1,25 @@
+{
+  "schema": "aiko.registry.plugin/1",
+  "id": "vault",
+  "name": {
+    "en": "Vault",
+    "uk": "Сейф",
+    "ru": "Сейф",
+    "es": "Caja fuerte",
+    "ja": "金庫"
+  },
+  "description": {
+    "en": "Keeps your passwords and codes. {She|He} gives them to you and never knows them. The code is open.",
+    "uk": "Зберігає ваші паролі й коди. {Вона|Він} видає їх вам, а {сама|сам} їх не знає. Програма з відкритим кодом.",
+    "ru": "Хранит ваши пароли и коды. {Она|Он} выдаёт их вам, а {сама|сам} их не знает. Программа с открытым кодом.",
+    "es": "Guarda sus contraseñas y códigos. {Ella|Él} se los da a usted y nunca los conoce. El código es abierto.",
+    "ja": "パスワードや暗証番号を保管します。{彼女|彼}はあなたに渡すだけで、中身を知ることはありません。プログラムのコードは公開されています。"
+  },
+  "author": "Aiko",
+  "license": "MIT",
+  "category": "useful",
+  "source": {
+    "repo": "LastDragonb0rn/aiko-plugins"
+  },
+  "homepage": "https://github.com/LastDragonb0rn/aiko-plugins/tree/main/official/vault"
+}
