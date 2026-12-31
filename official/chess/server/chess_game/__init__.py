@@ -805,6 +805,20 @@ async def settled() -> None:
     while _telling:
         await asyncio.gather(*list(_telling), return_exceptions=True)
 
+
+def _on_unload() -> None:
+    """This copy is going away (updated, reloaded or turned off): stop its
+    in-flight move so an old copy cannot write a move the live copy never made.
+
+    On an update the new copy loads in a fresh module while this one's move is
+    still being thought out; left running it would reach the board and the disk
+    on its own and could diverge from the new copy (D174b). Cancelling it here
+    keeps one copy in charge.
+    """
+    for task in list(_telling):
+        task.cancel()
+    _telling.clear()
+
 # How a finished game ends for her, by the result line.
 HER_OUTCOME = {
     "she won": "win",
@@ -1041,6 +1055,7 @@ def register(ctx: PluginContext) -> None:
     # On a plain reload the module kept _resumed True from last time; clear it so
     # the first poll after the reload re-kicks her move if one is owed (D174b).
     _resumed = False
+    ctx.on_unload(_on_unload)
     _load_settings()
     _load_game()
     ctx.add_tool(chess_new_game)

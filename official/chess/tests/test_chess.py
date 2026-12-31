@@ -256,6 +256,23 @@ def test_a_reload_keeps_the_live_board_and_does_not_read_the_saved_one(monkeypat
     assert chess._state["result"] == "", "the saved game is not read over the live one"
 
 
+def test_a_going_away_copy_stops_its_in_flight_move():
+    # On an update the old copy keeps thinking while the new one loads; it must
+    # cancel that move on unload so two copies cannot both play (D174b / CH27).
+    async def scenario():
+        async def forever():
+            await asyncio.sleep(3600)
+
+        task = asyncio.get_running_loop().create_task(forever())
+        chess._telling.add(task)
+        chess._on_unload()
+        assert not chess._telling, "it lets go of the in-flight move"
+        await asyncio.sleep(0)
+        assert task.cancelled(), "the move task is cancelled"
+
+    asyncio.run(scenario())
+
+
 def test_the_built_board_page_ships_with_the_plugin():
     page = (ROOT / "chess_game" / "board.html").read_text("utf-8")
     assert "/*BUNDLE*/" not in page and "aiko.call" in page.replace(" ", "")
