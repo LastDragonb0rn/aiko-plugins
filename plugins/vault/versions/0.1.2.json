@@ -1,0 +1,23 @@
+{
+  "schema": "aiko.registry.version/1",
+  "id": "vault",
+  "version": "0.1.2",
+  "published_at": "2026-12-31T09:27:27Z",
+  "review": "reviewed",
+  "release": {
+    "repo": "LastDragonb0rn/aiko-plugins",
+    "tag": "vault-v0.1.2",
+    "commit": "a54d3884f7fe22a78740472cef99005d7ba5c11a"
+  },
+  "artifact": {
+    "url": "https://github.com/LastDragonb0rn/aiko-plugins/releases/download/vault-v0.1.2/vault-0.1.2.aiko",
+    "sha256": "d863ad0e6cc9fdbd90036a38b33d91faba70efe780541bb2bd546c683bd35b3c",
+    "size": 62823
+  },
+  "aiko_api": ">=1.35,<2.0",
+  "kind": "code",
+  "experimental": false,
+  "device": false,
+  "permissions": {},
+  "findings": []
+}
