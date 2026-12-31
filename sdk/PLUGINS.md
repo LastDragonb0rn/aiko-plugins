@@ -79,7 +79,16 @@ is` for each thing), 1,500 more. Most packs need no code: `kind = "declarative"`
 used fails the plugin with the reason on its card. The manual, written for people
 who do not program, is `docs/GAME_PACKS.md` of the aiko-plugins repository.
 
-**Sandbox.** With `sandbox: true` in the plugin's settings (`aiko.yaml` /
+**Who runs in the sandbox.** The store's reviewed plugins and packages signed by a trusted key
+run inside Core, every other installed one in the sandbox. That is noted in
+`~/.aiko/plugin-sandbox.json` (`pluginhost/boxes.py`), outside the profiles and outside the
+backup copies, so another profile or a restored one lets nothing out. A sandboxed plugin is
+exported unsigned. Plugins from a backup copy start in the sandbox; the same version from the
+store takes their place in a quiet moment. A package may hold only plain paths that stay inside
+its folder on Windows too (`companion/safe_names.py`), no two names that differ in case alone,
+and no compiled Python.
+
+**Sandbox.** There, or with `sandbox: true` in its settings (`aiko.yaml` /
 `~/.aiko`), the plugin runs in a Python process of its own
 (`companion/pluginhost/sandbox/`): it can import `aiko.sdk` and its own
 packages, never `companion`, and Core talks to it in JSON lines over the
@@ -130,7 +139,8 @@ on Windows it stays outside the wall. It installs only from the store as an
 official plugin; a file or a link with that id is refused, and a copy whose files
 differ from what the store gave does not start. It may also read Core's logs, memory
 and chats, never the files with its keys, to look whether a value was left there.
-Until the owner's vault is moved it starts only on a Core with `AIKO_VAULT_PLUGIN=true`.
+Its page alone is told in `request["from"]` which device opened it (`device`, `names`) and
+whether over a protected way (`secure`). Installed and turned on it takes the place of the vault inside Core, on the same entries; turned off or removed, that one is back.
 
 **Python packages.** `[dependencies] python` lists every package the plugin
 needs that Core does not ship, its own dependencies included, each pinned
@@ -366,7 +376,14 @@ SDK 1.8 lets a plugin bring an app of its own into the Aiko app:
   (e.g. `<data>.evil.example`), a low-bandwidth DNS channel no page-level code
   can close. The WebView/native layer must block the plugin frame's outbound
   requests to shut it fully; tracked as an open question for the plugin sandbox
-  (E41). `await
+  (E41). A frame cannot hide in shadow DOM either: the guard forces every
+  `attachShadow` open, routes `setHTMLUnsafe`, `parseHTMLUnsafe` and a
+  `<template shadowrootmode=closed>` through the same opening, matches a prefixed
+  `x:iframe` (made with `createElementNS`) by its `localName`, and captures the
+  browser's own `remove`, `removeChild` and `querySelectorAll` before any plugin
+  code runs so a plugin cannot neuter the walk; it also gives each shadow root
+  its own observer and observes the document node, so a mutation inside a shadow
+  or replacing `<html>` wholesale does not escape it (D357, D375). `await
   aiko.call({...})` goes to `await call(request)` on Core (`POST
   /api/hub/plugins/apps/<plugin>.<id>/call`, 64 KB each way, 10 s), and
   `aiko.lang` is `en`, `uk` or `ru`, and `aiko.character` is `{body, orb}`:
@@ -570,7 +587,8 @@ a plugin that knows which game is on and when something happened in it:
   her, or None when it cannot watch now: then Core watches its own way.
 - **`ctx.vault.serve(handler)`** (SDK 1.35) is for the plugin `vault` alone; for any other
   `ctx.vault` raises. Core asks `await handler({"op": ..., ...})` and gets a dict back;
-  the operations are in `vault-plugin/server/aiko_vault/service.py`. `ctx.vault.look_in`
+  the operations are in `vault-plugin/server/aiko_vault/service.py`. `ctx.vault.names` is
+  the list of the secrets' names, the one file in Core's folder that it may write; `ctx.vault.look_in`
   lists the folders of Core's it may read.
 - **`talk`** and **`await set_talk("rare")`**: how much she talks in games
   (`rare`, `normal`, `often`, `commentary`), the person's own setting.

@@ -13,6 +13,8 @@ VaultHandler = Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]
 class VaultPlace:
     """How Core reaches the vault, and what the vault may read of Core's."""
 
+    #: The vault's list of names: the one file outside its own folder that it may write.
+    names: Path
     #: Core's logs, memory and chats, to read only: a value must be in none of them.
     look_in: list[Path] = field(default_factory=list)
     handler: VaultHandler | None = None

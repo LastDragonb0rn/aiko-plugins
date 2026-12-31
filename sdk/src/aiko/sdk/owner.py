@@ -10,14 +10,16 @@ def is_owner(params: Any) -> bool:
     For a tool that must not run for anyone else (spending money, taking over
     the owner's PC): the app on the owner's devices counts, and so do the
     owner's chat accounts (`chat_owners`) once she is sure who is speaking.
+    The same answer as Core's own tools give: on a new install with no owner on
+    record yet, whoever types in the app is the owner, a voice is not (C442).
 
     Args:
         params: The tool call's `params`.
     """
     try:
-        from companion.tools.builtin.metrics import owner_accounts
+        from companion.tools.builtin.metrics import owner_is_acting
     except ImportError:
         # Outside Core nobody is known to be the owner.
         return False
 
-    return bool(owner_accounts(getattr(params, "app_resources", None)))
+    return owner_is_acting(getattr(params, "app_resources", None))
