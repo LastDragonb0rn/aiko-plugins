@@ -247,7 +247,7 @@ async def _her_turn(board: Board) -> str:
     if _state["result"] or board.white_to_move != _state["her_white"]:
         return ""
     chosen, by_engine, score = await _choose(board)
-    if _state["board"] is not board or _state["result"] or board.white_to_move != _state["her_white"]:
+    if _gone or _state["board"] is not board or _state["result"] or board.white_to_move != _state["her_white"]:
         return ""
     played = board.play(chosen)
     entry = _entry(chosen, "her")
@@ -393,6 +393,11 @@ _telling: set = set()  # news on its way to her, kept alive until sent
 # her turn hung on "Thinking…" (D174b). The first board request after a load
 # restarts it once.
 _resumed = False
+# Set when this copy is going away (update/reload/off). A cancellation on unload
+# can be swallowed in the model's HTTP call, so the going-away copy also checks
+# this after it has its move and bails before touching the board or the disk, so
+# two copies can never both play (D174b / CK23).
+_gone = False
 
 
 def _settings_file():
@@ -654,6 +659,8 @@ def _on_unload() -> None:
     on its own and could diverge from the new copy (D174b). Cancelling it here
     keeps one copy in charge.
     """
+    global _gone
+    _gone = True
     for task in list(_telling):
         task.cancel()
     _telling.clear()
@@ -844,11 +851,12 @@ PLACES = {
 
 def register(ctx: PluginContext) -> None:
     """Entry point named in plugin.toml."""
-    global _ctx, _resumed
+    global _ctx, _resumed, _gone
     _ctx = ctx
     # On a plain reload the module kept _resumed True from last time; clear it so
     # the first poll after the reload re-kicks her move if one is owed (D174b).
     _resumed = False
+    _gone = False
     ctx.on_unload(_on_unload)
     _load_settings()
     _load_game()

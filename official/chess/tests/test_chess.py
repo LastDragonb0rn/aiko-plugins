@@ -273,6 +273,28 @@ def test_a_going_away_copy_stops_its_in_flight_move():
     asyncio.run(scenario())
 
 
+def test_a_going_away_copy_drops_its_move_even_if_it_came_through(monkeypatch):
+    # The unload cancel can be swallowed in the model's HTTP call, so the move
+    # comes back anyway; the _gone flag must drop it before the board or the
+    # disk is touched, so two copies never both play (D174b / CH27).
+    board = engine.Board.start()
+    chess._state.update(board=board, her_white=True, result="", moves=[], plan="", told=None, silent=0)
+    move = board.legal_moves()[0]
+
+    async def choose(_b):
+        return move, False  # the model answered despite the cancel
+
+    monkeypatch.setattr(chess, "_choose", choose)
+    chess._gone = True
+    try:
+        played = asyncio.run(chess._her_turn(board))
+    finally:
+        chess._gone = False
+    assert played == "", "the going-away copy makes no move"
+    assert chess._state["moves"] == [], "nothing is written"
+    assert board.white_to_move is True, "the board is untouched"
+
+
 def test_the_built_board_page_ships_with_the_plugin():
     page = (ROOT / "chess_game" / "board.html").read_text("utf-8")
     assert "/*BUNDLE*/" not in page and "aiko.call" in page.replace(" ", "")
