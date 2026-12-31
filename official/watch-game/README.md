@@ -8,7 +8,7 @@ Source: [`official/watch-game`](https://github.com/LastDragonb0rn/aiko-plugins/t
 
 Say «let's play»: OBS starts by itself, for any game, about a minute and a half after the game has (`UNDER_WAY_S`): begun beside it, a game stayed at 30 frames a second. It closes with the game, and does not come back by itself within eight minutes of being closed (`REST_S`); asked for, it does. When something has happened (a fight just ended, another screen came) she looks at it, and Core decides whether it is worth a word. «Stop watching» closes OBS. On the page: set up, what she sees now, how often she speaks, start by itself with a game.
 
-Every match she sees to its results goes into a journal by itself: when, how long, how it ended, and what the game's own pack names (for Apex Legends the map, the squad, the place, kills, damage). Ask «how did I play today?», put a match right or delete it, by voice or on the page. What she could not read stays empty. A switch on the page turns the journal off.
+Every match she sees to its results goes into a journal by itself: when, how long, how it ended, and what the game's own pack names (for Apex Legends the map, the squad, the place, kills, damage). Ask «how did I play today?», put a match right or delete it, by voice or on the page. What she could not read stays empty. A switch on the page turns the journal off. In a wide window the settings stand on the left and the matches are a table with pages; on a phone they are a list.
 
 From ten matches with a known place on, her plan at the start of a match may name what the journal shows: the landing on this map that goes better or worse than the others, or a character of the squad your better matches were played with. When you close the game after two matches or more, she says one or two sentences about the evening, aloud in a conversation, else as a private message; not in quiet hours. All of it is counted by code ([`past.py`](server/watch_game/past.py)), and the switch of the journal turns it off too.
 
@@ -122,7 +122,7 @@ Only the owner may use them.
 | `start`, `stop` | watch, or stop and close OBS |
 | `peek` | one small picture of what she sees |
 | `set` | `setting`, `value` |
-| `matches` | the journal, by game |
+| `matches` | the journal, by game; `most` and `skip` for a page of it |
 | `forget_match`, `forget_game` | delete one match, or all of a game |
 | `undo` | take back what she changed by voice |
 

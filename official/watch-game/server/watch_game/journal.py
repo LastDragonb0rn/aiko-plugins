@@ -70,11 +70,11 @@ class Journal:
             found[match["game"]] = found.get(match["game"], 0) + 1
         return found
 
-    def last(self, game: str = "", most: int = PAGE) -> list[dict[str, Any]]:
-        """The last matches, of one game or of all, the newest first."""
+    def last(self, game: str = "", most: int = PAGE, skip: int = 0) -> list[dict[str, Any]]:
+        """The last matches, of one game or of all, the newest first; `skip` of them left out."""
         wanted = game.strip().casefold()
         found = [m for m in self._matches if not wanted or m["game"].casefold() == wanted]
-        return found[::-1][: max(0, most)]
+        return found[::-1][max(0, skip) :][: max(0, most)]
 
     def _find(self, match_id: int) -> dict[str, Any]:
         found = self._matches[-1:] if not match_id else self._matches
