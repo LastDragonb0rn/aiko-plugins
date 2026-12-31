@@ -462,6 +462,23 @@ def test_her_board_lines_skip_the_directors_debounce(monkeypatch):
     assert sent[0]["paced"] is True and sent[0]["requires_reply"] is True
 
 
+def test_a_going_away_copy_stops_its_in_flight_move():
+    # On an update the old copy keeps thinking while the new one loads; it must
+    # cancel that move on unload so two copies cannot both play (D174b / CK23).
+    async def scenario():
+        async def forever():
+            await asyncio.sleep(3600)
+
+        task = asyncio.get_running_loop().create_task(forever())
+        checkers._telling.add(task)
+        checkers._on_unload()
+        assert not checkers._telling, "it lets go of the in-flight move"
+        await asyncio.sleep(0)
+        assert task.cancelled(), "the move task is cancelled"
+
+    asyncio.run(scenario())
+
+
 def test_the_built_board_page_ships_with_the_plugin():
     page = (ROOT / "checkers_game" / "board.html").read_text("utf-8")
     assert "/*BUNDLE*/" not in page and "aiko.call" in page.replace(" ", "")
