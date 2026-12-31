@@ -561,7 +561,9 @@
       { className: 'card' },
       el('h2', {}, t('This device does not open the vault yet')),
       line(t('Press the button, then allow it on a device that opens the vault already: Settings, Vault, «Allow». The same is needed after the code was changed on another device.')),
-      fresh ? line(t('Waiting for you to allow it on the other device…'), '') : button(t('Ask to be let in'), askIn, 'main'),
+      ...(fresh
+        ? [line(t('Waiting for you to allow it on the other device…'), ''), line(t('Keep this page open until you type the code: once closed, this device has to ask again.'))]
+        : [button(t('Ask to be let in'), askIn, 'main')]),
     );
 
   const secondCheck = (known) =>
@@ -678,7 +680,7 @@
       line(t('What you type here goes to the vault sealed, and Aiko only carries it. The vault’s code is open for anybody to check.')),
       ...[bad].filter(Boolean),
       ...(state.code && !opens ? [newDevice()] : []),
-      ...(fresh && opens ? [el('section', { className: 'card' }, el('h2', {}, t('This device is let in')), line(t('Enter the code once, and it opens the vault from now on.')), button(t('Enter the vault code'), () => act(() => prove('edit')), 'main'))] : []),
+      ...(fresh && opens ? [el('section', { className: 'card' }, el('h2', {}, t('This device is let in')), line(t('Enter the code once, and it opens the vault from now on.')), line(t('Keep this page open until you type the code: once closed, this device has to ask again.')), button(t('Enter the vault code'), () => act(() => prove('edit')), 'main'))] : []),
       ...(state.update ? [newVersion(state.update, opens)] : []),
       secondCheck(opens),
       el(
