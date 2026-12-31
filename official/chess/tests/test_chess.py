@@ -192,6 +192,70 @@ def test_the_board_restarts_her_move_after_a_reload():
     assert any(m["by"] == "her" for m in chess._state["moves"]), "she takes her turn after a reload"
 
 
+def test_a_plain_reload_re_runs_register_and_still_restarts_her_move(monkeypatch, tmp_path):
+    # A plain reload (install another plugin, /api/hub/reload) re-runs register() in
+    # the SAME module, where _resumed was left True. register() must clear it so the
+    # first poll after the reload re-kicks her owed move instead of hanging (D174b).
+    page = tmp_path / "board.html"
+    page.write_text("<p>board</p>", "utf-8")
+    monkeypatch.setattr(chess, "PAGE", page)
+    monkeypatch.setattr(chess, "_load_settings", lambda: None)
+    monkeypatch.setattr(chess, "_game_file", lambda: None)
+    chess._state.update(
+        board=engine.Board.start(), her_white=True, result="", moves=[], plan="", told=None, silent=0
+    )
+    chess._telling.clear()
+    chess._resumed = True  # as the previous life left it
+    kept_ctx = chess._ctx
+    try:
+        chess.register(_Ctx())  # the reload
+
+        async def scenario():
+            await chess.app_call({"op": "state"})
+            await chess.settled()
+
+        asyncio.run(scenario())
+        assert any(m["by"] == "her" for m in chess._state["moves"]), "she moves after a plain reload"
+    finally:
+        chess._ctx = kept_ctx
+        chess._state["board"] = None
+
+
+def test_a_reload_keeps_the_live_board_and_does_not_read_the_saved_one(monkeypatch, tmp_path):
+    # On a plain reload the live game is still in memory; _load_game() must keep it,
+    # not replace the board with the saved copy, or an in-flight move is stranded (D174b).
+    path = tmp_path / "game.json"
+    saved = engine.Board.start()
+    path.write_text(
+        json.dumps(
+            {
+                "result": "the person won",
+                "her_white": True,
+                "moves": [],
+                "plan": "",
+                "told": None,
+                "silent": 0,
+                "board": {
+                    "squares": saved.squares,
+                    "white_to_move": saved.white_to_move,
+                    "castling": saved.castling,
+                    "en_passant": saved.en_passant,
+                    "history": saved.history,
+                },
+            }
+        ),
+        "utf-8",
+    )
+    monkeypatch.setattr(chess, "_game_file", lambda: path)
+    live = engine.Board.start()
+    chess._state.update(board=live, her_white=True, result="", moves=[], plan="", told=None, silent=0)
+
+    chess._load_game()
+
+    assert chess._state["board"] is live, "the live board is kept"
+    assert chess._state["result"] == "", "the saved game is not read over the live one"
+
+
 def test_the_built_board_page_ships_with_the_plugin():
     page = (ROOT / "chess_game" / "board.html").read_text("utf-8")
     assert "/*BUNDLE*/" not in page and "aiko.call" in page.replace(" ", "")
