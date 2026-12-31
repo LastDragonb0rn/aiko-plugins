@@ -133,7 +133,14 @@ python official/vault/check.py             # the installed vault against this fo
 ```
 
 What a tester checks before a release is in [CASES.md](https://github.com/LastDragonb0rn/aiko-plugins/blob/main/official/vault/CASES.md). The automatic tests
-still run in Aiko's own repository, together with her Core, and are not published yet.
+are in [`tests`](https://github.com/LastDragonb0rn/aiko-plugins/tree/main/official/vault/tests): they try what this page promises on
+the vault itself, with made-up secrets, without Aiko. They need Node, for the page's own code:
+
+```bash
+uv run --no-project --with ./sdk --with cryptography --with pytest pytest -q official/vault/tests
+```
+
+How the vault and Aiko's Core fit together is tested in Aiko's own repository, which is not open.
 
 ## What it cannot promise
 
