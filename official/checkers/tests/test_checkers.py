@@ -40,6 +40,9 @@ def _no_long_thinking(monkeypatch):
     """A short full look at every move: the tests do not wait for the deeper ones."""
     short = {k: dataclasses.replace(v, seconds=0.0, depth=4) for k, v in search.LEVELS.items()}
     monkeypatch.setattr(search, "LEVELS", short)
+    # The one-time "restart her move after a reload" nudge is off by default in
+    # tests, so only the test for it (D174b) exercises it.
+    monkeypatch.setattr(checkers, "_resumed", True)
 
 
 def play(text):
@@ -48,6 +51,25 @@ def play(text):
 
 def start(*args):
     return asyncio.run(checkers.new_game(*args))
+
+
+def test_the_board_restarts_her_move_after_a_reload():
+    # A game read back with her to move (as after a plugin reload mid-think)
+    # must not hang on "Thinking…": the first board request restarts it (D174b).
+    checkers._state.update(
+        board=engine.Board.start(), her_white=True, result="", moves=[], plan="", told=0, silent=0
+    )
+    checkers._telling.clear()
+    checkers._resumed = False
+
+    async def scenario():
+        await checkers.app_call({"op": "state"})
+        await checkers.settled()
+
+    asyncio.run(scenario())
+    assert any(m["by"] == "her" for m in checkers._state["moves"]), "she takes her turn after a reload"
+
+
 sq = engine.square
 
 

@@ -39,6 +39,9 @@ def _no_long_thinking(monkeypatch):
     monkeypatch.setattr(
         engine, "LEVELS", {k: dataclasses.replace(v, seconds=0.0) for k, v in engine.LEVELS.items()}
     )
+    # The one-time "restart her move after a reload" nudge is off by default in
+    # tests, so only the test for it (D174b) exercises it.
+    monkeypatch.setattr(chess, "_resumed", True)
 
 
 def play(text):
@@ -169,6 +172,24 @@ def test_her_turn_offers_no_moves_to_the_person():
     assert len(state["moves"]) == 1 and state["legal"]
     chess._state["result"] = "draw"
     assert asyncio.run(chess.app_call({"op": "state"}))["legal"] == []
+
+
+def test_the_board_restarts_her_move_after_a_reload():
+    # A game read back with her to move (as after a plugin reload mid-think)
+    # must not hang on "Thinking…": the first board request restarts it (D174b).
+    chess._state.update(
+        board=engine.Board.start(), her_white=True, result="", moves=[], plan="", told=None, silent=0
+    )
+    chess._telling.clear()
+    chess._resumed = False
+
+    async def scenario():
+        state = await chess.app_call({"op": "state"})
+        await chess.settled()
+        return state
+
+    asyncio.run(scenario())
+    assert any(m["by"] == "her" for m in chess._state["moves"]), "she takes her turn after a reload"
 
 
 def test_the_built_board_page_ships_with_the_plugin():
