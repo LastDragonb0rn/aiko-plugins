@@ -868,6 +868,11 @@ def _record_result(name: str) -> None:
 async def _answer_on_board(board: Board, before: int, was: int | None) -> None:
     """Her move on the board, then the news of both moves, once the board has shown them."""
     await _her_turn(board)
+    if _gone:
+        # This copy is going away: _her_turn made no move, so saving now would
+        # write a board without her move (fewer moves than the live copy) and
+        # tell her about a move that never happened (D174b / CH27).
+        return
     if _state["board"] is not board or _state["result"] == RESIGNED:
         return  # another game, or one resigned while she thought: she knows of that already
     now = await asyncio.to_thread(_her_share, board)

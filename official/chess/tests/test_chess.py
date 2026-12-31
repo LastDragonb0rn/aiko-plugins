@@ -295,6 +295,36 @@ def test_a_going_away_copy_drops_its_move_even_if_it_came_through(monkeypatch):
     assert board.white_to_move is True, "the board is untouched"
 
 
+def test_a_going_away_copy_writes_nothing_on_the_board_answer(monkeypatch):
+    # Past _her_turn, _answer_on_board must also bail when the copy is going
+    # away: else it saves a board without her move and tells her of a move that
+    # never happened (D174b / CH27). Checking the board alone is not enough.
+    board = engine.Board.start()
+    chess._state.update(
+        board=board, her_white=True, result="",
+        moves=[{"uci": "e2e4", "san": "e4", "by": "you"}], plan="", told=None, silent=0,
+    )
+    saved, told = [], []
+    monkeypatch.setattr(chess, "_save_game", lambda: saved.append(1))
+
+    async def tell(*_a, **_k):
+        told.append(1)
+
+    monkeypatch.setattr(chess, "_tell_her", tell)
+
+    async def choose(_b):
+        return board.legal_moves()[0], False  # the model answered despite the cancel
+
+    monkeypatch.setattr(chess, "_choose", choose)
+    chess._gone = True
+    try:
+        asyncio.run(chess._answer_on_board(board, 0, None))
+    finally:
+        chess._gone = False
+    assert not saved, "nothing is written to disk"
+    assert not told, "she is not told of a move that did not happen"
+
+
 def test_the_built_board_page_ships_with_the_plugin():
     page = (ROOT / "chess_game" / "board.html").read_text("utf-8")
     assert "/*BUNDLE*/" not in page and "aiko.call" in page.replace(" ", "")
