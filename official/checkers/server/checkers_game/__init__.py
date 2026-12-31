@@ -388,6 +388,11 @@ def news_delay(*, walk: bool, speak: bool) -> float:
 
 _settings: dict = {"walk": True, "sound": True, "bar": True}
 _telling: set = set()  # news on its way to her, kept alive until sent
+# A plugin reload (an update, or installing any other plugin) builds this module
+# afresh and reads the game back, but nobody restarts her move, so a game left on
+# her turn hung on "Thinking…" (D174b). The first board request after a load
+# restarts it once.
+_resumed = False
 
 
 def _settings_file():
@@ -566,6 +571,21 @@ async def app_call(request: dict) -> dict:
 
 async def _answer(request: dict) -> dict:
     op = request.get("op")
+    global _resumed
+    if not _resumed:
+        _resumed = True
+        # After a reload: if the loaded game waits on her and no move is already
+        # on its way, play it once (D174b). Ops that start their own move (new,
+        # move, resign) need no nudge.
+        board = _state["board"]
+        if (
+            op not in ("new", "move", "resign")
+            and board is not None
+            and not _state["result"]
+            and board.white_to_move == _state["her_white"]
+            and not _telling
+        ):
+            _later(_answer_on_board(board, len(_state["moves"])))
     if op == "settings":
         for key in ("walk", "sound", "bar"):
             if isinstance(request.get(key), bool):
