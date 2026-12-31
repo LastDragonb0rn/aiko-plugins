@@ -69,6 +69,7 @@ and why, what it keeps and what stays after removal. The same file is inside the
 
 - [Wikipedia](official/wikipedia/README.md): she looks things up
 - [Tailscale: Aiko away from home](official/tailscale/README.md): reach the home computer from anywhere
+- [Vault](official/vault/README.md): your passwords and codes; Aiko gives them to you and never knows them
 
 ## Trials
 

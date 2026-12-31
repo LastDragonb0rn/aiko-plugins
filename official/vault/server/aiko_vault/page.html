@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Nothing leaves this page but what aiko.call carries, sealed. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; padding: 16px; max-width: 640px; font: 15px/1.45 system-ui, sans-serif; background: var(--ground); color: var(--text); }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 0 0 6px; }
+  p { margin: 6px 0; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .print { overflow-wrap: anywhere; }
+  .error { color: var(--danger); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 14px 16px; margin: 12px 0; }
+  .secret { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .secret:first-child { border-top: 0; }
+  .secret b { flex: 1 1 100%; font-weight: 500; overflow-wrap: anywhere; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  input { width: 100%; font: inherit; color: var(--text); background: var(--ground); border: 1px solid var(--line); border-radius: 14px; padding: 11px 14px; margin-top: 8px; }
+  button { font: inherit; min-height: 40px; border: 0; cursor: pointer; border-radius: 20px; padding: 8px 18px; background: transparent; color: var(--text); position: relative; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+  button.main { background: var(--text); color: var(--ground); }
+  button.line { border: 1px solid var(--line); }
+  button.danger { color: var(--danger); }
+  button:disabled { opacity: .4; cursor: default; }
+  :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .wave { position: absolute; border-radius: 50%; background: rgba(255, 200, 40, .35); transform: scale(0); animation: wave .5s ease-out forwards; pointer-events: none; }
+  @keyframes wave { to { transform: scale(1); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .wave { display: none; } }
+  .over { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, .55); overflow: auto; }
+  .window { width: min(360px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 28px; padding: 22px; text-align: center; outline: 0; }
+  .boxes { display: flex; justify-content: center; gap: 8px; margin: 16px 0 8px; }
+  .boxes i { width: 34px; height: 42px; border: 1px solid var(--line); border-radius: 12px; display: grid; place-items: center; }
+  .boxes i.on::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--text); }
+  .boxes i.now { border-color: var(--text); }
+  .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0; }
+  .pad button { min-height: 52px; font-size: 20px; border-radius: 26px; background: var(--ground); }
+  .note { min-height: 22px; }
+  .what { font-weight: 500; overflow-wrap: anywhere; }
+  .value { font: 500 24px/1.4 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; user-select: all; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 18px; margin: 14px 0; }
+  .switch { display: flex; align-items: center; gap: 12px; text-align: start; margin-top: 8px; border-radius: 14px; cursor: pointer; }
+  .switch span { flex: 1; }
+  .switch p { margin: 0; }
+  .switch input { appearance: none; width: 48px; height: 28px; margin: 0; padding: 0; flex: none; border-radius: 14px; position: relative; cursor: pointer; }
+  .switch input::after { content: ""; position: absolute; width: 16px; height: 16px; left: 5px; top: 5px; border-radius: 50%; background: var(--muted); }
+  .switch input:checked { background: var(--text); }
+  .switch input:checked::after { left: 25px; background: var(--ground); }
+</style>
+</head>
+<body>
+<main id="vault" aria-live="polite"></main>
+<div id="over"></div>
+<script>
+/*SEAL*/
+</script>
+<script>
+/*WORDS*/
+</script>
+<script>
+/*PAGE*/
+</script>
+</body>
+</html>
