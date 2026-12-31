@@ -74,6 +74,16 @@ def test_a_game_folder_that_is_a_whole_drive_makes_nothing_a_game():
     assert game_name(small_window, [{"name": "X", "folder": "D:\\"}]) is None
 
 
+def test_a_game_inside_another_games_folder_has_its_own_name():
+    """WG33: Core said one name, the PC part the other."""
+    inner = window(path=r"D:\Games\Big\mods\Small\small.exe", rect=(0, 0, 800, 600))
+    games = [
+        {"name": "Big", "folder": r"D:\Games\Big"},
+        {"name": "Small", "folder": r"D:\Games\Big\mods\Small"},
+    ]
+    assert game_name(inner, games) == game_name(inner, games[::-1]) == "Small"
+
+
 # ---- the moments ---------------------------------------------------------------------
 
 

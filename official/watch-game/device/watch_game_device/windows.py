@@ -53,10 +53,11 @@ def game_name(window: Window | None, games: Iterable[dict]) -> str | None:
     """The game this window is of, or None when it is something else."""
     if window is None or window.minimized or not window.path:
         return None
-    for game in games:
-        folder = str(game.get("folder") or "")
-        if folder and inside(window.path, folder):
-            return str(game.get("name") or "") or window.title
+    homes = [g for g in games if g.get("folder") and inside(window.path, str(g["folder"]))]
+    if homes:
+        # One game's folder may lie inside another's: the nearest is the game's own, as in Core.
+        game = max(homes, key=lambda g: len(PureWindowsPath(str(g["folder"])).parts))
+        return str(game.get("name") or "") or window.title
     stem = PureWindowsPath(window.path).stem.lower()
     if stem in NOT_GAMES or not window.covers_the_screen:
         return None

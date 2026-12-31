@@ -616,7 +616,11 @@ def register(ctx: PluginContext) -> None:
         await params.result_callback(answer)
 
     async def stop_watching_play(params):
-        """Stop watching the user play and close OBS ("enough", "stop watching my game")."""
+        """Stop watching the user play and close OBS.
+
+        Call it for "enough", "stop watching my game", «перестань смотреть», «не
+        смотри», «хватит смотреть»: to say that you stop does not stop anything.
+        """
         if not is_owner(params):
             await params.result_callback({"error": "only your owner can stop this"})
             return
