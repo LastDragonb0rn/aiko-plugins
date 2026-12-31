@@ -33,6 +33,21 @@ names = ["My Game"]              # as Steam or the game's window writes it
 "My Game" also covers a longer name that starts the same way ("My Game:
 Gold Edition"), but not a sequel: list "My Game 2" as well if the pack fits it.
 
+Some games draw a line on the small map from the player to the next safe area, only
+while the player is outside it. A model mostly does not see a thing that thin, so
+Aiko can look for it by its pixels (`aiko_api = ">=1.37,<2.0"`):
+
+```toml
+[game.next_area]
+map = [0.026, 0.046, 0.152, 0.269]  # the frame of the map: left, top, right, bottom
+player = [0.0885, 0.1574]           # where the line starts
+line = "orange"                     # the only colour so far
+frame = "white"                     # the map's frame; without it on the screen nothing is looked for
+```
+
+All in parts of a full 16:9 screenshot: 0 is left or top, 1 is right or bottom. Leave the
+table out when your game has no such line.
+
 ## 2. game.md
 
 Up to seven parts, each under its own heading, in English (she speaks your

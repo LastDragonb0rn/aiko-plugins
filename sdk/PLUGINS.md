@@ -68,6 +68,12 @@ later_gb = 8                    # what it offers to download after the install (
 
 [game]                          # a game pack (SDK 1.31): `game.md` beside this file
 names = ["Hades"]               # the games it is about, as their store writes them
+
+[game.next_area]                # optional (SDK 1.37): the line on its map to the next area
+map = [0.026, 0.046, 0.152, 0.269]  # the map's frame: left, top, right, bottom, in parts
+player = [0.0885, 0.1574]           # where the line starts, in parts of a 16:9 picture
+line = "orange"
+frame = "white"                     # without this frame there is no map on the screen
 ```
 
 **Game pack.** A plugin with a `[game]` table brings `game.md`, a text about one
@@ -76,7 +82,10 @@ six headings, `# Screen`, `# Remind`, `# Quiet`, `# Tactics`, since SDK 1.32
 `# Start` (how to play by who is in the squad), 6,000 characters in all, and since
 SDK 1.33 `# Record` (what to write down of a finished match, a line `- name: what it
 is` for each thing), 1,500 more. Most packs need no code: `kind = "declarative"`. A text that cannot be
-used fails the plugin with the reason on its card. The manual, written for people
+used fails the plugin with the reason on its card. Some games draw a line on the small map from
+the player to the next safe area, and only while the player is outside it:
+`[game.next_area]` says where, and Core finds it by its pixels
+(`companion/vision/pointer.py`), since a model mostly does not see it. The manual, written for people
 who do not program, is `docs/GAME_PACKS.md` of the aiko-plugins repository.
 
 **Who runs in the sandbox.** The store's reviewed plugins and packages signed by a trusted key

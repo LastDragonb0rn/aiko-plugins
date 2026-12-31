@@ -4,22 +4,22 @@
 # Screen
 
 - The game may be in the player's language, all its words and the names of the legends too ("ВАЛЬКИРИЯ" is Valkyrie). The English words below stand for the same signs.
-- Bottom left, the lowest and largest card is the player. Thin segments on top: shield; the line right under them: health. A white shield is short even when full; only dark, empty segments mean it is damaged. The wide strip above the card ("NEXT LVL", "MAX LEVEL") is progress, not a shield.
+- Bottom left, the lowest and largest card is the player. Thin segments on top: shield; the line right under them: health. A white shield is short even when full; only dark, empty segments mean it is damaged. The wide strip above the card ("NEXT LVL") is progress.
 - The smaller cards above it are the teammates, with bars of their own. A red card or red mark: that teammate is knocked. A green card, "RECOVER BANNER": pick up the banner. "DELIVER TO BEACON": the banner is with us, take it to a respawn beacon.
-- Top left: the map. Under it the ring: a round number and a timer. "CLOSING" with a bar: the ring is moving now. A number in a circle with a timer: it will move when the timer ends. On the map, orange or red is outside the present ring; the white circle is the next ring, the arrow is the player.
-- "GET BACK IN THE RING" or everything tinted red-orange: the player is outside.
-- Bottom right: the weapon. The large number is the magazine, the small one below it is what is left in reserve. No number: hands or a knife are out.
-- The name of the place the player has just entered stands large and white right of the small map, top left, for four seconds. Small labels are not it.
-- Bottom centre: the ultimate; a glowing icon without a percent: it is ready.
-- Top right: squads left, kills, damage. Below it the kill feed.
+- Top left: the map. Under it the ring: a round number and a timer. "CLOSING" / "СУЖЕНИЕ": the ring moves now, its time is what is left of that. A number with a timer: it moves when that ends. On the map, the arrow is the player, orange or red is outside the present ring, the white circle is the next ring. A thin orange line from the arrow to that circle: the player is outside the next ring; other orange strokes are part of the map.
+- "GET BACK IN THE RING" or everything tinted red-orange: the player is outside. "ВЕРНУТЬ 53 сек": time to bring a teammate back, not the ring.
+- Bottom right: the weapon. Large number: the magazine, small: the reserve. No number: hands or a knife.
+- The name of the place the player has just entered stands large and white right of the small map, top left, for four seconds.
+- Bottom centre: the ultimate; no percent: ready.
+- Top right: squads left, kills, damage; below, the kill feed.
 - A legend picture and "spectating" with another player's name: those bars are not theirs.
 - After the match: a page with the place of the squad ("SQUAD ELIMINATED", "CHAMPIONS OF THE ARENA", "#15"). Under the name of each of the three stand kills / assists / knocks in a row, 1/0/1: only the first is the kills; then the damage. The kills of the whole squad stand there too. No menu.
 
 # Remind
 
-- Where to stand (topic "place"): it is quiet, the ring has not closed yet and the player stands low, in the open or at the edge. Name one house, rock or height on the screen, or on the map inside the next ring. Silent when they are well placed or on the way.
-- Time to leave (topic "leave"): fewer of us than of them, a teammate just fell with enemies near, or a second squad joins the fight. Say it at once, also in a fight: leave, and which way, by a cover or a door on the screen. Not when the last enemy is nearly down.
-- Go to the ring (topic "ring"): once, about half a minute before it starts to close ("CLOSING" is not there yet, the timer or the course of the match says 0:40 to 0:20), the player is plainly outside the white circle of the next ring and does not go there. Call it "the next ring", say which way and past what cover. Silent when the circle is not on the map. Never once it closes.
+- Where to stand (topic "place"): it is quiet, the ring has not closed yet and the player stands low, in the open or at the edge. Name one house, rock or height on the screen, or on the map inside the next ring. Silent when well placed or on the way.
+- Time to leave (topic "leave"): fewer of us than of them, a teammate just fell with enemies near, or a second squad joins the fight. Say it at once, in a fight too: leave, and which way, by a cover or a door on the screen. Not when the last enemy is nearly down.
+- Go to the ring (topic "ring"): once, about half a minute before it starts to close (the timer or the course of the match says 0:40 to 0:20, no "CLOSING" yet), the player is plainly outside the next ring and does not go there. Call it "the next ring", say which way and past what cover. Silent with neither the circle nor the line on the map, and once it closes.
 - A teammate is knocked: not that they are, but from where to come and when, so that nobody else goes down.
 - The banner is with us and it is quiet: a beacon that is near and out of sight of others.
 - The player is badly hurt in the open: step back to the teammates or behind cover, by a place that is on the screen.
@@ -37,9 +37,9 @@
 - Knocked or badly hurt far from the teammates more than once: wait for them, go in together.
 - Loses the shield in the open again and again: move from cover to cover, take the high ground first.
 - Caught by the ring twice: leave when the timer starts, not when the ring moves.
-- Hit by a third squad right after fights: leave the place or take cover before looting.
-- Goes back into the same lost fight: step back, come from another side.
-- The ultimate stays ready through several fights: use it to start one or to get out of one.
+- Hit by a third squad right after fights: leave or take cover before looting.
+- Goes back into a lost fight: come from another side.
+- The ultimate stays ready through several fights: start one or get out with it.
 
 # Start
 
@@ -50,7 +50,7 @@ Classes. Assault: Bangalore, Revenant, Fuse, Mad Maggie, Ballistic. Skirmisher: 
 - Two or more support: long fights together, revive and come back, do not trade one for one.
 - Two or more assault or skirmisher: open fights first and fast, all three at once, leave before a third squad comes.
 - A controller: take a building inside the next ring early and let them come. A ring console shows the next ring.
-- Recon: go up to a survey beacon that stands on the map and scan with it before moving; fight only those you have seen.
+- Recon: go up to a survey beacon that stands on the map and scan with it before moving; fight only those seen.
 - No support: nobody to save you, keep closer and leave a lost fight sooner.
 - No way to move fast: go to the ring early.
 - One of each kind: name who goes in first and who holds the cover.
