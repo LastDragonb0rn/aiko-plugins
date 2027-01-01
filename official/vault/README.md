@@ -11,6 +11,8 @@ You type a secret into the vault's page. It is locked at once and lies in the sy
 When you ask Aiko for it, the vault's page opens on your device and asks for a six-digit code, a face or a finger. Then the value is
 on the screen for half a minute, and, if you asked for it, Aiko's voice says it. Her brain, the chat and the log never get it.
 
+A switch on the page, off at first, also copies the value to that device's clipboard as soon as you confirm it, for a minute.
+
 ## How it works
 
 ```mermaid
@@ -73,6 +75,11 @@ vault hands to Core, «takes» is what it gets back. These are all of them; `ctx
 
 The vault has no network. What it sends goes through Core to your own device, sealed. A value said aloud is made into speech by the voice you
 chose for Aiko.
+
+With «Copy a secret to the clipboard at once» on, the page gives the value, after a right code, face or finger, to the Aiko app on
+your device in the open, since a page cannot write to the clipboard by itself. The app puts it there marked as a secret, so that Windows keeps it
+out of the clipboard's history and of its copy in the cloud, and takes it away after a minute, unless you have copied something else by then. With the
+switch off the app never sees a value. Only an app on Windows, macOS, Linux or Android can do it; elsewhere there is no switch.
 
 ## Permissions
 
@@ -148,6 +155,9 @@ How the vault and Aiko's Core fit together is tested in Aiko's own repository, w
   this code does not rule that out.
 - **Six digits hold because the tries are counted.** Somebody who has a copy of your device's storage *and* of the home computer's store can
   guess the code on their own machine. If a face or a finger is on, both copies open the values without it.
+- While a value is in the clipboard, every program on that device can read it, and one made to collect clipboards can ignore the mark. On a Mac,
+  Apple's shared clipboard may hand it to your other Apple devices. On Android the clipboard is emptied after a minute even if you have copied something else
+  since: Android does not tell an app in the background what is there.
 - Another program of the same user on the home computer can read the credential store. It finds locked values.
 - Only on Windows is there a wall made by the system between the vault and other plugins nobody reviewed.
 - A code nobody remembers cannot be looked up. A face or a finger can set a new one; without them the vault can only be erased.

@@ -13,15 +13,18 @@
   /** What is kept: `<name>.<word>`, each under a word of its own, so nothing is written over. */
   const DEVICE = 'aiko.device';
   const FINGER = 'aiko.finger';
+  /** The setting «copy at once», on this device alone. */
+  const COPY = 'aiko.copy.on';
   /** Written down before anything counts on it: the app says so once it is on the disk. */
-  const keepOf = async (name, word, value) => {
-    const key = `${name}.${word}`;
+  const keepOf = (name, word, value) => keep(`${name}.${word}`, value);
+  const keep = async (key, value) => {
     const { kept } = await window.aiko.key({ op: 'keep', key, value });
     if (!kept || (kept[key] || '') !== value) throw new Error('not kept');
     window.aiko.kept = kept;
   };
   const ASK_AGAIN_MS = 4000;
   const SHOWN_S = 30;
+  const COPIED_S = 60;
 
   const words = VAULT_WORDS[window.aiko.lang] || {};
   /** The words of the page's language; `{name}` is filled in. */
@@ -236,6 +239,20 @@
       ? t('The faces or fingerprints on this device have changed. Enter the code, then turn this on again in Settings.')
       : error instanceof NoKey ? '' : why(error);
 
+  // ---- the clipboard ---------------------------------------------------------------------
+
+  /** Whether the app can put a value there and keep it out of the clipboard's history. */
+  let canCopy = false;
+  const copies = () => canCopy && !!window.aiko.kept[COPY];
+  /**
+   * The value goes to the app in the open, and the app to the clipboard: nobody else can put it
+   * there. Only for who turned it on, and only after a right proof.
+   */
+  const copy = async (value) => {
+    const { copied } = await window.aiko.key({ op: 'copy', value, seconds: COPIED_S }).catch(() => ({}));
+    return copied ? t('Copied. In a minute it goes from the clipboard by itself.') : t('Not copied: the clipboard did not take it.');
+  };
+
   // ---- the window for the code --------------------------------------------------------
 
   const simple = (code) => {
@@ -444,6 +461,11 @@
     }
     giving.value = value;
     giving.left = SHOWN_S;
+    if (copies())
+      void copy(value).then((note) => {
+        giving.copied = note;
+        if (giving.value) draw();
+      });
     value = '';
     draw();
     if (!document.hidden) void ask({ op: 'shown', id }).catch(() => undefined);
@@ -467,6 +489,7 @@
       ...(giving.value
         ? [el('p', { className: 'value' }, giving.value), el('p', { className: 'muted' }, t('It goes from the screen by itself.'), ' ', el('span', { id: 'left' }, clock(giving.left)))]
         : []),
+      giving.value && giving.copied ? el('p', { className: 'muted', role: 'status' }, giving.copied) : '',
       wrongs(giving) || '',
       button(giving.value ? t('Hide') : t('Close'), hide, 'main'),
     );
@@ -596,6 +619,13 @@
           el('span', {}, { face: 'Face ID', touch: 'Touch ID' }[keyKind] || t('Face or fingerprint'), line(t('On this device. If it does not work, the code is asked for'))),
           el('input', { type: 'checkbox', checked: state.biometry, onclick: (event) => { event.preventDefault(); void turnKey(); } }),
         ),
+      known && canCopy &&
+        el(
+          'label',
+          { className: 'switch' },
+          el('span', {}, t('Copy a secret to the clipboard at once'), line(t('On this device, as soon as you confirm it. It goes from there after a minute; until then other programs can read it.'))),
+          el('input', { type: 'checkbox', checked: copies(), onclick: (event) => { event.preventDefault(); void act(() => keep(COPY, copies() ? '' : '1')); } }),
+        ),
       el(
         'div',
         { className: 'row' },
@@ -701,6 +731,8 @@
   const start = async () => {
     // An app with no such key, or on a computer without one, answers with nothing.
     keyKind = await key({ op: 'kind' }).then((answer) => answer.kind || null, () => null);
+    // An app from before this setting knows no such question.
+    canCopy = await key({ op: 'can_copy' }).then((answer) => answer.copy === true, () => false);
     await refresh();
     if (!state || !state.request) return undefined;
     // On a device that does not open the vault yet, it says so instead.
