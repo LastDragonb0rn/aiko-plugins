@@ -7,12 +7,12 @@ description: Test an Aiko plugin against the public aiko-sdk without Aiko, then 
 
 ## Where the files are
 
-Paths here are in the public repository `LastDragonb0rn/aiko-plugins`. Work
-from a fresh checkout beside the plugin, never from memory (the SDK grows
-every week), and read a file there before you rely on it:
+Paths here are in the public repository `LastDragonb0rn/aiko-plugins`. Read them
+in a checkout beside the plugin, never from memory: the SDK grows every week.
+None there yet?
 
 ```bash
-git clone --depth 1 https://github.com/LastDragonb0rn/aiko-plugins   # or: git -C aiko-plugins pull
+git clone --depth 1 https://github.com/LastDragonb0rn/aiko-plugins
 ```
 ## Without Aiko
 
@@ -30,6 +30,9 @@ tool called through `result_callback`.
   `~/.aiko`.
 - **The network**: put a stand-in for the function that goes online. A test
   that needs the internet fails for somebody else.
+
+- **The oldest SDK you promise** in `aiko_api`:
+  `uv run --with "aiko-sdk==1.N" pytest`. A plain run takes the newest.
 
 A test that only checks that `register` added something proves little: call it
 and look at the answer, and at the empty and the broken case too.

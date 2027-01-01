@@ -110,7 +110,7 @@ def test_every_quoted_heading_exists(name):
     )
     flat = " ".join(body.split())
     quoted = re.findall(r'"([A-Z][^"]{3,60})"\s*(?:\(|in|has|says|and)', flat)
-    quoted = [q.strip(".") for q in quoted if "`" not in q]
+    quoted = [q.strip(".") for q in quoted]
     template = (ROOT / "template" / "README.md").read_text(encoding="utf-8")
     for heading in quoted:
         assert heading in docs or heading in template, heading

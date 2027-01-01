@@ -7,12 +7,12 @@ description: Choose an Aiko plugin's permissions and make it run in Aiko's plugi
 
 ## Where the files are
 
-Paths here are in the public repository `LastDragonb0rn/aiko-plugins`. Work
-from a fresh checkout beside the plugin, never from memory (the SDK grows
-every week), and read a file there before you rely on it:
+Paths here are in the public repository `LastDragonb0rn/aiko-plugins`. Read them
+in a checkout beside the plugin, never from memory: the SDK grows every week.
+None there yet?
 
 ```bash
-git clone --depth 1 https://github.com/LastDragonb0rn/aiko-plugins   # or: git -C aiko-plugins pull
+git clone --depth 1 https://github.com/LastDragonb0rn/aiko-plugins
 ```
 Until a maintainer has reviewed a version, people's Aiko runs it in a sandbox:
 a process of its own with no Core, no keys, no other files and only the hosts
@@ -45,8 +45,7 @@ at is in `POLICY.md` and `aiko_registry/scan.py`.
   plugin needs a file, let them give it through the page (`aiko.send`).
 - Start no programs, load no native library, no `eval`, `exec` or `pickle`.
 - `localhost` is out of reach on Windows.
-- Ask the character's gender and the like through `aiko.sdk`, never by looking
-  into Aiko's folder.
+- `ctx.open_app` does not work there: say in words where the page is.
 - Some calls never work there (pipeline stages, voices, the screen, the PC
   part, the GPU). If the idea needs one, tell the person before you build it:
   the plugin will not start for anybody until it has been reviewed.

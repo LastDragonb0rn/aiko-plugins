@@ -7,12 +7,12 @@ description: Release an Aiko plugin and list it in Aiko's plugin store, or relea
 
 ## Where the files are
 
-Paths here are in the public repository `LastDragonb0rn/aiko-plugins`. Work
-from a fresh checkout beside the plugin, never from memory (the SDK grows
-every week), and read a file there before you rely on it:
+Paths here are in the public repository `LastDragonb0rn/aiko-plugins`. Read them
+in a checkout beside the plugin, never from memory: the SDK grows every week.
+None there yet?
 
 ```bash
-git clone --depth 1 https://github.com/LastDragonb0rn/aiko-plugins   # or: git -C aiko-plugins pull
+git clone --depth 1 https://github.com/LastDragonb0rn/aiko-plugins
 ```
 Step 6 of `docs/WRITING.md` is the way, "Listing a plugin" in `README.md` has
 the details, and `POLICY.md` is what a maintainer checks.
@@ -45,8 +45,9 @@ uv run aiko-registry validate
 
 For a new plugin finish `plugins/<id>/plugin.json`: name and description in
 English, Ukrainian and Russian, the licence, `category`, and `wishes` (short
-phrases people say when they need it, so that she can offer it herself).
-`plugins/wikipedia/plugin.json` is an example. Never edit the file in
+phrases people say when they need it, so that she can offer it herself; the
+shape is in "Listing a plugin"). `plugins/wikipedia/plugin.json` is an example
+of the rest. Never edit the file in
 `versions/` by hand.
 
 Ukrainian and Russian speak to the user formally («ви», «вы»), and a word about

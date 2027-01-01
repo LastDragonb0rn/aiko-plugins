@@ -9,7 +9,7 @@ of the documentation, so there is one place to keep current.
 |---|---|---|
 | [`aiko-plugin-start`](../agent-skills/skills/aiko-plugin-start/SKILL.md) | a new plugin from the template | [dice](../official/dice) |
 | [`aiko-plugin-parts`](../agent-skills/skills/aiko-plugin-parts/SKILL.md) | a tool, a tile, a page, a background job | [wikipedia](../official/wikipedia), [cat](../official/cat), [books](../official/books) |
-| [`aiko-plugin-table-game`](../agent-skills/skills/aiko-plugin-table-game/SKILL.md) | a board or card game she plays herself | [reversi](../official/reversi) |
+| [`aiko-plugin-table-game`](../agent-skills/skills/aiko-plugin-table-game/SKILL.md) | a board or card game she plays herself | [tic-tac-toe](../examples/tic-tac-toe), then [reversi](../official/reversi) |
 | [`aiko-plugin-permissions`](../agent-skills/skills/aiko-plugin-permissions/SKILL.md) | the fewest permissions, and the sandbox | [wikipedia](../official/wikipedia) |
 | [`aiko-plugin-test`](../agent-skills/skills/aiko-plugin-test/SKILL.md) | tests without Aiko, then a running one | [dice](../official/dice) |
 | [`aiko-plugin-publish`](../agent-skills/skills/aiko-plugin-publish/SKILL.md) | the release and the store | [wikipedia](../plugins/wikipedia/plugin.json) |
@@ -17,6 +17,9 @@ of the documentation, so there is one place to keep current.
 Then ask in plain words: "make me a plugin for Aiko that reminds me to drink
 water, with a tile". The agent needs `git` and [uv](https://docs.astral.sh/uv/),
 not Aiko itself.
+
+[`examples/tic-tac-toe`](../examples/tic-tac-toe) was made this way: an agent
+with these skills, this repository and nothing else.
 
 ## Claude Code
 

@@ -19,14 +19,21 @@ def plugin(tmp_path):
         ("plugin.toml", "my-plugin", "moon-phase"),
         ("plugin.toml", "your-github-name", "someone"),
         ("LICENSE", "<year> <your name>", "2027 Someone"),
+        ("plugin.toml", "My plugin", "Moon phase"),
+        ("plugin.toml", "a fact about a number", "the phase of the moon"),
+        ("plugin.toml", "my_plugin", "moon_phase"),
+        ("README.md", "My plugin", "Moon phase"),
+        ("README.md", "number_fact", "moon_phase"),
+        ("pyproject.toml", "my-plugin", "moon-phase"),
     ):
         path = folder / name
         path.write_text(path.read_text("utf-8").replace(old, new), "utf-8")
+    (folder / "server" / "my_plugin").rename(folder / "server" / "moon_phase")
     return folder
 
 
 def add(plugin, code="", manifest=""):
-    path = plugin / "server" / "my_plugin" / "__init__.py"
+    path = plugin / "server" / "moon_phase" / "__init__.py"
     path.write_text(path.read_text("utf-8") + "\n" + code, "utf-8")
     path = plugin / "plugin.toml"
     path.write_text(path.read_text("utf-8") + "\n" + manifest, "utf-8")
@@ -41,6 +48,7 @@ def test_the_template_itself_is_not_finished(capsys):
     assert cli.main(["check", str(ROOT / "template")]) == 1
     errors = capsys.readouterr().err
     assert "my-plugin" in errors and "author" in errors and "LICENSE" in errors
+    assert "README.md" in errors and "server/my_plugin" in errors
 
 
 def test_a_taken_or_reserved_id(plugin):
@@ -54,7 +62,7 @@ def test_a_taken_or_reserved_id(plugin):
 
 def test_cores_inside_and_broken_code_are_errors(plugin):
     add(plugin, "from companion.config import settings")
-    (plugin / "server" / "my_plugin" / "broken.py").write_text("def (", "utf-8")
+    (plugin / "server" / "moon_phase" / "broken.py").write_text("def (", "utf-8")
     errors = check(ROOT, plugin).errors
     assert any("imports `companion`" in e for e in errors)
     assert any("not valid Python" in e for e in errors)

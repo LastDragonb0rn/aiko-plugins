@@ -16,6 +16,10 @@ def is_owner(params: Any) -> bool:
     Args:
         params: The tool call's `params`.
     """
+    given = getattr(params, "owner_acting", None)
+    if isinstance(given, bool):
+        # A sandboxed plugin: Core sent its own answer with the call (case R35).
+        return given
     try:
         from companion.tools.builtin.metrics import owner_is_acting
     except ImportError:

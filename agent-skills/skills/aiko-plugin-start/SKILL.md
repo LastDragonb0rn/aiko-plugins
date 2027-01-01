@@ -7,12 +7,12 @@ description: Start a new plugin for Aiko (the voice AI companion) from the offic
 
 ## Where the files are
 
-Paths here are in the public repository `LastDragonb0rn/aiko-plugins`. Work
-from a fresh checkout beside the plugin, never from memory (the SDK grows
-every week), and read a file there before you rely on it:
+Paths here are in the public repository `LastDragonb0rn/aiko-plugins`. Read them
+in a checkout beside the plugin, never from memory: the SDK grows every week.
+None there yet?
 
 ```bash
-git clone --depth 1 https://github.com/LastDragonb0rn/aiko-plugins   # or: git -C aiko-plugins pull
+git clone --depth 1 https://github.com/LastDragonb0rn/aiko-plugins
 ```
 The guide is `docs/WRITING.md`: read it whole, it is short. You do not need
 Aiko's own source, and it is not public.
@@ -26,13 +26,16 @@ Aiko's own source, and it is not public.
 2. **Pick an id**: lowercase letters, digits and dashes; not a folder in
    `plugins/`, not in `policy/reserved-ids.json`.
 3. **Copy `template/`** to a folder of its own outside the checkout and
-   rename it everywhere, as step 2 of the guide lists. Fill in `LICENSE`.
+   rename it everywhere, as step 2 of the guide lists. Ask the person which
+   name goes into `LICENSE` and `author` (their GitHub name); do not invent one.
 4. **Set `aiko_api`** in `plugin.toml` to the first SDK version that has every
-   call you use: `sdk/PLUGINS.md` marks each one "(SDK 1.N)". The newest is
-   `version` in `sdk/pyproject.toml`; a lower minimum reaches more people.
-   Put the same minimum in `pyproject.toml` (`aiko-sdk>=1.N`).
+   call you use: the table in "The code" of `sdk/PLUGINS.md` has them. A lower
+   minimum reaches more people, but go no lower than you can test: PyPI has
+   `aiko-sdk` from 1.18 on. Put the same minimum in `pyproject.toml`
+   (`aiko-sdk>=1.N`).
 5. **Run the template's tests before you change its code**, so that a later
-   failure is yours: `uv run pytest` in the plugin's folder.
+   failure is yours: `uv run pytest` in the plugin's folder. A deprecation
+   warning about `pipecat` comes from the SDK and is harmless.
 6. **Write the code**, with the skill for the part: `aiko-plugin-parts` (tool,
    tile, page, background job) or `aiko-plugin-table-game`. Then
    `aiko-plugin-permissions`, `aiko-plugin-test`, `aiko-plugin-publish`.

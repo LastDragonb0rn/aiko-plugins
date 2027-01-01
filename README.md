@@ -95,6 +95,7 @@ plugins/<id>/plugin.json             what the plugin is (names in en/uk/ru, lice
 plugins/<id>/versions/<version>.json one release: tag, commit, url, sha256, size, permissions
 revocations.json                     versions Core must stop offering and turn off
 official/<id>/                       sources of Aiko's own plugins, each with README.md (how it works) and CASES.md (its regression cases)
+examples/<id>/                       small whole plugins to copy from, never released to the store
 trials/<id>/                         experiments in the open, never released to the store
 sdk/                                 the plugin API as a pip package (aiko-sdk on PyPI), generated from Aiko's source
 template/                            a starter plugin to copy

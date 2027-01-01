@@ -62,6 +62,17 @@ def _template_leftovers(folder: Path, manifest: Manifest) -> list[str]:
         out.append("plugin.toml: the id is still the template's 'my-plugin'")
     if manifest.author == "your-github-name":
         out.append("plugin.toml: the author is still the template's")
+    left = {
+        "plugin.toml": ("My plugin", "a fact about a number"),
+        "README.md": ("# My plugin", "number_fact"),
+        "pyproject.toml": ('name = "my-plugin"',),
+    }
+    for name, signs in left.items():
+        path = folder / name
+        text = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+        out += [f"{name}: still has the template's '{sign}'" for sign in signs if sign in text]
+    if (folder / "server" / "my_plugin").is_dir():
+        out.append("server/my_plugin: the module still has the template's name")
     for path in folder.glob("LICENSE*"):
         if "<your name>" in path.read_text(encoding="utf-8", errors="replace"):
             out.append(f"{path.name}: put the year and your name in")

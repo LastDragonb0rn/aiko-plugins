@@ -7,12 +7,12 @@ description: Add a tool Aiko can call, a tile on her home screen, a page in her 
 
 ## Where the files are
 
-Paths here are in the public repository `LastDragonb0rn/aiko-plugins`. Work
-from a fresh checkout beside the plugin, never from memory (the SDK grows
-every week), and read a file there before you rely on it:
+Paths here are in the public repository `LastDragonb0rn/aiko-plugins`. Read them
+in a checkout beside the plugin, never from memory: the SDK grows every week.
+None there yet?
 
 ```bash
-git clone --depth 1 https://github.com/LastDragonb0rn/aiko-plugins   # or: git -C aiko-plugins pull
+git clone --depth 1 https://github.com/LastDragonb0rn/aiko-plugins
 ```
 Everything goes through `ctx` in `register(ctx)`. The reference is
 `sdk/PLUGINS.md`; the exact arguments are the docstrings in
@@ -37,17 +37,25 @@ card game with a page is the skill `aiko-plugin-table-game`.
   into words. On failure return `{"error": "..."}`, never raise.
 - Never block: `await` the network, `asyncio.to_thread` for slow work.
 - Let the code decide whatever a model is bad at: chance, sums, scores, dates.
+- In a call several people talk to her. `aiko.sdk.is_owner(params)` is for what
+  only the owner may do, `speaker(params)` tells players apart.
+- She has tools and a memory of her own, and a built-in tool wins over one of
+  the same name: give yours a name that says what it is about.
 
 **Tile**
-- `read` is asked about once a minute: return what is already known, and do the
-  slow part in a job. Handle the empty state ("nothing yet").
-- Give the title and the words in the app's languages (`words`).
+- `read` is asked about once a minute and nothing can hurry it: tell the person.
+  Return what is already known, and do the slow part in a job. Handle the empty
+  state ("nothing yet").
+- Give the title and the words in the app's languages (`words`): `en`, `uk`,
+  `ru`, `es`, `ja`.
 
 **Page**
 - One self-contained HTML string: no outside script, font or image, no `fetch`.
   The only way out is `await aiko.call({...})`, which reaches your `call`.
 - Colours are the theme's variables (`var(--ground)`, `var(--text)` ...), so
   that it fits a light and a dark theme, and a phone.
+- What the page can ask of the app is under "All of `window.aiko` in a page" in
+  `sdk/PLUGINS.md`; `localStorage` throws there.
 - Text from people or the internet goes in with `textContent`, not `innerHTML`.
 
 **Job**
@@ -56,9 +64,13 @@ card game with a page is the skill `aiko-plugin-table-game`.
 
 **All of them**
 - Files go in `ctx.data_dir` and nowhere else. In tests it follows
-  `AIKO_HOME`; never let them write to the real `~/.aiko`.
+  `AIKO_HOME`; never let them write to the real `~/.aiko`. Name what is the
+  person's own in `[data] personal`, and never write over a file you could not
+  read: put it aside.
 - What the person changes is a field of `Config`, with `live(...)` when it can
-  apply at once.
+  apply at once. Read `ctx.config` each time, not once in `register`.
+- "Today" is the date on the computer where Core runs. For a thing that starts
+  over every day keep its date beside it and compare; no job is needed.
 - The character may be female or male: in Russian and Ukrainian lines about
   her use the `{female|male}` form ("The character's gender" in
   `sdk/PLUGINS.md`).
