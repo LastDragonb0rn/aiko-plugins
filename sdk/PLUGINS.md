@@ -725,6 +725,16 @@ SDK 1.12 lets a plugin bring characters and notes (roadmap E22):
   Adding the same id again updates it; `remove(id)` and `list()` reach only
   the plugin's own characters, never a bundled one or one the person wrote.
   The character has no body until an avatar is added for it.
+  SDK 1.40 adds `voice=` (a home voice: `ru_f1`-`ru_f3`, `ru_m1`, `ru_m2`,
+  `ru_m5`, `eng_m4`), `orb=` (`#rrggbb`) and `bundled=True` for a character
+  your plugin ships: call `add` in `register` at every load. Core writes it
+  once and again when your text changes, but never over the person's own
+  changes, and one they deleted stays deleted (`add` then returns `{}`) until
+  the plugin is installed again. Removing the plugin leaves the character
+  unless the person says to delete their things too; if it was the active one,
+  the default character takes over. Her name is heard by Core; there is no
+  wake word model on the device for it. Worked example:
+  `official/dark-lord` in the plugin registry.
 - **`ctx.notes`** (`[permissions] memory = ["notes"]`): `add(text,
   keywords)` adds a keyword note (E10) she is reminded of when a keyword
   comes up; `remove(id)` only the plugin's own.

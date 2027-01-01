@@ -41,6 +41,9 @@ class Characters:
         aliases: "list[str] | tuple[str, ...]" = (),
         gender: str = "female",
         source: str = "",
+        voice: str = "",
+        orb: str = "",
+        bundled: bool = False,
     ) -> dict[str, str]:
         """Add a character, or update one this plugin added with that id.
 
@@ -53,14 +56,21 @@ class Characters:
             aliases: Other names she answers to.
             gender: `female` or `male`.
             source: Where it came from, shown to the person (a file name).
+            voice: Her voice at home (SDK 1.40): `ru_f1`, `ru_f2`, `ru_f3`
+                (female), `ru_m1`, `ru_m2`, `ru_m5`, `eng_m4` (male). Empty: Aiko's.
+            orb: The colour of her orb, `#rrggbb` (SDK 1.40). Empty: the theme's.
+            bundled: Your plugin ships this character (SDK 1.40): call `add`
+                in `register` each time. What the person changed in it stays,
+                and one they deleted does not come back until they install
+                the plugin again.
 
         Returns:
             {"id", "name", "plugin", "source"}; the person switches to it as
-            the profile `id`.
+            the profile `id`. Empty when it is `bundled` and the person deleted it.
 
         Raises:
             ValueError: A bad id, an id taken by another character, or no
-                name or instruction.
+                name or instruction, no such voice, or a bad colour.
         """
         return self._backend.add(
             character_id,
@@ -70,6 +80,9 @@ class Characters:
             aliases=list(aliases),
             gender=gender,
             source=source,
+            voice=voice,
+            orb=orb,
+            bundled=bundled,
         )
 
     def remove(self, character_id: str) -> bool:

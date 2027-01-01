@@ -9,7 +9,7 @@
     {
       "name": "aiko-plugin-writer",
       "source": "./agent-skills",
-      "description": "Write, test and publish a plugin for Aiko: start from the template, add a tool, a tile, a page, a background job or a table game, choose permissions, put it in the store.",
+      "description": "Write, test and publish a plugin for Aiko: start from the template, add a tool, a tile, a page, a background job, a table game or a character, choose permissions, put it in the store.",
       "category": "development"
     }
   ]

@@ -1,0 +1,25 @@
+{
+  "schema": "aiko.registry.plugin/1",
+  "id": "dark-lord",
+  "name": {
+    "en": "Dark lord",
+    "uk": "Володар темряви",
+    "ru": "Властелин тьмы",
+    "es": "Señor oscuro",
+    "ja": "闇の帝王"
+  },
+  "description": {
+    "en": "A new character: Mortimer, a would-be dark lord, pompous and theatrical, kind underneath. Every errand is part of his grand evil plan. Also the example for making a character of your own.",
+    "uk": "Новий персонаж: Мортімер, невизнаний володар темряви, пихатий, театральний, а в душі добрий. Кожна дрібниця — частина його великого зловісного задуму. Це також приклад, як зробити власного персонажа.",
+    "ru": "Новый персонаж: Мортимер, несостоявшийся властелин тьмы, напыщенный, театральный, а в душе добрый. Любая мелочь — часть его великого зловещего замысла. Это ещё и пример, как сделать своего персонажа.",
+    "es": "Un personaje nuevo: Mortimer, aspirante a señor oscuro, pomposo y teatral, pero bueno en el fondo. Cada recado forma parte de su gran plan malvado. También es el ejemplo para crear un personaje propio.",
+    "ja": "新しいキャラクター、モーティマー。闇の帝王になりそこねた、大げさで芝居がかった、でも根は優しい男です。どんな用事も壮大な悪の計画の一部になります。自分のキャラクターを作るときの見本でもあります。"
+  },
+  "author": "Aiko",
+  "license": "MIT",
+  "category": "fun",
+  "source": {
+    "repo": "LastDragonb0rn/aiko-plugins"
+  },
+  "homepage": "https://github.com/LastDragonb0rn/aiko-plugins/tree/main/official/dark-lord"
+}

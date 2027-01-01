@@ -56,6 +56,7 @@ The manifest names an entry point, a function that receives a
         #       `[game.numbers]`: the timer and the heading on the screen, read by their pixels
         ctx.speech.serve(url, key, hearing="gigaam")     # 1.39, speech = ["serve"]: her ears elsewhere
         ctx.gpu.set_key(key); ctx.gpu.account()          # 1.39: the person's RunPod account
+        # 1.40: `ctx.characters.add(..., voice=, orb=, bundled=True)`: a whole character in a plugin
 
 See `docs/PLUGINS.md` for the manifest format and a worked example.
 """
@@ -83,7 +84,7 @@ from .watching import GameWatch, Match
 
 # Bumped on any change a plugin could notice. A plugin states the range it
 # was written against in its manifest (`aiko_api = ">=1.0,<2.0"`).
-API_VERSION = "1.39"
+API_VERSION = "1.40"
 
 __all__ = [
     "API_VERSION",

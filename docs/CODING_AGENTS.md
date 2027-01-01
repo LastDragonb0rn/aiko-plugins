@@ -1,6 +1,6 @@
 # Write a plugin with a coding agent
 
-Six small skills teach a coding agent to write an Aiko plugin. They live in
+Seven small skills teach a coding agent to write an Aiko plugin. They live in
 [`agent-skills/`](../agent-skills) and say what to do in which order, what goes
 wrong most often, and which file here to read for the rest. They repeat none
 of the documentation, so there is one place to keep current.
@@ -10,6 +10,7 @@ of the documentation, so there is one place to keep current.
 | [`aiko-plugin-start`](../agent-skills/skills/aiko-plugin-start/SKILL.md) | a new plugin from the template | [dice](../official/dice) |
 | [`aiko-plugin-parts`](../agent-skills/skills/aiko-plugin-parts/SKILL.md) | a tool, a tile, a page, a background job | [wikipedia](../official/wikipedia), [cat](../official/cat), [books](../official/books) |
 | [`aiko-plugin-table-game`](../agent-skills/skills/aiko-plugin-table-game/SKILL.md) | a board or card game she plays herself | [tic-tac-toe](../examples/tic-tac-toe), then [reversi](../official/reversi) |
+| [`aiko-plugin-character`](../agent-skills/skills/aiko-plugin-character/SKILL.md) | a new character to talk to: personality, voice, colour | [dark-lord](../official/dark-lord) |
 | [`aiko-plugin-permissions`](../agent-skills/skills/aiko-plugin-permissions/SKILL.md) | the fewest permissions, and the sandbox | [wikipedia](../official/wikipedia) |
 | [`aiko-plugin-test`](../agent-skills/skills/aiko-plugin-test/SKILL.md) | tests without Aiko, then a running one | [dice](../official/dice) |
 | [`aiko-plugin-publish`](../agent-skills/skills/aiko-plugin-publish/SKILL.md) | the release and the store | [wikipedia](../plugins/wikipedia/plugin.json) |

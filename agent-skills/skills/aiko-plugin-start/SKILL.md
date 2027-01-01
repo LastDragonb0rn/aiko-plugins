@@ -37,7 +37,7 @@ Aiko's own source, and it is not public.
    failure is yours: `uv run pytest` in the plugin's folder. A deprecation
    warning about `pipecat` comes from the SDK and is harmless.
 6. **Write the code**, with the skill for the part: `aiko-plugin-parts` (tool,
-   tile, page, background job) or `aiko-plugin-table-game`. Then
+   tile, page, background job), `aiko-plugin-table-game` or `aiko-plugin-character`. Then
    `aiko-plugin-permissions`, `aiko-plugin-test`, `aiko-plugin-publish`.
 
 ## Example
