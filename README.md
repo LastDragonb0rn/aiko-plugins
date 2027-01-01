@@ -74,7 +74,7 @@ and why, what it keeps and what stays after removal. The same file is inside the
 
 - [Singing](official/singing/README.md): she sings and learns songs from your files
 - [Books](official/books/README.md): she reads your books aloud
-- [Dark lord](official/dark-lord/README.md): Mortimer, a would-be dark lord to talk to, and the example for a character of your own
+- [Dark lord](official/dark-lord/README.md): Malikith, a would-be dark lord to talk to, and the example for a character of your own
 - [Character cards](official/character-cards/README.md): SillyTavern cards as new characters
 
 **Tools**
