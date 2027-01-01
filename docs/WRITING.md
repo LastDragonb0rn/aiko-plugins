@@ -7,6 +7,9 @@ the store in six steps. Every part of the API is in the reference,
 [`sdk/PLUGINS.md`](../sdk/PLUGINS.md); worked examples are in
 [`official/`](../official).
 
+Working with a coding agent (Claude Code, Codex, ...)? Give it the skills from
+[Write a plugin with a coding agent](CODING_AGENTS.md) and it follows this guide.
+
 You need Python 3.11+ and [uv](https://docs.astral.sh/uv/) (or plain pip).
 You do not need Aiko's own source.
 
@@ -122,6 +125,16 @@ uv run pytest
 
 Keep the logic in plain functions a test can call, and test `register` with a
 real `PluginContext`, as the template does: no running Aiko is needed.
+
+Then run the store's own checks on the folder, from the one that holds both
+your plugin and the clone of this repository:
+
+```bash
+uv run --project aiko-plugins aiko-registry check my-plugin
+```
+
+An `error:` is what the store refuses; a `note:` is what it will show, or what
+works only after a maintainer's review.
 
 ## 5. Try it in your Aiko
 

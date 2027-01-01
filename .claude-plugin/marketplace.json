@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "aiko-plugins",
+  "description": "Skills for coding agents that write plugins for Aiko.",
+  "owner": {
+    "name": "Aiko"
+  },
+  "plugins": [
+    {
+      "name": "aiko-plugin-writer",
+      "source": "./agent-skills",
+      "description": "Write, test and publish a plugin for Aiko: start from the template, add a tool, a tile, a page, a background job or a table game, choose permissions, put it in the store.",
+      "category": "development"
+    }
+  ]
+}
