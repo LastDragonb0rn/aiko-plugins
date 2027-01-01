@@ -54,6 +54,7 @@ The manifest names an entry point, a function that receives a
         # 1.37: `[game.next_area]` in plugin.toml: the line on a map to the next area
         # 1.38: `north` in it: that map does not turn with the player;
         #       `[game.numbers]`: the timer and the heading on the screen, read by their pixels
+        # 1.39: `ctx.characters.add(..., voice=, orb=, bundled=True)`: a whole character in a plugin
 
 See `docs/PLUGINS.md` for the manifest format and a worked example.
 """
@@ -80,7 +81,7 @@ from .watching import GameWatch, Match
 
 # Bumped on any change a plugin could notice. A plugin states the range it
 # was written against in its manifest (`aiko_api = ">=1.0,<2.0"`).
-API_VERSION = "1.38"
+API_VERSION = "1.39"
 
 __all__ = [
     "API_VERSION",

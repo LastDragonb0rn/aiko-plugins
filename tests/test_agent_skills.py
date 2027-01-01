@@ -63,7 +63,7 @@ def missing_paths(text: str) -> list[str]:
 
 
 def test_there_are_skills():
-    assert len(SKILLS) == 6
+    assert len(SKILLS) == 7
 
 
 @pytest.mark.parametrize("name", TEXTS)

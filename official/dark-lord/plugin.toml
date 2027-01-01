@@ -1,0 +1,17 @@
+# An official plugin of the Aiko plugin registry (LastDragonb0rn/aiko-plugins).
+
+[plugin]
+id = "dark-lord"
+name = "Dark lord"
+version = "1.0.0"
+author = "aiko"
+description = "A new character: Mortimer, a would-be dark lord, pompous and theatrical, kind underneath. Also the example for making a character of your own."
+aiko_api = ">=1.39,<2.0"
+kind = "code"
+
+[entry]
+server = "dark_lord:register"
+
+[permissions]
+# To add Mortimer beside your characters. It cannot touch any other.
+characters = ["add"]

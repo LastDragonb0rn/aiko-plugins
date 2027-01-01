@@ -38,7 +38,10 @@ OFFICIAL = ROOT / "official"
 LISTINGS = ROOT / "plugins"
 
 # Gendered words in plugin strings that are about a thing: (plugin, word).
-ABOUT_THINGS: set[tuple[str, str]] = set()
+ABOUT_THINGS: set[tuple[str, str]] = {
+    # A name; the dictionary takes it for a verb.
+    ("dark-lord", "мортимер"),
+}
 
 # Feminine pronouns that are not about the character: (plugin, word).
 PRONOUNS_NOT_HERS: set[tuple[str, str]] = {
