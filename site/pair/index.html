@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Only this page's own two files: it can send nothing anywhere. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex" />
+    <title>Aiko</title>
+    <link rel="stylesheet" href="pair.css" />
+  </head>
+  <body>
+    <main>
+      <h1 id="title">Connect this phone to Aiko</h1>
+      <p id="lead">Press the button: the Aiko app opens and asks the home computer to let this phone in.</p>
+      <a id="open" hidden>Open Aiko</a>
+      <p id="note">Nothing happens? Install the Aiko app on this phone first, then scan the code again.</p>
+    </main>
+    <script src="pair.js"></script>
+  </body>
+</html>
