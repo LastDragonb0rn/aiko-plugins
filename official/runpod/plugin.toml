@@ -1,0 +1,21 @@
+# An official plugin of the Aiko plugin registry (LastDragonb0rn/aiko-plugins).
+
+[plugin]
+id = "runpod"
+name = "Runpod: a rented graphics card"
+version = "1.0.0"
+author = "aiko"
+description = "Moves Aiko's hearing and voice to a graphics card rented from Runpod, a third-party paid service, when your own computer is slow. You pay Runpod by the minute."
+aiko_api = ">=1.39,<2.0"
+kind = "code"
+# Until a whole run on a really rented card has been seen (CASES.md, PAID rows).
+experimental = true
+
+[entry]
+server = "runpod_cloud:register"
+
+[permissions]
+gpu = ["runpod", "account"]
+speech = ["serve"]
+# The rented computer's own address; renting goes through Aiko, which keeps the key.
+network = ["*.proxy.runpod.net"]

@@ -25,6 +25,7 @@ STORE_ONLY: dict[str, str | None] = {
     "memory": "notes",
     "screen": None,
     "songs": None,
+    "speech": None,
 }
 STORE_ONLY_CALLS = {
     "add_stage",
