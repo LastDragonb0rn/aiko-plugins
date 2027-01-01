@@ -8,7 +8,7 @@ name: publish
 on:
   push:
     branches: [main]
-    paths: ["plugins/**", "revocations.json", "keys/**", "policy/**"]
+    paths: ["plugins/**", "revocations.json", "keys/**", "policy/**", "site/**"]
   schedule:
     - cron: "17 */6 * * *"
   workflow_dispatch:
@@ -48,6 +48,8 @@ jobs:
           uv run aiko-registry check-index _site/v2/root.json
           cp keys/index-keys.json _site/v1/keys.json
           touch _site/.nojekyll
+          # Plain pages: pair/ opens the Aiko app from an Android camera.
+          cp -r site/. _site/
       - name: Count the ratings
         # Votes are reactions on each plugin's discussion. A failure here must
         # never hold back the index: Core then simply shows no ratings.
