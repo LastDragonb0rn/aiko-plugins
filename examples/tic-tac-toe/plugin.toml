@@ -1,0 +1,20 @@
+# An example of a small table game (docs/CODING_AGENTS.md); not in the store.
+
+[plugin]
+id = "tic-tac-toe"
+name = "Tic-tac-toe"
+version = "0.1.0"
+author = "aiko"
+description = "Tic-tac-toe with her on a page in the app: she chooses her own moves and talks about the game."
+# 1.26: her own moves (1.24), results (1.25) and the score (1.26) of TableGame.
+aiko_api = ">=1.26,<2.0"
+kind = "code"
+
+[entry]
+server = "tic_tac_toe:register"
+
+[permissions]
+# Her own model chooses each of her moves; a small bot stands in when her brain is out.
+brain = ["play"]
+# Who won each game, for the score on the page and the ratings; kept on this Core only.
+memory = ["games"]

@@ -535,8 +535,8 @@ class PluginContext:
     def data_dir(self) -> "Path":
         """A folder of the plugin's own in Core's home, kept across updates (SDK 1.7).
 
-        `~/.aiko/plugin-data/<id>/`, made on first use. Removing the plugin
-        does not remove it.
+        `~/.aiko/plugin-data/<id>/`, made on first use. It is deleted with the
+        plugin, except what `[data] personal` names if the person keeps it.
         """
         import os
         from pathlib import Path
@@ -716,7 +716,7 @@ class PluginContext:
         `page` is one self-contained HTML page (its own CSS and scripts, no
         outside files). The Aiko app shows it in a sandbox, without access to
         anything else, and gives it `await aiko.call({...})`, which reaches
-        `call` here, `aiko.lang` ("en", "uk" or "ru") and the theme's colours
+        `call` here, `aiko.lang` ("en", "uk", "ru", "es" or "ja") and the theme's colours
         as CSS variables (`--ground`, `--panel`, `--line`, `--text`, `--muted`,
         `--accent`, `--ok`, `--danger`). What the page shows is what the
         plugin's tools know, so she sees the same game the person does.

@@ -1,6 +1,7 @@
 """Command line for the registry.
 
     aiko-registry pack PATH [-o OUT]           build a reproducible .aiko
+    aiko-registry check PATH                   the store's checks on a plugin's folder
     aiko-registry validate                     check listings, policy, revocations
     aiko-registry ingest REPO TAG [--plugin ID]  list a release the release workflow made
     aiko-registry verify [FILE ...] [--no-attest]  check listed bytes and attestations
@@ -20,6 +21,7 @@ from pathlib import Path
 
 from . import RATINGS_SCHEMA, ROOT_SCHEMA
 from .canonical import RATINGS_CONTEXT, ROOT_CONTEXT, canonical
+from .check import check
 from .github import GitHubError
 from .index import build
 from .ingest import IngestError, ingest, verify
@@ -83,6 +85,8 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("pack")
     p.add_argument("path", type=Path)
     p.add_argument("-o", "--output", type=Path)
+    p = sub.add_parser("check")
+    p.add_argument("path", type=Path)
     sub.add_parser("validate")
     p = sub.add_parser("ingest")
     p.add_argument("repo")
@@ -119,6 +123,15 @@ def main(argv: list[str] | None = None) -> int:
             out = args.output or Path(package_name(m.id, m.version))
             out.write_bytes(data)
             print(f"Wrote {out} ({len(data)} bytes)")
+        elif args.command == "check":
+            result = check(root, args.path)
+            for line in result.notes:
+                print(f"note: {line}")
+            for line in result.errors:
+                print(f"error: {line}", file=sys.stderr)
+            if result.errors:
+                return 1
+            print(f"{result.manifest.id} {result.manifest.version} passes the store's checks")
         elif args.command == "validate":
             found = problems(root)
             for line in found:

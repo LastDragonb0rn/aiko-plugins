@@ -162,7 +162,7 @@ official plugin; a file or a link with that id is refused, and a copy whose file
 differ from what the store gave does not start. It may also read Core's logs, memory
 and chats, never the files with its keys, to look whether a value was left there.
 Its page alone is told in `request["from"]` which device opened it (`device`, `names`) and
-whether over a protected way (`secure`). Installed and turned on it takes the place of the vault inside Core, on the same entries; turned off or removed, that one is back.
+whether over a protected way (`secure`). Core has no vault of its own: with the plugin turned off or removed no secret is given, and what was kept stays locked for the next time.
 
 **Python packages.** `[dependencies] python` lists every package the plugin
 needs that Core does not ship, its own dependencies included, each pinned
@@ -221,6 +221,33 @@ def register(ctx: PluginContext) -> None:
     ctx.add_tool(read_last_donation)
     ctx.on_settings_changed(lambda config: ...)
 ```
+
+Inside a tool, a tile or a job read `ctx.config` each time: a `live` setting
+puts a new `Config` there, in the sandbox too, so a copy taken in `register`
+goes stale.
+
+**Where each call is described, by what you need.** "Sandbox" says whether it
+works while nobody has reviewed the plugin.
+
+| Call | Since SDK | Permission | Sandbox |
+|---|---|---|---|
+| `add_tool`, `add_sensor`, `publish`, `config` | 1.0 | - | yes |
+| `add_widget`, `add_command_step`, `add_trigger`, `fire_trigger` | 1.5 | - | yes |
+| `data_dir`, `set_status`, `add_button`, `on_unload`, `is_owner` | 1.7 | - | yes |
+| `add_app` (`places` 1.16, `guests` 1.19) | 1.8 | - | yes |
+| `add_game`, `speaker` | 1.10 | - | yes |
+| `read_aloud` | 1.11 | - | yes |
+| `tell_owner` | 1.14 | - | yes |
+| `gendered` | 1.15 | - | yes |
+| `add_job`, `start_job` | 1.17 | - | yes |
+| `think` | 1.18 | `brain = ["think"]` | yes |
+| `TableGame` (her own moves 1.24) | 1.21 | `brain = ["play"]` | yes |
+| `choose_move` | 1.23 | `brain = ["play"]` | yes |
+| `record_game` (`game_score` 1.26) | 1.25 | `memory = ["games"]` | yes |
+| `received` with `aiko.send` in the page | 1.28 | - | yes |
+| `open_app` | 1.28 | - | no |
+| `add_stage`, voices, ears, mood models, search, pictures | 1.0-1.6 | - | no |
+| `screen`, `watch`, `device`, `gpu`, `characters`, `notes`, `songs` | 1.7-1.30 | each its own | no |
 
 What `register` can add:
 
@@ -303,8 +330,10 @@ What `register` can add:
   draws it in the board's own look. Words the person reads go in the app's
   languages too: `words = {"uk": {"value", "caption", "lines"}, "ru": ...}`
   beside the English ones, and the app shows its own language (a Core that
-  does not know `words` shows the English). `title` is a string or
-  `{"en", "uk", "ru"}`. The person adds it from "Add a widget"; Core cuts
+  does not know `words` shows the English). The languages are `en`, `uk`, `ru`,
+  `es` and `ja`, here and in every title; one that is missing shows the English.
+  A tile cannot be refreshed sooner than the app asks, so say "within a
+  minute" to the person. `title` is a string or a dict by language. The person adds it from "Add a widget"; Core cuts
   what a tile cannot hold.
 - **`add_command_step(name, label, run, hint="")`**: a kind of step for the
   owner's commands (SDK 1.5), saved as `<plugin id>.<name>`. `run(value)`
@@ -357,7 +386,8 @@ GPU, and a card in the app:
   off, removed, reloaded).
 - **`aiko.sdk.is_owner(params)`**: whether the person behind a tool call is
   the owner (`CHAT_OWNERS`, or the owner's app); for tools that must not be
-  anyone's.
+  anyone's. In the sandbox Core sends its answer with the call (case R35; a
+  Core older than 2027-01-01 always said False there).
 
 Calling `screen`, `gpu` or `device` without its permission raises
 `PermissionError`, so a plugin cannot reach for more than the app showed.
@@ -368,7 +398,7 @@ SDK 1.8 lets a plugin bring an app of its own into the Aiko app:
   HTML page; the app lists it under **Apps** (a grid button in the top bar,
   shown only when some plugin has an app) and shows it full screen in a
   sandboxed frame. The page reaches nothing but its plugin, and a
-  Content-Security-Policy in the frame enforces it: `connect-src 'none'` cuts
+  Content-Security-Policy in the frame enforces it: `connect-src blob: data:` (only what the page holds itself) cuts
   the page's own `fetch`, WebSocket and remote images, so it cannot send or
   leak anything over the network (`data:` and `blob:` stay, for a board that
   builds an image or a worker in the page; a plugin's own online access is its
@@ -408,7 +438,7 @@ SDK 1.8 lets a plugin bring an app of its own into the Aiko app:
   or replacing `<html>` wholesale does not escape it (D357, D375). `await
   aiko.call({...})` goes to `await call(request)` on Core (`POST
   /api/hub/plugins/apps/<plugin>.<id>/call`, 64 KB each way, 10 s), and
-  `aiko.lang` is `en`, `uk` or `ru`, and `aiko.character` is `{body, orb}`:
+  `aiko.lang` is `en`, `uk`, `ru`, `es` or `ja`, and `aiko.character` is `{body, orb}`:
   whether the active character has a body (Jarvis has only his orb) and
   the orb's colour. `await aiko.avatar()` gives the active character's
   VRM file (an ArrayBuffer, the one the main screen shows), or null when
@@ -416,7 +446,13 @@ SDK 1.8 lets a plugin bring an app of its own into the Aiko app:
   `aiko.avatar`, so check for it first. The chess and checkers boards wear
   it as her little player. The theme's colours are on `:root` as
   `--ground`, `--panel`, `--line`, `--text`, `--muted`, `--accent`, `--ok`,
-  `--danger`. To let her see what happens there, the plugin publishes it
+  `--danger`. Her orb floats over a corner, so the app keeps an empty strip
+  under the page. A page with a wide layout can take that strip over: put
+  `<meta name="aiko-room" content="own">` in its `<head>`, and in a window
+  1000 px wide or more the page reaches the edge and gets the orb's height
+  as `--aiko-room` to leave under its last row (`var(--aiko-room, 0px)`: an
+  older app has no such value and keeps its strip; case D396). To let her
+  see what happens there, the plugin publishes it
   (a `Sensor` keeps `ctx.publish` working while a conversation runs).
   `request["from"]["here"]` (SDK 1.27) is True only when the page runs in
   the app on Core's own PC (a loopback request from the app), never from a
@@ -425,6 +461,16 @@ SDK 1.8 lets a plugin bring an app of its own into the Aiko app:
   `https://` page in the browser (a sign-up, terms or download page; the
   frame cannot open anything itself; case D224). An app older than this has
   no `aiko.open`, so check for it and show the address instead.
+- **All of `window.aiko` in a page**: `lang`, `character`, `call(request)`,
+  `avatar()`, `open(url)`, `send(file)`, `close()` (above and under SDK 1.28);
+  `home(request)`, at a friend's table the same plugin on the friend's own
+  Core (SDK 1.19); `table`, `{guest, companion, alone}`: whether the page is
+  open at a friend's table, whether the friend's companion came along, and
+  whether the person is alone with their own companion, so a game may seat both and
+  skip the lobby; `kept` and `keep(key, value)`, short strings the app keeps
+  for this page on this device, since `localStorage` throws in the frame.
+  Check that one exists before you use it: an older app may lack it.
+
 - **Places she can point at** (SDK 1.16): `add_app(..., places={"new_game":
   {"en": "New game", "ru": "Новая партия"}})`, and the same name on the
   element in the page, `<button data-aiko="new_game">`. Asked where to

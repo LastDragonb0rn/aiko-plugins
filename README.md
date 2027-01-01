@@ -29,6 +29,17 @@ pip install "aiko-sdk>=1.24,<2"          # pin the API your plugin.toml declares
   [`template/`](template); every call is in the reference
   [sdk/PLUGINS.md](sdk/PLUGINS.md); [`official/`](official) has worked examples.
 
+## Write one with a coding agent
+
+Claude Code, Codex and other agents can learn to write Aiko plugins from six small skills in
+[`agent-skills/`](agent-skills). In Claude Code:
+
+```
+/plugin install aiko-plugin-writer --marketplace LastDragonb0rn/aiko-plugins
+```
+
+Then say "make me a plugin for Aiko that ...". Codex and the rest: [docs/CODING_AGENTS.md](docs/CODING_AGENTS.md).
+
 ## The official plugins
 
 Made by us, sources open. Each README shows how the plugin works, with a diagram: what it
@@ -84,10 +95,14 @@ plugins/<id>/plugin.json             what the plugin is (names in en/uk/ru, lice
 plugins/<id>/versions/<version>.json one release: tag, commit, url, sha256, size, permissions
 revocations.json                     versions Core must stop offering and turn off
 official/<id>/                       sources of Aiko's own plugins, each with README.md (how it works) and CASES.md (its regression cases)
+examples/<id>/                       small whole plugins to copy from, never released to the store
 trials/<id>/                         experiments in the open, never released to the store
 sdk/                                 the plugin API as a pip package (aiko-sdk on PyPI), generated from Aiko's source
 template/                            a starter plugin to copy
 docs/WRITING.md                      the guide: write a plugin, test it, put it in the store
+docs/CODING_AGENTS.md                the skills for coding agents: what they are, how each agent takes them
+agent-skills/                        those skills, one plugin for Claude Code and Codex
+.claude-plugin/marketplace.json      the marketplace both install it from
 docs/GAME_PACKS.md                   teach Aiko one game with a text and no code
 policy/                              reserved ids, licences, size limit, official publishers
 keys/index-keys.json                 public keys that sign the index
@@ -285,6 +300,7 @@ cd <aiko>/server && PYTHONPATH=. uv run pytest <aiko-plugins>/official
 
 ```bash
 uv run pytest                        # the tools' own tests
+uv run aiko-registry check PATH      # the store's checks on a plugin's own folder
 uv run aiko-registry validate        # every listing, revocation and policy rule
 uv run aiko-registry pack official/dice -o dice.aiko
 uv run aiko-registry verify          # download and check every listed version

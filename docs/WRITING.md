@@ -7,6 +7,9 @@ the store in six steps. Every part of the API is in the reference,
 [`sdk/PLUGINS.md`](../sdk/PLUGINS.md); worked examples are in
 [`official/`](../official).
 
+Working with a coding agent (Claude Code, Codex, ...)? Give it the skills from
+[Write a plugin with a coding agent](CODING_AGENTS.md) and it follows this guide.
+
 You need Python 3.11+ and [uv](https://docs.astral.sh/uv/) (or plain pip).
 You do not need Aiko's own source.
 
@@ -41,7 +44,13 @@ rename it everywhere:
   (`<module>:register`);
 - the folder `server/my_plugin/` to your module name (the id with
   underscores);
-- the import in the test, and `name` in `pyproject.toml`.
+- the test: its file name, the import and every `plugin_id="my-plugin"`;
+- `name` in `pyproject.toml`, and there the same lowest SDK version as in
+  `aiko_api`;
+- `README.md`, the comment at the top of `plugin.toml`, and the year and your
+  name in `LICENSE`.
+
+`aiko-registry check` (step 4) finds what was left behind.
 
 Pick a licence from [`policy/licenses.json`](../policy/licenses.json); the
 template's is MIT.
@@ -101,8 +110,9 @@ Rules the store checks (it scans the code and refuses or flags it):
   pinned `name==version`, the whole set. Big files (models, voices) are
   downloaded at run time with a pinned hash, never put in the package
   (limit 64 MiB).
-- Anything she says or reads as hers is in her language (Russian); the
-  plugin's names and descriptions in the store are in English, Ukrainian
+- Text that goes out as her own words unchanged (`ctx.tell_owner`) is in her
+  language (Russian). What a tool returns and what its docstring says may be
+  English: she puts it into her own words. The plugin's names and descriptions in the store are in English, Ukrainian
   and Russian (step 6).
 
 ### Say how it works
@@ -122,6 +132,16 @@ uv run pytest
 
 Keep the logic in plain functions a test can call, and test `register` with a
 real `PluginContext`, as the template does: no running Aiko is needed.
+
+Then run the store's own checks on the folder, from the one that holds both
+your plugin and the clone of this repository:
+
+```bash
+uv run --project aiko-plugins aiko-registry check my-plugin
+```
+
+An `error:` is what the store refuses; a `note:` is what it will show, or what
+works only after a maintainer's review.
 
 ## 5. Try it in your Aiko
 
