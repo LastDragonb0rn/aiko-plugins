@@ -35,6 +35,7 @@ card game with a page is the skill `aiko-plugin-table-game`.
   alone. Say when to call it, when not to, and give an example value.
 - Return facts as a small dict through `params.result_callback`; she puts them
   into words. On failure return `{"error": "..."}`, never raise.
+- "You" in an answer means the person she talks to. What she did herself is "I".
 - Never block: `await` the network, `asyncio.to_thread` for slow work.
 - Let the code decide whatever a model is bad at: chance, sums, scores, dates.
 - In a call several people talk to her. `aiko.sdk.is_owner(params)` is for what
@@ -54,6 +55,8 @@ card game with a page is the skill `aiko-plugin-table-game`.
   The only way out is `await aiko.call({...})`, which reaches your `call`.
 - Colours are the theme's variables (`var(--ground)`, `var(--text)` ...), so
   that it fits a light and a dark theme, and a phone.
+- A page that can scroll sets `scrollbar-color: var(--line) transparent`, or a
+  dark theme gets a white bar.
 - What the page can ask of the app is under "All of `window.aiko` in a page" in
   `sdk/PLUGINS.md`; `localStorage` throws there.
 - Text from people or the internet goes in with `textContent`, not `innerHTML`.

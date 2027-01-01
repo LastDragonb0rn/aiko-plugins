@@ -39,10 +39,14 @@ Read first, in this order:
    better. Check that
    `options(seat, legal)` lists every move; for shapes the default cannot read
    it gives an empty list, and then only the stand-in plays.
-4. **Hidden cards stay hidden.** `view(mine)` shows only what the seats in
+4. **Say who did what so that she cannot mix it up.** In what a tool returns
+   and in `news`, her side is "I" and everybody else goes by name ("I won with
+   A1, B1, C1", "Kim lost"), never "you won": she is speaking to a person, and
+   takes "you" for them. `situation` in the example does it.
+5. **Hidden cards stay hidden.** `view(mine)` shows only what the seats in
    `mine` may see. Set `open_information = True` only when everybody sees
    everything: she says her plan aloud then.
-5. **The page**: `ctx.add_app(..., guests=True)` with the game's `call` as its
+6. **The page**: `ctx.add_app(..., guests=True)` with the game's `call` as its
    `call`. A small game is one HTML file with no build, as in the example: ask
    `state` once a second, draw it, and send `sit`, `start`, `act`. Show `error`,
    whose move it is, and `engine_moved`. A `sit` at a full table gives no error:
@@ -52,9 +56,9 @@ Read first, in this order:
    her alone. With it, `aiko.table.guest` says that the page is at a friend's:
    either let the friend sit without a companion, as the example does, or
    relay `hello`, `decide` and `news` to `aiko.home`.
-6. **Register a `Sensor` whose `run` waits for ever** (`BoardWatch` in
+7. **Register a `Sensor` whose `run` waits for ever** (`BoardWatch` in
    reversi). Without one she never hears about the game.
-7. **Permissions**: `brain = ["play"]` so that she chooses her moves, and
+8. **Permissions**: `brain = ["play"]` so that she chooses her moves, and
    `memory = ["games"]` when `outcome` should count for the ratings.
 
 ## Test it without Aiko

@@ -147,21 +147,25 @@ class TicTacToe(TableGame):
         )
 
     def situation(self, seat: str = HER) -> str:
-        """The game in plain words for `seat`."""
+        """The game in plain words for `seat`, whose own side is "I", never "you".
+
+        She says these words to a person: from "you won" her model told the person
+        that they had won, though the win was hers.
+        """
         g = self.game
         if g is None or not self.on:
             return "No game of tic-tac-toe is going on."
         names = {s.id: s.name or s.id for s in self.table.seats}
 
         def who(i):
-            return "you" if g.seats[i] == seat else names.get(g.seats[i], g.seats[i])
+            return "I" if g.seats[i] == seat else names.get(g.seats[i], g.seats[i])
 
         parts = []
         for i in (0, 1):
             cells = [
                 cell_name((r, c)) for r in range(3) for c in range(3) if g.cells[r][c] == i
             ]
-            has = "have" if who(i) == "you" else "has"
+            has = "have" if who(i) == "I" else "has"
             parts.append(f"{who(i)} ({MARKS[i]}) {has} {', '.join(cells) or 'nothing yet'}.")
         if g.winner == DRAW:
             parts.append("The game is over: a draw.")
@@ -188,7 +192,7 @@ class TicTacToe(TableGame):
             return [], False
         if g.winner == DRAW:
             return ["The game is over: a draw."], True
-        return [f"The game is over: you {'won' if g.seats[g.winner] == HER else 'lost'}."], True
+        return [f"The game is over: I {'won' if g.seats[g.winner] == HER else 'lost'}."], True
 
 
 class TableWatch(Sensor):
@@ -208,7 +212,8 @@ def register(ctx: PluginContext) -> None:
         """How the tic-tac-toe game at the owner's table stands: the marks, whose move, who won.
 
         Call it when someone asks how the tic-tac-toe («крестики-нолики») game is going,
-        whose move it is or who won; answer only from what it returns. It makes no move:
+        whose move it is or who won; answer only from what it returns, where "I" is you, the
+        companion, and the others go by their names. It makes no move:
         the person plays on the Tic-tac-toe page in the app.
         """
         await params.result_callback({"situation": game.situation()})
