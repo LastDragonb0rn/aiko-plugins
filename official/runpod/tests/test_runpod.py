@@ -37,6 +37,7 @@ ENGLISH = [RUSSIAN[1], RUSSIAN[2], RUSSIAN[3]]
 class Gpu:
     def __init__(self):
         self.available, self.rented, self.ended, self.bodies = True, [], [], []
+        self.no_cards = None
         self.balance, self.refuse, self.stuck, self.wrong_key = 10.0, {}, False, False
         self.defaults = {
             "cloud": "SECURE",
@@ -49,6 +50,8 @@ class Gpu:
         }
 
     def types(self):
+        if self.no_cards:
+            raise self.no_cards
         return CARDS
 
     def account(self):
@@ -277,6 +280,13 @@ async def test_what_went_wrong_is_said_and_nothing_is_rented(box, break_it, prob
     await box.rented.call({"op": "on"})
     assert not box.gpu.rented
     assert await box.server() == {"state": "failed", "problem": problem}
+
+
+async def test_a_key_that_stopped_working_is_not_called_offline(box):
+    """RP2: Runpod refuses the list of cards, while the balance only comes back empty."""
+    box.gpu.no_cards, box.gpu.balance = runpod.GpuKeyRefused("401"), None
+    await box.rented.call({"op": "on"})
+    assert await box.server() == {"state": "failed", "problem": "bad_key"}
 
 
 async def test_a_busy_card_is_replaced_only_by_one_that_costs_no_more(box):

@@ -95,6 +95,7 @@ class Rented:
         self._lock = asyncio.Lock()
         self._loop: asyncio.Task | None = None
         self._known: dict[str, tuple[float, Any]] = {}
+        self._trouble: dict[str, str] = {}
         self._serving = False
         self.state = self._load()
 
@@ -143,16 +144,22 @@ class Rented:
     # ---- what Runpod says -----------------------------------------------------
 
     async def _remembered(self, name: str, empty: Any) -> Any:
+        """Runpod's answer, asked again only after a while; the last one while it gives none."""
         asked_at, value = self._known.get(name, (None, empty))
         if asked_at is None or self._clock() - asked_at > REMEMBER_S[name]:
             try:
                 value = await asyncio.to_thread(getattr(self._gpu, name))
             except Exception as e:  # noqa: BLE001 - shown on the page
-                if name == "types" and value:
-                    return value
-                return {"balance": None, "problem": told(e)} if name == "account" else empty
+                self._trouble[name] = told(e)
+                return value
+            self._trouble.pop(name, None)
             self._known[name] = (self._clock(), value)
         return value
+
+    def _wrong(self) -> str:
+        """What is wrong with the account now; a refused key before anything else."""
+        found = self._trouble.values()
+        return "bad_key" if "bad_key" in found else next(iter(found), "")
 
     async def _choice(self) -> dict[str, Any]:
         """The sets and models for the language spoken now, and what is chosen of them."""
@@ -211,10 +218,10 @@ class Rented:
         if not hearing and not voice:
             return "nothing_chosen"
         account = await self._remembered("account", {"balance": None})
-        if account.get("problem"):
-            return account["problem"]
+        if problem := self._wrong():
+            return problem
         if not gpu:
-            return "offline" if not choice["gpus"] else "no_gpu"
+            return "no_gpu"
         prices = {t["id"]: t["price"] for t in choice["gpus"]}
         balance = account.get("balance")
         # Runpod wants an hour's money before it starts anything.
@@ -452,7 +459,7 @@ class Rented:
             "key": True,
             "account": {
                 "balance": account.get("balance"),
-                "problem": account.get("problem", ""),
+                "problem": self._wrong(),
             },
             "server": server,
             "home": wanted["names"],
