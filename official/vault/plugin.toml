@@ -3,7 +3,7 @@
 [plugin]
 id = "vault"
 name = "Vault"
-version = "0.1.4"
+version = "0.1.5"
 author = "aiko"
 description = "Keeps your passwords and codes. Aiko gives them to you and never knows them."
 aiko_api = ">=1.35,<2.0"
