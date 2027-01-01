@@ -126,9 +126,9 @@ def test_she_chooses_every_move_and_hears_about_the_game():
         assert "1  X X -" in position and "You play O" in position
         spoken = [text for text, reply in brain.told if reply]
         assert "You put your O on C3. Your plan, as you chose: hold C3. Now: " in spoken[1]
-        assert "Kim (X) has A1. You (O) have C3. Next to move: Kim." in spoken[1]
+        assert "Kim (X) has A1. I (O) have C3. Next to move: Kim." in spoken[1]
         await act(game, [0, 2])
-        assert "you lost" in brain.told[-1][0] and brain.told[-1][1]
+        assert "The game is over: I lost." in brain.told[-1][0] and brain.told[-1][1]
         assert brain.results == [{"owner": "win", "her": "loss"}]
         # The next game: she begins.
         await game.call({"op": "start", **ME})
@@ -136,6 +136,28 @@ def test_she_chooses_every_move_and_hears_about_the_game():
         assert game.game.seats == ["her", "owner"] and game.game.cells[2][2] == 0
 
     asyncio.run(go())
+
+
+def test_who_won_is_never_said_as_you():
+    """Asked who won, she read "you won" as the person's win and said so (R37)."""
+
+    async def go():
+        brain = Brain(pick=0)
+        game, _ = await seated(brain)
+        # She takes the first free cell each time: A1, B1 and C1.
+        for cell in ([2, 0], [2, 1], [1, 2]):
+            await act(game, cell)
+        assert brain.results == [{"owner": "loss", "her": "win"}]
+        said = game.situation()
+        assert said.endswith("The game is over: I won with A1, B1, C1.")
+        assert "you" not in said.lower().split()
+        assert "The game is over: I won." in brain.told[-1][0]
+
+    asyncio.run(go())
+
+
+def test_the_page_scrolls_in_the_colours_of_the_theme():
+    assert "scrollbar-color: var(--line" in plugin.PAGE.read_text("utf-8")
 
 
 def test_a_wrong_move_gives_an_error_and_changes_nothing():
@@ -208,7 +230,7 @@ def test_the_page_and_the_tool_share_one_game(tmp_path):
         assert state["engine_moved"] and state["waiting"] == ["owner"]
 
     asyncio.run(go())
-    assert "Kim (X) has A1. You (O) have B2." in ask(tool)
+    assert "Kim (X) has A1. I (O) have B2." in ask(tool)
     assert str(ctx.data_dir).startswith(str(tmp_path))
 
     # Core starts again: the same game goes on.
