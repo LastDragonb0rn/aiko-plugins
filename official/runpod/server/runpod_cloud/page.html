@@ -1,0 +1,381 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; padding: 16px; font: 15px/1.45 system-ui, sans-serif; background: var(--ground); color: var(--text); max-width: 1180px; }
+  h2 { font-size: 16px; margin: 0 0 8px; }
+  p { margin: 6px 0; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin: 12px 0; }
+  .state { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 600; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
+  .dot.on { background: var(--ok); } .dot.busy { background: var(--warn); } .dot.bad { background: var(--danger); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; padding: 6px 0; }
+  .row + .row { border-top: 1px solid var(--line); }
+  .row > :first-child { min-width: 0; }
+  .value { color: var(--text); text-align: end; white-space: nowrap; }
+  button, input, select { font: inherit; }
+  button { border: 0; cursor: pointer; }
+  .button { background: var(--text); color: var(--ground); border-radius: 20px; padding: 10px 20px; margin-top: 10px; }
+  .button:disabled { opacity: .4; cursor: default; }
+  .plain { background: none; color: var(--text); border: 1px solid var(--line); border-radius: 20px; padding: 8px 16px; }
+  .link { background: none; color: var(--text); text-decoration: underline; padding: 2px 4px; border-radius: 10px; }
+  .error { color: var(--danger); }
+  input[type=text], input[type=password], select { width: 100%; background: var(--ground); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  select { width: auto; max-width: 100%; appearance: none; padding-inline-end: 34px; text-overflow: ellipsis; cursor: pointer;
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(-45deg, transparent 50%, var(--muted) 50%);
+    background-size: 6px 6px; background-position: right 18px center, right 12px center; background-repeat: no-repeat; }
+  .columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; align-items: start; }
+  .columns > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+  .card { margin: 0; }
+  .sets { display: grid; gap: 8px; }
+  .set { display: block; width: 100%; text-align: start; background: var(--ground); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+  .set[aria-pressed=true] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+  .set:disabled { opacity: .5; cursor: default; }
+  .set-head { display: flex; justify-content: space-between; gap: 10px; }
+  .set b { font-weight: 600; }
+  .set .muted { display: block; margin-top: 2px; }
+  .where { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); gap: 10px 14px; margin-top: 4px; }
+  .where > * { min-width: 0; overflow-wrap: anywhere; }
+  .where select { width: 100%; }
+  .row > select { flex: 0 1 auto; min-width: 0; }
+  @media (max-width: 480px) { .where { gap: 10px 8px; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.3fr); } .where select { padding-inline: 8px 26px; } }
+  .where .now { font-weight: 600; }
+  :is(button, select, input):focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  @media (min-width: 860px) {
+    body { padding: 24px 28px; }
+    .columns { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; }
+    .columns > div { gap: 16px; }
+    .card { padding: 18px 20px; }
+    .first { max-width: 640px; }
+    .sets { grid-template-columns: 1fr 1fr; }
+    .set { display: flex; flex-direction: column; justify-content: flex-start; }
+  }
+  .buttons { justify-content: flex-start; flex-wrap: wrap; gap: 8px; }
+  ol { margin: 8px 0 12px; padding-inline-start: 1.3em; display: grid; gap: 8px; }
+  input[type=checkbox] { appearance: none; width: 52px; height: 32px; border-radius: 999px; border: 2px solid var(--muted); margin: 0; flex: none; cursor: pointer; position: relative; }
+  input[type=checkbox]::after { content: ''; position: absolute; width: 16px; height: 16px; border-radius: 50%; left: 6px; top: 6px; background: var(--muted); }
+  input[type=checkbox]:checked { background: var(--text); border-color: var(--text); }
+  input[type=checkbox]:checked::after { width: 24px; height: 24px; left: 22px; top: 2px; background: var(--ground); }
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .three b { display: block; font-size: 18px; }
+</style>
+</head>
+<body>
+<p class="muted" id="lead"></p>
+<div id="body"></div>
+<script>
+  const T = {
+    en: {
+      lead: 'Aiko can hear and speak on a powerful rented computer instead of yours. It helps when your computer is slow. Without it everything works at home, as now.',
+      off: 'Off: everything runs on your computer', starting: 'Starting: about {n} minutes', on: 'On: she hears and speaks from the rented computer', stopping: 'Turning off…', failed: 'It did not start',
+      turnOn: 'Turn on', turnOff: 'Turn off', again: 'Press again: {p} an hour',
+      what: 'Rents a graphics card for about {p} an hour and moves her hearing and voice there. Until it is ready she speaks from your computer.',
+      bill: '{m} min, {u} so far', card: 'Graphics card', sets: 'What to run', models: 'Models', atHome: 'At home now', rented: 'On the rented computer', stays: 'stays at home', own: 'Own set', ownNote: 'Choose the models and the card yourself.',
+      quick: 'Quick start', quickNote: 'The same voice as at home, without loading your computer.', lively: 'Her own live voice', livelyNote: 'Speaks in the cloned voice, with mood in it.', any: 'Any language', anyNote: 'The best hearing for every language; the voice stays at home.', hour: '{p} an hour', locked: 'To change the set, turn it off first.',
+      hearing: 'Hearing', voice: 'Voice', brain: 'Brain',
+      limits: 'So it never costs too much', idle: 'Turns itself off when nobody talks', max: 'Never longer than', auto: 'Turns on by itself when I come to talk', min: '{n} min', hours: '{n} h',
+      spent: 'Spent', today: 'today', month: 'this month', total: 'in all',
+      account: 'Runpod account', balance: 'Money on the account', change: 'Change the key', forget: 'Remove the key', topup: 'Add money',
+      note: "Runpod is another company's service, with its own terms. You pay Runpod, not Aiko.",
+      s1: 'Create a Runpod account and put money on it, 10 dollars is enough to try.', s1b: 'Open Runpod', s2: 'Create a key there.', s2b: 'Open the keys page', s3: 'Paste the key here.',
+      key: 'Runpod key', save: 'Check and save', start: 'How to connect',
+      no_money: 'There is no money on the Runpod account.', bad_key: 'Runpod did not accept the key. Create a new one and paste it here.', no_gpu: 'Runpod has no free card of this kind now. Choose another or try later.', start_failed: 'The rented computer did not answer, so it was turned off.', offline: 'Runpod does not answer now.', language: 'She is spoken to in another language now, which the rented models do not know. The card is turned off; choose a set again.', lost: 'The rented computer stopped answering, so it was turned off.', nothing_chosen: 'Choose a model for hearing or voice first.', busy: 'Turn the card off first.',
+    },
+    ru: {
+      lead: 'Айко может слышать и говорить с мощного арендованного компьютера, а не с вашего. Это нужно, если ваш компьютер слабый. Без этого всё работает дома, как сейчас.',
+      off: 'Выключено: всё работает на вашем компьютере', starting: 'Включается: около {n} минут', on: 'Включено: слух и голос на арендованном компьютере', stopping: 'Выключается…', failed: 'Не включилось',
+      turnOn: 'Включить', turnOff: 'Выключить', again: 'Нажмите ещё раз: {p} в час',
+      what: 'Арендует видеокарту примерно за {p} в час и переносит туда слух и голос. Пока она готовится, Айко говорит с вашего компьютера.',
+      bill: 'Работает {m} мин, потрачено {u}', card: 'Видеокарта', sets: 'Что запустить', models: 'Модели', atHome: 'Сейчас дома', rented: 'В аренде', stays: 'остаётся дома', own: 'Свой набор', ownNote: 'Модели и видеокарту выбираете сами.',
+      quick: 'Быстрый старт', quickNote: 'Тот же голос, что дома, но ваш компьютер не нагружен.', lively: 'Её живой голос', livelyNote: 'Говорит клонированным голосом, с настроением.', any: 'Любой язык', anyNote: 'Лучший слух для всех языков, голос остаётся дома.', hour: '{p} в час', locked: 'Чтобы сменить набор, сначала выключите.',
+      hearing: 'Слух', voice: 'Голос', brain: 'Мозг',
+      limits: 'Чтобы не потратить лишнего', idle: 'Выключается сама, если никто не говорит', max: 'Не дольше, чем', auto: 'Включается сама, когда я прихожу поговорить', min: '{n} мин', hours: '{n} ч',
+      spent: 'Потрачено', today: 'сегодня', month: 'за месяц', total: 'всего',
+      account: 'Аккаунт Runpod', balance: 'Денег на счёте', change: 'Сменить ключ', forget: 'Удалить ключ', topup: 'Пополнить',
+      note: 'Runpod — сервис другой компании со своими условиями. Деньги вы платите Runpod, а не Aiko.',
+      s1: 'Создайте аккаунт Runpod и пополните счёт: для пробы хватит 10 долларов.', s1b: 'Открыть Runpod', s2: 'Создайте там ключ.', s2b: 'Открыть страницу ключей', s3: 'Вставьте ключ сюда.',
+      key: 'Ключ Runpod', save: 'Проверить и сохранить', start: 'Как подключить',
+      no_money: 'На счёте Runpod нет денег.', bad_key: 'Runpod не принял ключ. Создайте новый и вставьте его сюда.', no_gpu: 'Сейчас у Runpod нет свободной такой видеокарты. Выберите другую или попробуйте позже.', start_failed: 'Арендованный компьютер не ответил, поэтому мы его выключили.', offline: 'Runpod сейчас не отвечает.', language: 'Теперь с Айко говорят на другом языке, а арендованные модели его не знают. Видеокарта выключена, выберите набор заново.', lost: 'Арендованный компьютер перестал отвечать, поэтому мы его выключили.', nothing_chosen: 'Сначала выберите модель для слуха или голоса.', busy: 'Сначала выключите видеокарту.',
+    },
+    uk: {
+      lead: "Айко може чути й говорити з потужного орендованого комп’ютера, а не з вашого. Це потрібно, якщо ваш комп’ютер слабкий. Без цього все працює вдома, як зараз.",
+      off: "Вимкнено: усе працює на вашому комп’ютері",
+      starting: "Вмикається: близько {n} хвилин",
+      on: "Увімкнено: слух і голос на орендованому комп’ютері",
+      stopping: "Вимикається…",
+      failed: "Не ввімкнулося",
+      turnOn: "Увімкнути",
+      turnOff: "Вимкнути",
+      again: "Натисніть ще раз: {p} за годину",
+      what: "Орендує відеокарту приблизно за {p} на годину й переносить туди слух і голос. Поки вона готується, Айко говорить із вашого комп’ютера.",
+      bill: "Працює {m} хв, витрачено {u}",
+      card: "Відеокарта",
+      sets: "Що запустити",
+      models: "Моделі",
+      atHome: "Зараз удома",
+      rented: "В оренді",
+      stays: "залишається вдома",
+      own: "Свій набір",
+      ownNote: "Моделі й відеокарту обираєте самі.",
+      quick: "Швидкий старт",
+      quickNote: "Той самий голос, що вдома, але ваш комп’ютер не навантажений.",
+      lively: "Її живий голос",
+      livelyNote: "Говорить клонованим голосом, із настроєм.",
+      any: "Будь-яка мова",
+      anyNote: "Найкращий слух для всіх мов, голос залишається вдома.",
+      hour: "{p} за годину",
+      locked: "Щоб змінити набір, спершу вимкніть.",
+      hearing: "Слух",
+      voice: "Голос",
+      brain: "Мозок",
+      limits: "Щоб не витратити зайвого",
+      idle: "Вимикається сама, якщо ніхто не говорить",
+      max: "Не довше, ніж",
+      auto: "Вмикається сама, коли я приходжу поговорити",
+      min: "{n} хв",
+      hours: "{n} год",
+      spent: "Витрачено",
+      today: "сьогодні",
+      month: "за місяць",
+      total: "усього",
+      account: "Акаунт Runpod",
+      balance: "Грошей на рахунку",
+      change: "Змінити ключ",
+      forget: "Видалити ключ",
+      topup: "Поповнити",
+      note: "Runpod — сервіс іншої компанії зі своїми умовами. Гроші ви платите Runpod, а не Aiko.",
+      s1: "Створіть акаунт Runpod і поповніть рахунок: для проби вистачить 10 доларів.",
+      s1b: "Відкрити Runpod",
+      s2: "Створіть там ключ.",
+      s2b: "Відкрити сторінку ключів",
+      s3: "Вставте ключ сюди.",
+      key: "Ключ Runpod",
+      save: "Перевірити й зберегти",
+      start: "Як підключити",
+      no_money: "На рахунку Runpod немає грошей.",
+      bad_key: "Runpod не прийняв ключ. Створіть новий і вставте його сюди.",
+      no_gpu: "Зараз у Runpod немає вільної такої відеокарти. Виберіть іншу або спробуйте пізніше.",
+      start_failed: "Орендований комп’ютер не відповів, тому ми його вимкнули.",
+      offline: "Runpod зараз не відповідає.",
+      language: "Тепер з Айко говорять іншою мовою, а орендовані моделі її не знають. Відеокарту вимкнено, виберіть набір знову.",
+      lost: "Орендований комп’ютер перестав відповідати, тому ми його вимкнули.",
+      nothing_chosen: "Спершу виберіть модель для слуху або голосу.",
+      busy: "Спершу вимкніть відеокарту.",
+    },
+    es: {
+      lead: "Aiko puede oír y hablar desde un ordenador potente alquilado en lugar del suyo. Sirve si su ordenador es lento. Sin esto todo funciona en casa, como ahora.",
+      off: "Apagada: todo funciona en su ordenador",
+      starting: "Encendiéndose: unos {n} minutos",
+      on: "Encendida: oído y voz en el ordenador alquilado",
+      stopping: "Apagándose…",
+      failed: "No se ha encendido",
+      turnOn: "Encender",
+      turnOff: "Apagar",
+      again: "Pulse otra vez: {p} por hora",
+      what: "Alquila una tarjeta gráfica por unos {p} la hora y lleva allí el oído y la voz. Mientras se prepara, Aiko habla desde su ordenador.",
+      bill: "{m} min, {u} hasta ahora",
+      card: "Tarjeta gráfica",
+      sets: "Qué ejecutar",
+      models: "Modelos",
+      atHome: "Ahora en casa",
+      rented: "En el alquilado",
+      stays: "se queda en casa",
+      own: "Conjunto propio",
+      ownNote: "Elija usted los modelos y la tarjeta.",
+      quick: "Inicio rápido",
+      quickNote: "La misma voz que en casa, sin cargar su ordenador.",
+      lively: "Su propia voz viva",
+      livelyNote: "Habla con la voz clonada, con emoción.",
+      any: "Cualquier idioma",
+      anyNote: "El mejor oído para todos los idiomas; la voz se queda en casa.",
+      hour: "{p} por hora",
+      locked: "Para cambiar el conjunto, apáguela primero.",
+      hearing: "Oído",
+      voice: "Voz",
+      brain: "Cerebro",
+      limits: "Para no gastar de más",
+      idle: "Se apaga sola si nadie habla",
+      max: "Nunca más de",
+      auto: "Se enciende sola cuando vengo a hablar",
+      min: "{n} min",
+      hours: "{n} h",
+      spent: "Gastado",
+      today: "hoy",
+      month: "este mes",
+      total: "en total",
+      account: "Cuenta de Runpod",
+      balance: "Dinero en la cuenta",
+      change: "Cambiar la clave",
+      forget: "Quitar la clave",
+      topup: "Añadir dinero",
+      note: "Runpod es un servicio de otra empresa, con sus propias condiciones. Usted paga a Runpod, no a Aiko.",
+      s1: "Cree una cuenta de Runpod y añada dinero: con 10 dólares basta para probar.",
+      s1b: "Abrir Runpod",
+      s2: "Cree allí una clave.",
+      s2b: "Abrir la página de claves",
+      s3: "Pegue la clave aquí.",
+      key: "Clave de Runpod",
+      save: "Comprobar y guardar",
+      start: "Cómo conectarse",
+      no_money: "No hay dinero en la cuenta de Runpod.",
+      bad_key: "Runpod no ha aceptado la clave. Cree una nueva y péguela aquí.",
+      no_gpu: "Runpod no tiene ahora ninguna tarjeta libre de este tipo. Elija otra o inténtelo más tarde.",
+      start_failed: "El ordenador alquilado no respondió, así que se apagó.",
+      offline: "Runpod no responde ahora.",
+      language: "Ahora se habla con Aiko en otro idioma, que los modelos alquilados no conocen. La tarjeta está apagada; elija otra vez un conjunto.",
+      lost: "El ordenador alquilado dejó de responder, así que se apagó.",
+      nothing_chosen: "Elija primero un modelo para el oído o la voz.",
+      busy: "Apague primero la tarjeta.",
+    },
+    ja: {
+      lead: "Aiko は、お使いのパソコンの代わりに、高性能なレンタルパソコンで聞いたり話したりできます。パソコンが遅いときに役立ちます。使わなければ、今までどおりすべて自宅で動きます。",
+      off: "オフ：すべてお使いのパソコンで動いています",
+      starting: "起動中：約 {n} 分",
+      on: "オン：聞き取りと声はレンタルパソコンで動いています",
+      stopping: "停止中…",
+      failed: "起動できませんでした",
+      turnOn: "オンにする",
+      turnOff: "オフにする",
+      again: "もう一度押してください：1時間 {p}",
+      what: "1時間約 {p} でGPUを借り、聞き取りと声をそこへ移します。準備ができるまでは、お使いのパソコンから話します。",
+      bill: "{m} 分、これまで {u}",
+      card: "GPU",
+      sets: "動かすもの",
+      models: "モデル",
+      atHome: "現在の自宅",
+      rented: "レンタル側",
+      stays: "自宅のまま",
+      own: "自分で選ぶ",
+      ownNote: "モデルとGPUをご自分で選びます。",
+      quick: "かんたん開始",
+      quickNote: "自宅と同じ声のまま、パソコンに負担をかけません。",
+      lively: "彼女自身の生きた声",
+      livelyNote: "クローンした声で、感情をこめて話します。",
+      any: "どの言語でも",
+      anyNote: "すべての言語で最良の聞き取り。声は自宅のままです。",
+      hour: "1時間 {p}",
+      locked: "セットを変えるには、先にオフにしてください。",
+      hearing: "聞き取り",
+      voice: "声",
+      brain: "頭脳",
+      limits: "使いすぎを防ぐために",
+      idle: "誰も話さなければ自動でオフ",
+      max: "最長",
+      auto: "話しに来たら自動でオン",
+      min: "{n} 分",
+      hours: "{n} 時間",
+      spent: "使った金額",
+      today: "今日",
+      month: "今月",
+      total: "合計",
+      account: "Runpod アカウント",
+      balance: "残高",
+      change: "キーを変更",
+      forget: "キーを削除",
+      topup: "入金する",
+      note: "Runpod は他社のサービスで、独自の規約があります。お支払い先は Aiko ではなく Runpod です。",
+      s1: "Runpod のアカウントを作り、入金します。お試しなら10ドルで十分です。",
+      s1b: "Runpod を開く",
+      s2: "そこでキーを作ります。",
+      s2b: "キーのページを開く",
+      s3: "キーをここに貼り付けます。",
+      key: "Runpod のキー",
+      save: "確認して保存",
+      start: "つなぎ方",
+      no_money: "Runpod の残高がありません。",
+      bad_key: "Runpod がキーを受け付けませんでした。新しいキーを作って、ここに貼り付けてください。",
+      no_gpu: "この種類のGPUは今 Runpod に空きがありません。別のものを選ぶか、後でお試しください。",
+      start_failed: "レンタルパソコンが応答しなかったため、オフにしました。",
+      offline: "Runpod が今応答していません。",
+      language: "話す言語が変わり、レンタル側のモデルはその言語に対応していません。GPUはオフにしました。セットを選び直してください。",
+      lost: "レンタルパソコンが応答しなくなったため、オフにしました。",
+      nothing_chosen: "先に聞き取りか声のモデルを選んでください。",
+      busy: "先にGPUをオフにしてください。",
+    },
+  };
+  const LINKS = { site: 'https://www.runpod.io', keys: 'https://console.runpod.io/user/settings', billing: 'https://console.runpod.io/user/billing' };
+  const lang = (window.aiko && aiko.lang) in T ? aiko.lang : 'en';
+  const t = T[lang];
+  const say = (text, v) => text.replace(/\{(\w+)\}/g, (_, k) => (v && k in v ? v[k] : ''));
+  const usd = (n) => (n === null || n === undefined ? '—' : '$' + Number(n).toFixed(2));
+  const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((k) => k !== null && k !== undefined)); return e; };
+  const button = (label, cls, run) => { const b = el('button', cls, label); b.type = 'button'; b.onclick = run; return b; };
+  const link = (label, url) => button(label, 'link', () => aiko.open && aiko.open(url));
+  const row = (label, value) => el('div', 'row', typeof label === 'string' ? el('span', '', label) : label, value);
+  let s = null, sure = false, changing = false, problem = '';
+
+  async function ask(request) {
+    problem = '';
+    try { const a = await aiko.call(request); if (a.problem) problem = a.problem; if (a.server) s = a; } catch (e) { problem = 'offline'; }
+    render();
+  }
+  const words = (p) => t[p] || t.offline;
+  const choose = (value, options, name) => {
+    const pick = el('select');
+    for (const [v, label] of options) { const o = el('option', '', label); o.value = v; o.selected = String(v) === String(value); pick.append(o); }
+    pick.onchange = () => ask({ op: 'set', name, value: pick.value });
+    return pick;
+  };
+  const tick = (value, name, label) => { const c = el('input'); c.type = 'checkbox'; c.checked = value; c.setAttribute('aria-label', label); c.onchange = () => ask({ op: 'set', name, value: c.checked }); return c; };
+
+  function keyCard() {
+    const field = el('input'); field.type = 'password'; field.autocomplete = 'off'; field.setAttribute('aria-label', t.key); field.placeholder = t.key;
+    const steps = el('ol', '', el('li', '', t.s1 + ' ', link(t.s1b, LINKS.site)), el('li', '', t.s2 + ' ', link(t.s2b, LINKS.keys)), el('li', '', t.s3));
+    const send = button(t.save, 'button', () => { const key = field.value.trim(); field.value = ''; changing = false; ask({ op: 'key', key }); });
+    return el('div', 'card first', el('h2', '', t.start), steps, field, problem ? el('p', 'error', words(problem)) : null, send, el('p', 'muted', t.note));
+  }
+
+  function render() {
+    document.getElementById('lead').textContent = t.lead;
+    if (!s) return;
+    const box = document.getElementById('body');
+    if (!s.key || changing) { box.replaceChildren(keyCard()); return; }
+    const v = s.server, live = ['starting', 'on', 'stopping'].includes(v.state);
+    const card = s.gpus.find((g) => g.id === s.gpu), price = usd(card && card.price);
+    const dot = { on: 'on', starting: 'busy', stopping: 'busy', failed: 'bad' }[v.state] || '';
+    const trouble = problem || v.problem || s.account.problem;
+    const main = el('div', 'card',
+      el('div', 'state', el('span', 'dot ' + dot), el('span', '', say(t[v.state], { n: v.wait || 5 }))),
+      live ? el('p', 'muted', say(t.bill, { m: v.minutes, u: usd(v.usd) })) : card ? el('p', 'muted', say(t.what, { p: price })) : null,
+      trouble ? el('p', 'error', words(trouble)) : null,
+      live ? button(t.turnOff, 'button', () => ask({ op: 'off' })) : button(sure ? say(t.again, { p: price }) : t.turnOn, 'button', () => { if (!sure) { sure = true; render(); } else { sure = false; ask({ op: 'on' }); } }));
+    const nameOf = (slot, id) => (s.models[slot].find((m) => m.id === id) || {}).name || t.stays;
+    const lines = (set) => ['hearing', 'voice'].filter((slot) => set[slot]).map((slot) => el('span', 'muted', `${t[slot]}: ${nameOf(slot, set[slot])}`));
+    const sets = el('div', 'card', el('h2', '', t.sets), el('div', 'sets', ...s.sets.map((set) => {
+      const own = set.id === 'own';
+      const b = button('', 'set', () => ask({ op: 'set', name: 'set', value: set.id }));
+      b.setAttribute('aria-pressed', String(set.id === s.set)); b.disabled = live;
+      b.append(el('span', 'set-head', el('b', '', t[set.id]), set.price === null ? null : el('span', 'muted', say(t.hour, { p: usd(set.price) }))), el('span', 'muted', t[set.id + 'Note']), ...(own ? [] : lines(set)));
+      return b;
+    })), live ? el('p', 'muted', t.locked) : null);
+    const model = (slot) => s.set === 'own' && !live
+      ? choose(s.pick[slot], [['', t.stays], ...s.models[slot].map((m) => [m.id, m.name])], slot)
+      : el('span', s.pick[slot] ? 'now' : 'muted', s.pick[slot] ? nameOf(slot, s.pick[slot]) : t.stays);
+    const models = el('div', 'card', el('h2', '', t.models),
+      el('div', 'where', el('span'), el('span', 'muted', t.atHome), el('span', 'muted', t.rented),
+        el('span', '', t.hearing), el('span', '', s.home.hearing), model('hearing'),
+        el('span', '', t.voice), el('span', '', s.home.voice), model('voice'),
+        el('span', '', t.brain), el('span', '', s.home.brain), el('span', 'muted', t.stays)),
+      el('div', 'row', el('span', '', t.card), s.set === 'own' && !live ? choose(s.gpu, s.gpus.map((g) => [g.id, `${g.name}, ${g.gb} GB, ${usd(g.price)}`]), 'gpu') : el('span', 'value', card ? `${card.name}, ${price}` : '—')));
+    const limits = el('div', 'card', el('h2', '', t.limits),
+      row(t.idle, choose(s.idle, [10, 20, 30, 60].map((n) => [n, say(t.min, { n })]), 'idle')),
+      row(t.max, choose(s.max_hours, [2, 4, 8, 12].map((n) => [n, say(t.hours, { n })]), 'max_hours')),
+      row(t.auto, tick(s.auto, 'auto', t.auto)));
+    const money = (n, label) => el('div', '', el('b', '', usd(n)), el('span', 'muted', label));
+    const spent = el('div', 'card', el('h2', '', t.spent), el('div', 'three', money(s.spend.today, t.today), money(s.spend.month, t.month), money(s.spend.total, t.total)));
+    const account = el('div', 'card', el('h2', '', t.account),
+      row(t.balance, el('span', 'value', usd(s.account.balance))),
+      el('div', 'row buttons', button(t.topup, 'plain', () => aiko.open && aiko.open(LINKS.billing)), button(t.change, 'plain', () => { changing = true; render(); }), button(t.forget, 'plain', () => ask({ op: 'forget' }))),
+      el('p', 'muted', t.note));
+    box.replaceChildren(el('div', 'columns', el('div', '', main, sets, models), el('div', '', limits, spent, account)));
+  }
+  render();
+  ask({ op: 'state' });
+  setInterval(() => { if (s && ['starting', 'stopping', 'on'].includes(s.server.state)) ask({ op: 'state' }); }, 5000);
+</script>
+</body>
+</html>

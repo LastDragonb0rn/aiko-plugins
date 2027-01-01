@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     from loguru import Logger
 
     from .songs import Songs
+    from .speech import SpeechPlace
 
 # A stage is built fresh for every session, because a pipeline's processors
 # cannot be shared between two pipelines. So a plugin registers a factory:
@@ -567,7 +568,14 @@ class PluginContext:
     @property
     def gpu(self) -> GpuPods:
         """Pods on the person's RunPod account (needs `gpu = ["runpod"]`)."""
-        return self._service("gpu", "gpu", "runpod")
+        pods = self._service("gpu", "gpu", "runpod")
+        pods.may_keep_key = "account" in self.permissions.get("gpu", [])
+        return pods
+
+    @property
+    def speech(self) -> "SpeechPlace":
+        """Her hearing and voice on a server this plugin brings (needs `speech = ["serve"]`; SDK 1.39)."""
+        return self._service("speech", "speech", "serve")
 
     @property
     def characters(self) -> "Characters":
