@@ -1,12 +1,12 @@
 # Dark lord
 
-Mortimer, a would-be dark lord, as a character you can switch to. And the example to copy when you want to make a character of your own.
+Malikith, a would-be dark lord, as a character you can switch to. And the example to copy when you want to make a character of your own.
 
 Source: [`official/dark-lord`](https://github.com/LastDragonb0rn/aiko-plugins/tree/main/official/dark-lord). Licence: MIT.
 
 ## What it does
 
-Adds one character. Mortimer is pompous and theatrical: buying milk, a timer, a lost match, everything is part of his grand evil plan. He only talks like a villain: he does the errand properly, and drops the act when somebody is unwell. Choose him in Settings → Who she is. He knows the people and conversations Aiko knows, and has a mood of his own. He speaks the language you speak to him.
+Adds one character. Malikith is pompous and theatrical: buying milk, a timer, a lost match, everything is part of his grand evil plan. He only talks like a villain: he does the errand properly, and drops the act when somebody is unwell. Choose him in Settings → Who she is. He knows the people and conversations Aiko knows, and has a mood of his own. He speaks the language you speak to him.
 
 ## Make your own character
 
@@ -46,19 +46,19 @@ Every call is described in the [SDK reference](https://github.com/LastDragonb0rn
 
 ## What leaves the computer
 
-Nothing. The plugin opens no connection. Once you talk to Mortimer, his text is part of what the brain reads.
+Nothing. The plugin opens no connection. Once you talk to Malikith, his text is part of what the brain reads.
 
 ## Permissions
 
 | Permission | Why |
 |---|---|
-| `characters`: `add` | to add Mortimer; it cannot touch your characters or the ones that come with Aiko |
+| `characters`: `add` | to add Malikith; it cannot touch your characters or the ones that come with Aiko |
 
 A plugin with this permission runs only after a maintainer has reviewed it, not in the sandbox: a character is a text the brain obeys.
 
 ## Its data
 
-None of its own. Mortimer is written beside your other characters in `~/.aiko/persona/`. When you remove the plugin you choose whether he stays.
+None of its own. Malikith is written beside your other characters in `~/.aiko/persona/`. When you remove the plugin you choose whether he stays.
 
 ## Its own API
 

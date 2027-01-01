@@ -1,4 +1,4 @@
-"""Mortimer, a would-be dark lord: a whole character in a plugin (SDK 1.40).
+"""Malikith, a would-be dark lord: a whole character in a plugin (SDK 1.40).
 
 To make a character of your own, copy this folder, give the plugin another id
 and change two things: who the character is (`character.txt`) and the lines
@@ -9,6 +9,8 @@ from pathlib import Path
 
 from aiko.sdk import PluginContext
 
+# Never changes, whatever he is called: it is where the person's own changes to
+# him and his memory of himself are kept (he was Mortimer until 1.1.0).
 CHARACTER_ID = "mortimer"
 
 
@@ -18,18 +20,24 @@ def register(ctx: PluginContext) -> None:
     ctx.characters.add(
         CHARACTER_ID,
         bundled=True,
-        name="Mortimer",
+        name="Malikith",
         instruction=(Path(__file__).parent / "character.txt").read_text(encoding="utf-8"),
         greeting="А, вот и мой единственный соратник! Без тебя в этом доме и тьма не та.",
-        # Every form of the name people say to him, in each language.
+        # The spellings of his name. Core finds them at the start of a word, so
+        # «Маликита» and «Маликиту» count too; a name that changes inside needs each form.
         aliases=[
-            "Мортимер",
-            "Mortimer",
-            "Мортімер",
-            "Мортимера",
-            "Мортимеру",
-            "Мортимером",
-            "Мортимере",
+            "Маликит",
+            "Маликіт",
+            # How people mishear it, and what speech recognition writes for it: an
+            # unusual name often comes out in Latin letters or in two words. Say
+            # yours aloud and read what Aiko heard.
+            "Malikit",
+            "Malekit",
+            "Malikat",
+            "Малекит",
+            "Малекіт",
+            "Мали Кит",
+            "Маликид",
         ],
         gender="male",
         # A low voice that comes with Aiko, so there is no recording in the package.
