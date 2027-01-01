@@ -1,0 +1,27 @@
+{
+  "schema": "aiko.registry.version/1",
+  "id": "dark-lord",
+  "version": "1.0.0",
+  "published_at": "2027-01-01T18:33:16Z",
+  "review": "reviewed",
+  "release": {
+    "repo": "LastDragonb0rn/aiko-plugins",
+    "tag": "dark-lord-v1.0.0",
+    "commit": "b1cdad26490b9fdacb7297e32406de43f51fc818"
+  },
+  "artifact": {
+    "url": "https://github.com/LastDragonb0rn/aiko-plugins/releases/download/dark-lord-v1.0.0/dark-lord-1.0.0.aiko",
+    "sha256": "e4a753b20fe995383dc37d57d3f98d85004789b544fd6b2fa9ed3aa5463eaf1f",
+    "size": 5651
+  },
+  "aiko_api": ">=1.40,<2.0",
+  "kind": "code",
+  "experimental": false,
+  "device": false,
+  "permissions": {
+    "characters": [
+      "add"
+    ]
+  },
+  "findings": []
+}
