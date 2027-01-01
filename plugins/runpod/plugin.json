@@ -1,0 +1,25 @@
+{
+  "schema": "aiko.registry.plugin/1",
+  "id": "runpod",
+  "name": {
+    "en": "Runpod: a rented graphics card",
+    "uk": "Runpod: відеокарта в оренду",
+    "ru": "Runpod: видеокарта в аренду",
+    "es": "Runpod: una tarjeta gráfica alquilada",
+    "ja": "Runpod：レンタルGPU"
+  },
+  "description": {
+    "en": "Moves Aiko's hearing and voice to a graphics card rented from Runpod, a third-party paid service, when your own computer is slow. You pay Runpod by the minute.",
+    "uk": "Переносить слух і голос Aiko на відеокарту, орендовану в Runpod, сторонньому платному сервісі, якщо ваш комп’ютер слабкий. Ви платите Runpod похвилинно.",
+    "ru": "Переносит слух и голос Aiko на видеокарту, арендованную в Runpod, стороннем платном сервисе, если ваш компьютер слабый. Вы платите Runpod поминутно.",
+    "es": "Lleva el oído y la voz de Aiko a una tarjeta gráfica alquilada en Runpod, un servicio de pago de terceros, cuando su ordenador es lento. Usted paga a Runpod por minuto.",
+    "ja": "お使いのパソコンが遅いとき、Aiko の聞き取りと声を、第三者の有料サービス Runpod で借りたGPUに移します。料金は分単位で Runpod に支払います。"
+  },
+  "author": "Aiko",
+  "license": "MIT",
+  "category": "pc",
+  "source": {
+    "repo": "LastDragonb0rn/aiko-plugins"
+  },
+  "homepage": "https://github.com/LastDragonb0rn/aiko-plugins/tree/main/official/runpod"
+}

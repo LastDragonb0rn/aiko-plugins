@@ -6,7 +6,7 @@ name = "Dark lord"
 version = "1.0.0"
 author = "aiko"
 description = "A new character: Mortimer, a would-be dark lord, pompous and theatrical, kind underneath. Also the example for making a character of your own."
-aiko_api = ">=1.39,<2.0"
+aiko_api = ">=1.40,<2.0"
 kind = "code"
 
 [entry]

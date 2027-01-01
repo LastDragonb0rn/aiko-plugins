@@ -1,0 +1,36 @@
+{
+  "schema": "aiko.registry.version/1",
+  "id": "runpod",
+  "version": "1.0.0",
+  "published_at": "2027-01-01T16:26:12Z",
+  "review": "reviewed",
+  "release": {
+    "repo": "LastDragonb0rn/aiko-plugins",
+    "tag": "runpod-v1.0.0",
+    "commit": "5d96f4cd17a4c2e3655091eea070f99621bd6d03"
+  },
+  "artifact": {
+    "url": "https://github.com/LastDragonb0rn/aiko-plugins/releases/download/runpod-v1.0.0/runpod-1.0.0.aiko",
+    "sha256": "6971670c3e9db74256f9722156eecda22a91f08205e8a3ca739e5aefce498216",
+    "size": 33650
+  },
+  "aiko_api": ">=1.39,<2.0",
+  "kind": "code",
+  "experimental": true,
+  "device": false,
+  "permissions": {
+    "gpu": [
+      "runpod",
+      "account"
+    ],
+    "speech": [
+      "serve"
+    ],
+    "network": [
+      "*.proxy.runpod.net"
+    ]
+  },
+  "findings": [
+    "dynamic-code"
+  ]
+}

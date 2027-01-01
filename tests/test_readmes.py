@@ -33,7 +33,7 @@ HEADINGS = [
 # What `aiko.sdk.TableGame` does with the plugin's context for the plugin.
 TABLE_CALLS = {"ctx.publish", "ctx.choose_move", "ctx.record_game", "ctx.game_score", "ctx.data_dir"}
 # Reached through these, a call is named with its owner: `ctx.songs.sing`.
-OWNERS = {"songs", "watch", "screen", "device", "gpu", "characters", "notes"}
+OWNERS = {"songs", "watch", "screen", "device", "gpu", "characters", "notes", "speech"}
 
 
 def sources(plugin: Path) -> list[str]:

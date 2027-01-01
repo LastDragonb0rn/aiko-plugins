@@ -124,7 +124,7 @@ ears, mood models, chat sources, web search and image providers run inside
 her pipeline or hand Core objects, so they cannot be sandboxed: such a plugin
 fails its load with "a sandboxed plugin cannot bring ...". A plugin
 whose manifest asks for `characters`, `device`, `gpu`, `memory = ["notes"]`,
-`screen` or `songs` is not started either, and its card says to install it
+`screen`, `songs` or `speech` is not started either, and its card says to install it
 from the store: Core hands those only to a reviewed plugin (roadmap 6.2.3).
 Sandboxed plugins start side by side, one per processor core, up to eight.
 A line of its log that begins with a level (`WARNING: ...`, or as `loguru` writes it) has that
@@ -373,6 +373,37 @@ GPU, and a card in the app:
   `get`, `exec`, `terminate`, `proxy_url`, `available()`, and `defaults`:
   the cloud, the volume mount, a folder of the plugin's own on it, and the
   heartbeat/watchdog her voice pods use). Needs `gpu = ["runpod"]`.
+  SDK 1.39 adds `stop` and `resume` (a pod that is kept), `types()` (what can
+  be rented: `id`, `name`, `gb`, `price` an hour) and `account()` (`balance`);
+  a key Runpod refuses raises `GpuKeyRefused`. With `gpu = ["runpod",
+  "account"]` the plugin's page may take the key: `set_key(key)` checks it with
+  Runpod and keeps it in the system's credential store, `forget_key()` deletes
+  it. No call ever gives the key back.
+- **`ctx.speech`** (SDK 1.39, `speech = ["serve"]`): her hearing and voice on a
+  computer the plugin brings, rented or your own. The server there speaks the
+  OpenAI audio API (`/v1/audio/transcriptions`, and `/v1/audio/speech` with raw
+  16-bit PCM).
+  - `claim("hearing", "voice")` in `register`: what may live there. It applies
+    from the next conversation.
+  - `serve(url, key, hearing=..., voice=..., speaker="")`: the server answers;
+    she uses it from the next phrase, also in a conversation that is open. Name
+    the models by their `id` in `models`, and Settings shows their names.
+  - `stop()`: she is back at home from the next phrase. Call it before the
+    computer goes away.
+  - `models`: what could hear and speak the language she is spoken to in now,
+    best first, from the app's own catalogue (`id`, `part`, `name`, `author`,
+    `url`, `licence`, `vram_gb`). Offer only these, and look again when the
+    language changes.
+  - `wanted`: what is chosen at home (`hearing`, `language`, `voice`, `cloned`,
+    and `names` as a person reads them).
+  - `voice_packs()`: her cloned voices as a gzipped tar. They are recordings:
+    only for a server of the person's own.
+  - `on_visitor(listener)`: somebody came to talk (not in quiet hours, not a
+    test call); `talking`: how many conversations are open, to turn off what
+    costs money when nobody talks.
+
+  Store only: in the sandbox such a plugin does not start. The store's Runpod
+  plugin is the example.
 - **`set_status(text, progress=None, error=False)`**: one line on the
   plugin's card in the app, with an optional bar (0..1). `text` is a string
   or `{"en", "uk", "ru"}`.
@@ -694,7 +725,7 @@ SDK 1.12 lets a plugin bring characters and notes (roadmap E22):
   Adding the same id again updates it; `remove(id)` and `list()` reach only
   the plugin's own characters, never a bundled one or one the person wrote.
   The character has no body until an avatar is added for it.
-  SDK 1.39 adds `voice=` (a home voice: `ru_f1`-`ru_f3`, `ru_m1`, `ru_m2`,
+  SDK 1.40 adds `voice=` (a home voice: `ru_f1`-`ru_f3`, `ru_m1`, `ru_m2`,
   `ru_m5`, `eng_m4`), `orb=` (`#rrggbb`) and `bundled=True` for a character
   your plugin ships: call `add` in `register` at every load. Core writes it
   once and again when your text changes, but never over the person's own

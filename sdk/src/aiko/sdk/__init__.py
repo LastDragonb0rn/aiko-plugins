@@ -54,7 +54,9 @@ The manifest names an entry point, a function that receives a
         # 1.37: `[game.next_area]` in plugin.toml: the line on a map to the next area
         # 1.38: `north` in it: that map does not turn with the player;
         #       `[game.numbers]`: the timer and the heading on the screen, read by their pixels
-        # 1.39: `ctx.characters.add(..., voice=, orb=, bundled=True)`: a whole character in a plugin
+        ctx.speech.serve(url, key, hearing="gigaam")     # 1.39, speech = ["serve"]: her ears elsewhere
+        ctx.gpu.set_key(key); ctx.gpu.account()          # 1.39: the person's RunPod account
+        # 1.40: `ctx.characters.add(..., voice=, orb=, bundled=True)`: a whole character in a plugin
 
 See `docs/PLUGINS.md` for the manifest format and a worked example.
 """
@@ -66,7 +68,7 @@ from .config import PluginConfig, apply_mode, live
 from .context import PluginContext, Sensor, StageFactory
 from .device import DeviceLink, DeviceUnavailable
 from .events import CompanionEvent, Priority
-from .gpu import GpuPods
+from .gpu import GpuKeyRefused, GpuPods
 from .mood import Appraisal, MoodEvent, MoodModel, MoodProfile, MoodState, Nudge
 from .owner import is_owner
 from .players import Speaker, speaker
@@ -74,6 +76,7 @@ from .reading import continue_reading, place, read_aloud, stop_reading
 from .screen import ScreenView, Shot
 from .slots import Slot
 from .songs import SingingVoice, Songs
+from .speech import SpeechPlace
 from .table import Seat, Table, two_sides
 from .table_game import TableGame
 from .voices import VoiceprintBackend
@@ -81,7 +84,7 @@ from .watching import GameWatch, Match
 
 # Bumped on any change a plugin could notice. A plugin states the range it
 # was written against in its manifest (`aiko_api = ">=1.0,<2.0"`).
-API_VERSION = "1.39"
+API_VERSION = "1.40"
 
 __all__ = [
     "API_VERSION",
@@ -93,6 +96,7 @@ __all__ = [
     "DeviceLink",
     "DeviceUnavailable",
     "GameWatch",
+    "GpuKeyRefused",
     "GpuPods",
     "KeywordNotes",
     "Match",
@@ -110,6 +114,7 @@ __all__ = [
     "Shot",
     "SingingVoice",
     "Songs",
+    "SpeechPlace",
     "Table",
     "TableGame",
     "two_sides",

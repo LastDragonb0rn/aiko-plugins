@@ -1,4 +1,4 @@
-"""Mortimer, a would-be dark lord: a whole character in a plugin (SDK 1.39).
+"""Mortimer, a would-be dark lord: a whole character in a plugin (SDK 1.40).
 
 To make a character of your own, copy this folder, give the plugin another id
 and change two things: who the character is (`character.txt`) and the lines

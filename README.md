@@ -80,6 +80,7 @@ and why, what it keeps and what stays after removal. The same file is inside the
 **Tools**
 
 - [Wikipedia](official/wikipedia/README.md): she looks things up
+- [Runpod: a rented graphics card](official/runpod/README.md): her hearing and voice on a card you rent, when your computer is slow
 - [Tailscale: Aiko away from home](official/tailscale/README.md): reach the home computer from anywhere
 - [Vault](official/vault/README.md): your passwords and codes; Aiko gives them to you and never knows them
 
