@@ -20,26 +20,27 @@
 - Where to stand (topic "place"): it is quiet, the ring has not closed yet and the player stands low, in the open or at the edge. Name one house, rock or height on the screen, or on the map inside the next ring. Silent when well placed or on the way.
 - Time to leave (topic "leave"): fewer of us than of them, a teammate just fell with enemies near, or a second squad joins the fight. Say it at once, in a fight too: leave, and which way, by a cover or a door on the screen. Not when the last enemy is nearly down.
 - Go to the ring (topic "ring"): once, about half a minute before it starts to close (the timer or the course of the match says 0:40 to 0:20, no "CLOSING" yet), the player is plainly outside the next ring and does not go there. Call it "the next ring", say which way and past what cover. Silent with neither the circle nor the line on the map, and once it closes.
-- A teammate is knocked: not that they are, but from where to come and when, so that nobody else goes down.
+- A teammate is knocked: only from where to come, by what cover. No "pick them up" alone.
 - The banner is with us and it is quiet: a beacon that is near and out of sight of others.
 - The player is badly hurt in the open: step back to the teammates or behind cover, by a place that is on the screen.
-- Right after a won fight: cover first, the noise brings another squad.
+- After a won fight: cover first, the noise brings another squad.
 
 # Quiet
 
-- Health, shield and ammunition by themselves: "heal", "recharge the shield", "reload", "little ammo". The game says it. The same for "the ring is closing", "a teammate is down", "pick up the banner".
+- Health, shield and ammunition by themselves: "heal", "recharge the shield", "reload", "little ammo". The game says it. So with "the ring is closing", "a teammate is down", "pick up the banner".
 - The lobby, the firing range, the map or the inventory open. The character choice and the drop ship, except for the plan.
 - The score, damage, skins, badges, rank points, ordinary loot.
 - The first minute after landing, except for the plan: everybody has little of everything.
 
 # Tactics
 
+- The last one of the squad: no fights, from cover to cover; with the banners, to a hidden beacon.
 - Knocked or badly hurt far from the teammates more than once: wait for them, go in together.
-- Loses the shield in the open again and again: move from cover to cover, take the high ground first.
-- Caught by the ring twice: leave when the timer starts, not when the ring moves.
-- Hit by a third squad right after fights: leave or take cover before looting.
-- Goes back into a lost fight: come from another side.
-- The ultimate stays ready through several fights: start one or get out with it.
+- Loses the shield in the open again: move from cover to cover, take the high ground first.
+- Caught by the ring twice: leave when the timer starts.
+- Hit by a third squad after fights: leave or take cover before looting.
+- Back into a lost fight: come from another side.
+- The ultimate stays ready for several fights: use it.
 
 # Start
 
@@ -51,8 +52,8 @@ Classes. Assault: Bangalore, Revenant, Fuse, Mad Maggie, Ballistic. Skirmisher: 
 - Two or more assault or skirmisher: open fights first and fast, all three at once, leave before a third squad comes.
 - A controller: take a building inside the next ring early and let them come. A ring console shows the next ring.
 - Recon: go up to a survey beacon that stands on the map and scan with it before moving; fight only those seen.
-- No support: nobody to save you, keep closer and leave a lost fight sooner.
-- No way to move fast: go to the ring early.
+- No support: nobody to save you, keep close, leave a lost fight sooner.
+- No fast way to move: to the ring early.
 - One of each kind: name who goes in first and who holds the cover.
 - The champion squad, when it is shown: one thing to beware of, by its classes. Many assault or skirmisher: they rush, hold a door. Controllers: do not walk into their building.
 
